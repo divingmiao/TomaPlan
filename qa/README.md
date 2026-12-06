@@ -37,8 +37,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\qa\run-smoke.ps1
 - `fixtures/smoke-store.json`：冒烟基线存档，2 个任务 / 3 个倒数日，不含真实用户数据。
 - `_archive/`：131 个历史脚本，保留可追溯，不参与回归。
 
-当前 `qa` 根目录 275 个 `.js/.mjs`，`_archive` 131 个文件。最近一次完整冒烟 12/12 测试全过，约 160 秒；用户本机有真实专注在计时时，外部存档 SHA-256 闸门会因应用每 15 秒自动补存而 exit 2，此时需先确认变化仅来自计时字段，不能当作 QA 写入了真实存档。
+当前 `qa` 根目录 281 个 `.js/.mjs`，`_archive` 131 个文件。最近一次完整冒烟 12/12 测试全过，约 160 秒；用户本机有真实专注在计时时，外部存档 SHA-256 闸门会因应用每 15 秒自动补存而 exit 2，此时需先确认变化仅来自计时字段，不能当作 QA 写入了真实存档。
 
 2026-12-06 专项：`r125-tools-check.js` 30/30（Lab P1 移除、多等待闹钟、计数器迁移）、`r125-whiteboard-obsidian-check.js` 37/37（上栏、四端口连线、边颜色、KaTeX、框选、右键平移、标签中点）、`pages-check.js` 13 页。`r125-visual-shot.js` 生成三联视觉图 `r125-tools-whiteboard.png`。旧 `whiteboard-check.js` 因仍断言 `.wb-node-actions` 等旧结构，已放入 `quarantine`。
+
+2026-12-06 专项（2.5.17）：`r126-whiteboard-group-check.js` 27/27（双击空白新建流程卡、Shift 多选分组、组框与成员整体拖动、四边端口显式连线、边宽与箭头、顶部色条移除、切页保留）、`r126-theme-layout-check.js` 22/22（等待闹钟与计数器深色、计数器位于双骰子右侧、日历 350% 缩放与半点刻度）、`r73-calendar-timeline-zoom-check.js` 21/21、`r125-tools-check.js` 30/30（`counter-card-first` 已按新布局改为 `counter-after-double`）。`r126-visual-shot.js` 生成 2×2 视觉图 `r126-visual.png`。
 
 2026-12-06 清理：`qa` 从 909.6 MB 降到 101.8 MB；保留 13 张仍被当前文档引用的基线截图（`r19-stats-review`、`r18-stats-view`、`r18-full-garden`、`满园花草效果`、`r20-stats-heat`、`r20-stats-heat-dark`、`r20-guide-1`、`r20-guide-6`、`r21-stats-heat`、`r21-stats-heat-dark`、`r21-nav-badges`、`r21-stats-realdata`、`r21-stats-realdata-lower`），删除其余历史截图、`qa/polish` 截图和全部 `.log`。脚本、`_archive`、`fixtures`、素材备份与测试数据目录未动。

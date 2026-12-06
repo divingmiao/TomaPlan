@@ -38,7 +38,7 @@ const NOTE_COLORS = [
 
 const TL_HOUR_DEFAULT = 58; // 时间轴默认每小时高度，1 分钟 ≈ 0.9667px
 const TL_HOUR_MIN = 26;
-const TL_HOUR_MAX = 160;
+const TL_HOUR_MAX = 203; // 58 × 350%：给密集记录留出足够展开空间
 let TL_HOUR_H = TL_HOUR_DEFAULT; // Ctrl + 滚轮会改这个值；跨页面保留本次缩放
 
 export default {

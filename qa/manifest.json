@@ -28,7 +28,10 @@
     "r75-release-gate.ps1",
     "run-r74-regression.ps1",
     "r125-tools-check.js",
-    "r125-whiteboard-obsidian-check.js"
+    "r125-whiteboard-obsidian-check.js",
+    "r126-whiteboard-group-check.js",
+    "r126-theme-layout-check.js",
+    "r73-calendar-timeline-zoom-check.js"
   ],
   "quarantine": [
     "theme-check.js",

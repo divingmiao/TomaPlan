@@ -119,7 +119,8 @@
     if (!toolkit) throw new Error('toolkit page not mounted');
     const card = toolkit.querySelector('.tool-counter-card');
     const num = card && card.querySelector('.tool-counter-num');
-    check('counter-card-first', card && toolkit.querySelector('.tool-grid').firstElementChild === card, card && card.className);
+    check('counter-after-double', card && card.previousElementSibling
+      && !!card.previousElementSibling.querySelector('[data-ref="doubleBtn"]'), card && card.className);
     check('counter-zero', num && num.textContent.trim() === '0', num && num.textContent);
     card.querySelector('.tool-counter-add').click();
     await sleep(200);

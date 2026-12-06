@@ -997,24 +997,26 @@ function normalizeWhiteboard(raw) {
       let nodeId = idOk(n.id) ? n.id : 'n_' + now + '_' + bi + '_' + ni;
       while (nodeIds.has(nodeId)) nodeId += '_' + ni;
       nodeIds.add(nodeId);
-      const kind = n.kind === 'step' ? 'step' : 'idea';
+      const kind = n.kind === 'step' ? 'step' : (n.kind === 'group' ? 'group' : 'idea');
+      const isGroup = kind === 'group';
       nodes.push({
         id: nodeId,
         kind,
         x: Math.round(num(n.x, 0, -20000, 20000)),
         y: Math.round(num(n.y, 0, -20000, 20000)),
-        w: Math.round(num(n.w, kind === 'step' ? 240 : 220, 150, 520)),
-        h: Math.round(num(n.h, kind === 'step' ? 136 : 150, 88, 360)),
+        w: Math.round(num(n.w, isGroup ? 420 : (kind === 'step' ? 240 : 220), isGroup ? 260 : 150, isGroup ? 2400 : 520)),
+        h: Math.round(num(n.h, isGroup ? 260 : (kind === 'step' ? 136 : 150), isGroup ? 160 : 88, isGroup ? 1800 : 360)),
         text: str(n.text, 1200).replace(/\r\n/g, '\n').replace(/\r/g, '\n'),
-        done: !!n.done,
+        done: isGroup ? false : !!n.done,
         // 完成时间只用于白板进度展示；旧存档里已勾选但没有时间的卡片按 0 处理，不补造时间。
-        doneAt: n.done ? num(n.doneAt, 0, 0, 4e12) : 0,
+        doneAt: !isGroup && n.done ? num(n.doneAt, 0, 0, 4e12) : 0,
       });
     }
 
     const edges = [];
     const edgeIds = new Set();
     const seenPairs = new Set();
+    const groupIds = new Set(nodes.filter(n => n.kind === 'group').map(n => n.id));
     for (let ei = 0; ei < (Array.isArray(b.edges) ? b.edges.length : 0); ei++) {
       if (edges.length >= 200) break;
       const e = b.edges[ei];
@@ -1022,20 +1024,23 @@ function normalizeWhiteboard(raw) {
       const from = idOk(e.from) ? e.from : '';
       const to = idOk(e.to) ? e.to : '';
       if (!from || !to || from === to || !nodeIds.has(from) || !nodeIds.has(to)) continue;
-      const pair = from + '>' + to;
+      if (groupIds.has(from) || groupIds.has(to)) continue;
+      const sideOf = (v) => (['top', 'right', 'bottom', 'left'].includes(v) ? v : '');
+      const fromSide = sideOf(e.fromSide);
+      const toSide = sideOf(e.toSide);
+      const pair = from + '>' + fromSide + '>' + to + '>' + toSide;
       if (seenPairs.has(pair)) continue;
       seenPairs.add(pair);
       let edgeId = idOk(e.id) ? e.id : 'e_' + now + '_' + bi + '_' + ei;
       while (edgeIds.has(edgeId)) edgeId += '_' + ei;
       edgeIds.add(edgeId);
-      const sideOf = (v) => (['top', 'right', 'bottom', 'left'].includes(v) ? v : '');
       const color = /^(?:[1-6]|#[0-9a-f]{6})$/i.test(String(e.color || '')) ? String(e.color).toLowerCase() : '';
       edges.push({
         id: edgeId,
         from,
         to,
-        fromSide: sideOf(e.fromSide),
-        toSide: sideOf(e.toSide),
+        fromSide,
+        toSide,
         color,
         label: str(e.label, 30).replace(/\s+/g, ' ').trim(),
         labelDx: num(e.labelDx, 0, -4000, 4000),

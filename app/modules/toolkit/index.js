@@ -359,7 +359,6 @@ export default {
       ]),
 
       el('div', { class: 'tool-grid' }, [
-        counterCard,
         // 随机数
         el('section', { class: 'card card-pad tool-card' }, [
           el('div', { class: 'tool-head' }, [
@@ -424,6 +423,9 @@ export default {
             },
           }),
         ]),
+
+        // 计数器：放在双骰子右侧，作为同一行的轻量工具
+        counterCard,
 
         // 答案之书
         el('section', { class: 'card card-pad tool-card answer-card' }, [

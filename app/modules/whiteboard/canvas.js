@@ -1,9 +1,13 @@
-// Obsidian Canvas 导入：只解析纯文本卡与连线，不把文件卡 / 分组框塞进白板。
+// Obsidian Canvas 导入：解析文本卡、分组框与连线，不把文件卡塞进白板。
 // 输出使用 ref / fromRef / toRef，由白板页再换成自己的 n_ / e_ ID，避免外部 ID 冲突。
 const NODE_MIN_W = 150;
 const NODE_MAX_W = 520;
 const NODE_MIN_H = 88;
 const NODE_MAX_H = 360;
+const GROUP_MIN_W = 260;
+const GROUP_MAX_W = 2400;
+const GROUP_MIN_H = 160;
+const GROUP_MAX_H = 1800;
 const NODE_COORD_MAX = 20000;
 const NODE_COORD_MIN = -20000;
 const NODE_TEXT_MAX = 1200;
@@ -84,7 +88,26 @@ export function parseCanvas(raw, options = {}) {
     }
     const type = source.type || 'text';
     if (type === 'file') { stats.skippedFile += 1; continue; }
-    if (type === 'group') { stats.skippedGroup += 1; continue; }
+    if (type === 'group') {
+      const ref = String(source.id ?? '');
+      if (!ref) { stats.skippedOther += 1; continue; }
+      if (nodeMap.has(ref)) { stats.skippedDuplicate += 1; continue; }
+      if (nodes.length >= maxNodes) { stats.skippedCapacity += 1; continue; }
+      const label = (asText(source.label) || asText(source.text)).replace(/\s+/g, ' ').trim().slice(0, 30) || '分组';
+      const group = {
+        ref,
+        kind: 'group',
+        x: Math.round(clamp(asNumber(source.x, 0), NODE_COORD_MIN, NODE_COORD_MAX)),
+        y: Math.round(clamp(asNumber(source.y, 0), NODE_COORD_MIN, NODE_COORD_MAX)),
+        w: Math.round(clamp(asNumber(source.width, 420), GROUP_MIN_W, GROUP_MAX_W)),
+        h: Math.round(clamp(asNumber(source.height, 260), GROUP_MIN_H, GROUP_MAX_H)),
+        text: label,
+        done: false,
+      };
+      nodes.push(group);
+      nodeMap.set(ref, group);
+      continue;
+    }
     if (type !== 'text') { stats.skippedOther += 1; continue; }
 
     const ref = String(source.id ?? '');
@@ -118,6 +141,7 @@ export function parseCanvas(raw, options = {}) {
     const toRef = String(source.toNode ?? source.to ?? '');
     if (!fromRef || !toRef || fromRef === toRef) continue;
     if (!nodeMap.has(fromRef) || !nodeMap.has(toRef)) continue;
+    if (nodeMap.get(fromRef).kind === 'group' || nodeMap.get(toRef).kind === 'group') continue;
     const pair = fromRef + '>' + toRef;
     if (seenPairs.has(pair)) continue;
     if (edges.length >= maxEdges) { stats.skippedEdges += 1; continue; }
@@ -142,7 +166,7 @@ export function parseCanvas(raw, options = {}) {
 
 /**
  * 把白板导出为 Obsidian Canvas 对象。
- * 保留卡片位置、尺寸、文字与连线标签；流程卡用绿色、灵感卡用橙色，方便导回 Obsidian 后仍能一眼区分。
+ * 保留卡片位置、尺寸、文字、分组框与连线标签；流程卡用绿色、灵感卡用橙色，导回 Obsidian 后仍能一眼区分。
  * @param {{title?:string,nodes?:Array,edges?:Array}} board
  * @returns {{nodes:Array,edges:Array}}
  */
@@ -151,18 +175,36 @@ export function buildCanvas(board) {
   const edges = Array.isArray(board && board.edges) ? board.edges : [];
   const ids = new Set(nodes.map(n => String(n.id)));
   return {
-    nodes: nodes.map((node) => ({
-      id: String(node.id),
-      type: 'text',
-      text: asText(node.text),
-      x: Math.round(asNumber(node.x, 0)),
-      y: Math.round(asNumber(node.y, 0)),
-      width: Math.round(clamp(asNumber(node.w, 220), NODE_MIN_W, NODE_MAX_W)),
-      height: Math.round(clamp(asNumber(node.h, 150), NODE_MIN_H, NODE_MAX_H)),
-      color: node.kind === 'step' ? '4' : '2',
-    })),
+    nodes: nodes.map((node) => {
+      if (node.kind === 'group') {
+        return {
+          id: String(node.id),
+          type: 'group',
+          label: asText(node.text),
+          x: Math.round(asNumber(node.x, 0)),
+          y: Math.round(asNumber(node.y, 0)),
+          width: Math.round(clamp(asNumber(node.w, 420), GROUP_MIN_W, GROUP_MAX_W)),
+          height: Math.round(clamp(asNumber(node.h, 260), GROUP_MIN_H, GROUP_MAX_H)),
+        };
+      }
+      return {
+        id: String(node.id),
+        type: 'text',
+        text: asText(node.text),
+        x: Math.round(asNumber(node.x, 0)),
+        y: Math.round(asNumber(node.y, 0)),
+        width: Math.round(clamp(asNumber(node.w, 220), NODE_MIN_W, NODE_MAX_W)),
+        height: Math.round(clamp(asNumber(node.h, 150), NODE_MIN_H, NODE_MAX_H)),
+        color: node.kind === 'step' ? '4' : '2',
+      };
+    }),
     edges: edges
-      .filter(edge => edge && ids.has(String(edge.from)) && ids.has(String(edge.to)))
+      .filter((edge) => {
+        if (!edge || !ids.has(String(edge.from)) || !ids.has(String(edge.to))) return false;
+        const from = nodes.find(n => String(n.id) === String(edge.from));
+        const to = nodes.find(n => String(n.id) === String(edge.to));
+        return from && to && from.kind !== 'group' && to.kind !== 'group';
+      })
       .map((edge) => {
         const out = {
           id: String(edge.id || ('e_' + edge.from + '_' + edge.to)),

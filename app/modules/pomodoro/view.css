@@ -772,3 +772,42 @@
   .tools-wait-item { grid-template-columns: 1fr; align-items: stretch; }
   .tools-wait-acts { justify-content: flex-end; }
 }
+
+/* 等待闹钟深色：每一条等待是独立小卡，不能只给外层换底 */
+html[data-theme="dark"] .pomo-tools {
+  background: linear-gradient(180deg, #1a271f 0%, #16211a 100%);
+  border: 1px solid var(--line);
+}
+html[data-theme="dark"] .tools-wait,
+html[data-theme="dark"] .tools-counter {
+  background: #1b2820;
+  border-color: var(--line);
+}
+html[data-theme="dark"] .tools-wait-item {
+  background: #1b2820;
+  border-color: var(--line);
+}
+html[data-theme="dark"] .tools-wait-item.is-running {
+  background: linear-gradient(180deg, #1d3025 0%, #1b2820 100%);
+  border-color: rgba(124, 199, 154, 0.34);
+}
+html[data-theme="dark"] .tools-wait-item.is-done {
+  background: #2a1f1d;
+  border-color: rgba(200, 110, 96, 0.34);
+}
+html[data-theme="dark"] .tools-wait-name { color: var(--text); }
+html[data-theme="dark"] .tools-wait-item .tools-clock { color: var(--text); }
+html[data-theme="dark"] .tools-wait-item .tools-clock.is-done { color: #f0a49a; }
+html[data-theme="dark"] .tools-wait-total { color: var(--text-2); }
+html[data-theme="dark"] .tools-item-phase { color: var(--text-2); background: #233229; }
+html[data-theme="dark"] .tools-wait-item.is-running .tools-item-phase { color: #b7e6bf; background: rgba(124, 199, 154, 0.14); }
+html[data-theme="dark"] .tools-wait-item.is-paused .tools-item-phase { color: #f0c878; background: rgba(224, 166, 50, 0.18); }
+html[data-theme="dark"] .tools-wait-item.is-done .tools-item-phase { color: #f0a49a; background: rgba(190, 82, 70, 0.22); }
+html[data-theme="dark"] .tools-item-bar { background: rgba(124, 199, 154, 0.16); }
+html[data-theme="dark"] .tools-item-bar-fill { background: var(--brand-mid); }
+html[data-theme="dark"] .tools-wait-item.is-paused .tools-item-bar-fill { background: #d7a846; }
+html[data-theme="dark"] .tools-wait-item.is-done .tools-item-bar-fill { background: #d08376; }
+html[data-theme="dark"] .tools-wait-empty { border-color: var(--line-strong); color: var(--text-2); }
+html[data-theme="dark"] .tools-hint { color: var(--text-2); }
+html[data-theme="dark"] .tools-wait-acts .tools-item-del { color: #e4988f; }
+html[data-theme="dark"] .tools-wait-acts .tools-item-del:hover { color: #ffb3ab; background: rgba(190, 82, 70, 0.2); }
