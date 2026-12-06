@@ -38,3 +38,5 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\qa\run-smoke.ps1
 - `_archive/`：131 个历史脚本，保留可追溯，不参与回归。
 
 当前 `qa` 根目录 275 个 `.js/.mjs`，`_archive` 131 个文件。最近一次完整冒烟 12/12，174.4 秒，真实存档未改动。
+
+2026-12-06 清理：`qa` 从 909.6 MB 降到 101.8 MB；保留 13 张仍被当前文档引用的基线截图（`r19-stats-review`、`r18-stats-view`、`r18-full-garden`、`满园花草效果`、`r20-stats-heat`、`r20-stats-heat-dark`、`r20-guide-1`、`r20-guide-6`、`r21-stats-heat`、`r21-stats-heat-dark`、`r21-nav-badges`、`r21-stats-realdata`、`r21-stats-realdata-lower`），删除其余历史截图、`qa/polish` 截图和全部 `.log`。脚本、`_archive`、`fixtures`、素材备份与测试数据目录未动。
