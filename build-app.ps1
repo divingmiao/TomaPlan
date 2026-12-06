@@ -6,21 +6,50 @@
 #   powershell -ExecutionPolicy Bypass -File .\build-app.ps1
 #   powershell -ExecutionPolicy Bypass -File .\build-app.ps1 -Shortcut     # 顺便在桌面放一个快捷方式
 #   powershell -ExecutionPolicy Bypass -File .\build-app.ps1 -Qa           # 仅测试用：构建包内开放 FF_* QA 通道
+#   powershell -ExecutionPolicy Bypass -File .\build-app.ps1 -Zip          # 构建后同时生成版本化 zip
+#
+# 版本唯一来源：根目录 package.json 的 version。
+# 成品内 package.json、exe 文件版本、默认输出目录、zip 文件名都从它生成。
 
 param(
   [switch]$Shortcut,
   [switch]$Qa,
-  [string]$OutDir = ''
+  [switch]$Zip,
+  [string]$OutDir = '',
+  [string]$Stamp = (Get-Date -Format 'yyyyMMdd-HHmm')
 )
 
 $ErrorActionPreference = 'Stop'
 
 $Root = $PSScriptRoot
 $AppName = 'TomaPlan'
-if (-not $OutDir) { $OutDir = Join-Path (Join-Path $Root 'dist') "$AppName-win32-x64" }
+
+# 读取并校验版本：package.json 是唯一来源，changelog 顶部必须与它一致。
+$SourcePkgPath = Join-Path $Root 'package.json'
+if (-not (Test-Path -LiteralPath $SourcePkgPath)) { throw "找不到 package.json：$SourcePkgPath" }
+$SourcePkg = Get-Content -LiteralPath $SourcePkgPath -Raw -Encoding UTF8 | ConvertFrom-Json
+$AppVersion = [string]$SourcePkg.version
+if ($AppVersion -notmatch '^\d+\.\d+\.\d+$') {
+  throw "package.json 的 version 必须是 x.y.z：$AppVersion"
+}
+$versionParts = @($AppVersion.Split('.')) + @('0', '0', '0', '0')
+$FileVersion = ($versionParts[0..3] -join '.')
+
+$ChangelogPath = Join-Path $Root 'app\data\changelog.js'
+if (Test-Path -LiteralPath $ChangelogPath) {
+  $match = Select-String -LiteralPath $ChangelogPath -Pattern "version:\s*'([0-9]+\.[0-9]+\.[0-9]+)'" | Select-Object -First 1
+  if (-not $match) { throw "无法从 changelog.js 读取版本号" }
+  $changelogVersion = $match.Matches[0].Groups[1].Value
+  if ($changelogVersion -ne $AppVersion) {
+    throw "版本不一致：package.json=$AppVersion，changelog=$changelogVersion"
+  }
+}
+
+if (-not $OutDir) { $OutDir = Join-Path (Join-Path $Root 'dist') "$AppName-$AppVersion-win32-x64" }
 $OutDir = [IO.Path]::GetFullPath($OutDir)
 $ElectronDist = Join-Path $Root 'node_modules\electron\dist'
 $ExeOut = Join-Path $OutDir "$AppName.exe"
+Write-Host "版本：$AppVersion（exe 文件版本 $FileVersion）"
 
 if (-not (Test-Path -LiteralPath (Join-Path $ElectronDist 'electron.exe'))) {
   throw "找不到 Electron 运行时：$ElectronDist（先 npm install）"
@@ -64,7 +93,7 @@ if (Test-Path -LiteralPath $rceditInPkg) { Remove-Item -LiteralPath $rceditInPkg
 $pkg = [ordered]@{
   name = 'tomaplan'
   productName = $AppName
-  version = '2.0.0'
+  version = $AppVersion
   description = 'TomaPlan —— 面向日常专注与学习工作的模块化计时软件'
   main = 'main.js'
   author = 'TomaPlan'
@@ -82,7 +111,7 @@ if (Test-Path -LiteralPath $RcEdit) {
   $rceditOk = $false
   for ($attempt = 0; $attempt -lt 3; $attempt++) {
     & $RcEdit $ExeOut --set-icon (Join-Path $Root 'assets\icon.ico') `
-      --set-file-version '2.0.0.0' --set-product-version '2.0.0.0' `
+      --set-file-version $FileVersion --set-product-version $FileVersion `
       --set-version-string 'ProductName' $AppName `
       --set-version-string 'FileDescription' "$AppName · 专注计时" `
       --set-version-string 'CompanyName' 'TomaPlan' 2>$null
@@ -97,6 +126,8 @@ if (Test-Path -LiteralPath $RcEdit) {
 $readme = @"
 $AppName 桌面版（免安装）
 ====================
+
+版本：$AppVersion
 
 双击「$AppName.exe」即可启动，不用 npm start，也不用装 Node。
 
@@ -131,6 +162,30 @@ if ($Shortcut) {
       if ($old.TargetPath -like '*研途番茄*') { Remove-Item -LiteralPath $oldLnk -Force }
     } catch { /* 旧快捷方式读取失败就保留 */ }
   }
+}
+
+if ($Zip) {
+  $distDir = Join-Path $Root 'dist'
+  New-Item -ItemType Directory -Force -Path $distDir | Out-Null
+  $zipName = if ($Qa) {
+    "$AppName-$AppVersion-qa-win32-x64-$Stamp.zip"
+  } else {
+    "$AppName-$AppVersion-win32-x64-$Stamp.zip"
+  }
+  $zipPath = Join-Path $distDir $zipName
+  if ([IO.Path]::GetFullPath($zipPath).StartsWith($OutDir + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
+    throw "压缩包不能放进成品目录：$zipPath"
+  }
+  if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  [IO.Compression.ZipFile]::CreateFromDirectory(
+    $OutDir,
+    $zipPath,
+    [IO.Compression.CompressionLevel]::Optimal,
+    $true
+  )
+  $zipSize = [math]::Round(((Get-Item -LiteralPath $zipPath).Length / 1MB), 1)
+  Write-Host "   压缩包：$zipPath（$zipSize MB）"
 }
 
 $size = [math]::Round(((Get-ChildItem -LiteralPath $OutDir -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), 1)
