@@ -11,7 +11,7 @@
     }
     return null;
   };
-  const out = { ok: false, pages: [], errors: [] };
+  const out = { ok: false, pages: [], checks: [], errors: [] };
   try {
     store.replace({}, 'qa-pages-reset');
     // 启动装配是异步的：等首次 restore 页面完成再开始切页，
@@ -55,6 +55,11 @@
     }
 
     out.ok = out.errors.length === 0 && out.pages.length === ids.length;
+    out.checks.push({
+      name: '全部页面挂载且无横向溢出',
+      pass: out.ok,
+      detail: out.ok ? `${out.pages.length} 页` : out.errors.map(e => e.id + (e.overflow && e.overflow.x ? ':overflow' : ':mount')).join(', '),
+    });
   } catch (err) {
     out.error = err && err.stack ? err.stack : String(err);
   }

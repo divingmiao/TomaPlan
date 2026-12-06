@@ -1,0 +1,39 @@
+# TomaPlan QA 使用说明
+
+## 日常入口
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\qa\run-smoke.ps1
+```
+
+- 每次改动后先跑这一条。
+- 自动把 `qa/fixtures/smoke-store.json` 复制到 `qa/test-data/data/store.json`，每个脚本独立起步。
+- 不读写真实存档 `%APPDATA%\YanTuTomato`。
+- 目标：180 秒内跑完；失败返回非 0。
+
+## 三档分类
+
+| 档位 | 含义 | 入口 |
+|---|---|---|
+| smoke | 每次改动必跑的核心回归 | `manifest.json` 的 `smoke`，由 `run-smoke.ps1` 执行 |
+| special | 按改动范围单独跑，不进入日常冒烟 | `manifest.json` 的 `special`，用 `run-eval.ps1` 单跑 |
+| quarantine | 已知过期或依赖旧结构，不作为验收依据 | `manifest.json` 的 `quarantine` |
+| unclassified | 尚未归类的历史脚本，默认不进入日常回归 | `inventory.csv` |
+
+## 规则
+
+1. 新增 QA 脚本必须登记到 `manifest.json`；没有登记的脚本不算验收依据。
+2. 冒烟脚本必须自己造数据，或明确依赖 `fixtures/smoke-store.json`，不能依赖上一个脚本的残留状态。
+3. 脚本只能写 `qa/test-data` 或 `qa/capture-data`，不能碰 `%APPDATA%\YanTuTomato`。
+4. 修 bug 必须留下一个能复现它的回归脚本；脚本名称写清模块和边界。
+5. 过期脚本先进 `quarantine`，确认无人引用后再移到 `qa/_archive`，不直接删除。
+6. `qa/_archive` 只做追溯，不参与日常回归；要恢复先移回 `qa/` 再登记 `manifest.json`。
+
+## 清单
+
+- `manifest.json`：权威的 smoke / special / quarantine 列表。
+- `inventory.csv`：全部 QA 脚本的自动分类；`archive-candidate` 已移到 `qa/_archive`。
+- `fixtures/smoke-store.json`：冒烟基线存档，2 个任务 / 3 个倒数日，不含真实用户数据。
+- `_archive/`：131 个历史脚本，保留可追溯，不参与回归。
+
+当前 `qa` 根目录 274 个 `.js/.mjs`，`_archive` 131 个文件。最近一次完整冒烟 11/11，159.6 秒。

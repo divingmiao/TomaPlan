@@ -39,6 +39,10 @@ qa/**/*.docx
 qa/**/*.csv
 qa/**/*.html
 qa/**/*.json
+# 版本化 QA 清单、清单式脚本与冒烟固定数据需要保留
+!qa/manifest.json
+!qa/inventory.csv
+!qa/fixtures/smoke-store.json
 # 少量测试固定输入需要随脚本一起保留
 !qa/r74-restore-fixture.json
 !qa/plants-186.json

@@ -15,11 +15,12 @@
   try {
     await waitFor(() => registry.activeId, 15000);
     await sleep(1600);
+    registry.setEnabled('stats', true);
     registry.activate('stats');
-    await waitFor(() => document.querySelector('.stats-page'), 8000);
+    const page = await waitFor(() => document.querySelector('.stats-page'), 8000);
+    if (!page) throw new Error('统计页没有挂载（.stats-page 不存在）');
     await sleep(900);
 
-    const page = document.querySelector('.stats-page');
     const legend = page.querySelector('.heat-legend');
     const bar = legend.querySelector('.heat-legend-bar');
     out.legendBar = Boolean(bar);

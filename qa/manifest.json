@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "updated": "2026-12-06",
+  "targetSeconds": 180,
+  "policy": {
+    "smoke": "每次改动后必须跑；脚本必须能独立 seed 数据，或由 fixtures/smoke-store.json 兜底。",
+    "special": "按改动范围单独跑，不进入日常冒烟。",
+    "quarantine": "已知过期或依赖旧页面结构，不再作为验收依据。",
+    "unclassified": "qa 目录下未列入本文件的脚本默认不进入日常回归，需要时单独运行。"
+  },
+  "smoke": [
+    { "script": "check-modules.js", "name": "模块注册", "timeout": 60 },
+    { "script": "nav-group-title-check.js", "name": "导航分组", "timeout": 60 },
+    { "script": "r74-page-lifecycle-check.js", "name": "页面生命周期", "timeout": 90 },
+    { "script": "r21-nav-badge-check.js", "name": "导航红黄点", "timeout": 60 },
+    { "script": "stats-r59-heat-check.js", "name": "热力图渐变", "timeout": 60 },
+    { "script": "r30-calendar-ddl-check.js", "name": "日历倒数日", "timeout": 60 },
+    { "script": "r90-focus-check.js", "name": "专注主流程", "timeout": 120 },
+    { "script": "r65-plant-check.js", "name": "植物生长", "timeout": 60 },
+    { "script": "r19-guide-check.js", "name": "新手引导", "timeout": 60 },
+    { "script": "_r19-stats-merge-check.js", "name": "统计合并", "timeout": 90 },
+    { "script": "pages-check.js", "name": "13 页面挂载", "timeout": 90 }
+  ],
+  "special": [
+    "stats-dist-range-check.js",
+    "r99-modules-cycle-check.js",
+    "r75-release-gate.ps1",
+    "run-r74-regression.ps1"
+  ],
+  "quarantine": [
+    "theme-check.js"
+  ]
+}

@@ -486,7 +486,9 @@ let rendererRecoveryWindow = 0;
 let rendererRecoveryCount = 0;
 function syncBackgroundThrottling() {
   if (!win || win.isDestroyed()) return;
-  const keepRendering = timerStatus.status === 'running' || waitAlarmActive;
+  // QA 自动化不受窗口遮挡影响：Windows 判定窗口被遮住时 Chromium 会节流 setTimeout，
+  // 同一份冒烟脚本会从 30 秒拖到 90 秒以上，表现成“日志里没有 EVAL_RESULT”。
+  const keepRendering = QA_MODE || timerStatus.status === 'running' || waitAlarmActive;
   const next = !keepRendering;
   if (backgroundThrottleState === next) return;
   backgroundThrottleState = next;

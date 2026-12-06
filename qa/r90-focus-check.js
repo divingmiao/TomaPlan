@@ -110,8 +110,8 @@
 
     // 切到海底静水：交叉淡入、配色换浅字、写进 localStorage、面板自收
     picker.querySelector('.fm-scene-opt[data-scene="underwater"]').click();
-    await sleep(1500);
-    check('scene-switch-applied', el.dataset.scene === 'underwater', el.dataset.scene);
+    const sceneApplied = await waitFor(() => el.dataset.scene === 'underwater', 5000);
+    check('scene-switch-applied', !!sceneApplied, el.dataset.scene);
     check('scene-switch-one-on', el.querySelectorAll('.fm-scene.is-on').length === 1,
       String(el.querySelectorAll('.fm-scene.is-on').length));
     const inkOk = await waitFor(() => /238, 248, 255/.test(getComputedStyle(el.querySelector('.fm-clock')).color));
