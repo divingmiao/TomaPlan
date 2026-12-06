@@ -1,0 +1,18 @@
+{
+  "name": "tomaplan",
+  "productName": "TomaPlan",
+  "version": "2.0.0",
+  "description": "TomaPlan —— 面向日常专注与学习工作的模块化计时软件",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "dist": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoProfile -ExecutionPolicy Bypass -File build-app.ps1 -Shortcut"
+  },
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "41.7.1"
+  }
+}

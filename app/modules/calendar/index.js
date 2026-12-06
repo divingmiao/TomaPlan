@@ -1,0 +1,1155 @@
+// 日历页：上半区是月历与「每日一句」，下半区是 24 小时时间轴。
+// 时间轴上的专注块直接读 sessions，便签存在 data.timelineNotes，按本地日期归档。
+import { el, clear, svg } from '../../core/dom.js';
+import { icon } from '../../core/icons.js';
+import {
+  dateKey, humanDuration, humanDurationShort, keyToTime, addDays, fmtDay, fmtTime, weekdayCN, annualKeyInYear, dayDiff,
+} from '../../core/time.js';
+import { festivalInfo } from '../../core/lunar.js';
+import { heatLevel } from '../../core/selectors.js';
+import { uid } from '../../core/model.js';
+
+// 月历可查看范围与统计页旧月历保持一致。
+const CAL_MIN_YEAR = 1900;
+const CAL_MAX_YEAR = 2100;
+
+// 200 个心情 / 状态表情，选择器内上下滚动，不把整页铺满。
+const MOODS = [
+  '🙂', '😄', '😁', '😆', '😊', '😉', '😍', '🤩', '😎', '🥳', '😐', '😑', '🙃', '🤔', '😕', '😟', '😮', '😢', '😭', '🥲',
+  '😤', '😠', '😡', '😬', '😅', '😂', '🤣', '😴', '😪', '🥱', '🤯', '😨', '😰', '😱', '😵', '😋', '🤤', '😷', '🤒', '🤕',
+  '😇', '🥰', '😘', '😗', '😙', '😚', '🤗', '🤭', '🤫', '🤥', '😶', '😶‍🌫️', '😳', '🥵', '🥶', '😖', '😣', '😞', '😓', '😥',
+  '🙄', '😯', '😦', '😧', '😮‍💨', '🤐', '🥴', '🤢', '🤮', '🤧', '😵‍💫', '🤠', '🥸', '😈', '👿', '👹', '👺', '🤡', '💩', '👻',
+  '👍', '👎', '👌', '✌️', '🤞', '🤟', '🤘', '🤙', '👈', '👉', '👆', '👇', '☝️', '👏', '🙌', '🤝', '🙏', '💪', '🫶', '👀',
+  '🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼', '🐨', '🐯', '🦁', '🐮', '🐷', '🐸', '🐵', '🐔', '🐧', '🐦', '🦄', '🐝',
+  '🌱', '🌿', '🍀', '🌸', '🌼', '🌻', '🌹', '🌷', '🍄', '🌞', '🌙', '⭐', '🌈', '❄️', '🔥', '💧', '🍎', '🍊', '🍋', '🍉',
+  '🍇', '🍓', '🍒', '🍑', '🥝', '🍍', '🥥', '🍞', '🍰', '🍫', '🍬', '🍭', '☕', '🍵', '🥤', '🍜', '🍚', '🍕', '⚽', '🏀',
+  '🏃', '🚴', '🏊', '🧘', '🎯', '🎮', '🎧', '🎨', '📚', '✏️', '📝', '💻', '📱', '⏰', '🎁', '🎉', '🏆', '🥇', '💡', '🚀',
+  '❤️', '🧡', '💛', '💚', '💙', '💜', '🖤', '🤍', '💯', '✅', '❌', '⚠️', '♻️', '🌏', '🌊', '🏔️', '🌅', '🌃', '🛏️', '🕯️',
+];
+
+const NOTE_COLORS = [
+  { key: 'sage', label: '鼠尾草' },
+  { key: 'amber', label: '琥珀' },
+  { key: 'blue', label: '雾蓝' },
+  { key: 'rose', label: '玫瑰' },
+  { key: 'violet', label: '紫罗兰' },
+  { key: 'sand', label: '沙色' },
+];
+
+const TL_HOUR_DEFAULT = 58; // 时间轴默认每小时高度，1 分钟 ≈ 0.9667px
+const TL_HOUR_MIN = 26;
+const TL_HOUR_MAX = 160;
+let TL_HOUR_H = TL_HOUR_DEFAULT; // Ctrl + 滚轮会改这个值；跨页面保留本次缩放
+
+export default {
+  id: 'calendar',
+  title: '日历',
+  icon: 'calendar',
+  order: 3.1,
+  canDisable: true,
+  styles: ['./modules/calendar/view.css'],
+
+  mount(root, ctx) {
+    let todayKey = dateKey();
+    const now = new Date();
+    let calYear = now.getFullYear();
+    let calMonth = now.getMonth(); // 0–11
+    let selectedDay = todayKey;
+    let draftMood = (ctx.data.diary[selectedDay] && ctx.data.diary[selectedDay].mood) || '';
+    let draftNote = (ctx.data.diary[selectedDay] && ctx.data.diary[selectedDay].note) || '';
+    let tlDraft = null; // 时间轴便签编辑器：null 关闭；{ id?, start, end, text, memo, color }
+    let autoScrollRaf = 0; // 挂载初期补滚动的下一帧句柄，缩放时要取消，避免把锚点滚回去
+    let focusMemoOnRender = false; // 双击便签时，编辑器重绘后把焦点放进备注 / 心得输入框
+    let moodRow = null; // 200 个心情按钮只建一次，避免每次点日期 / 点心情都重造 200 个节点
+    let moodButtons = [];
+    let activeMoodBtn = null;
+    const lunarCache = new Map(); // 同一个月反复翻回来时不重复算农历 / 节气
+
+    root.append(el('div', { class: 'page calendar-page' }, [
+      el('header', { class: 'page-head' }, [
+        el('h1', { text: '日历' }),
+        el('p', { text: '把每个月摊开看，也把每一天按小时记下来。' }),
+      ]),
+
+      el('div', { class: 'card card-pad cal-card calendar-card' }, [
+        el('div', { class: 'card-head' }, [
+          el('h3', { class: 'card-title' }, [el('span', { html: icon('calendar') }), el('span', { text: '专注月历' })]),
+          el('div', { class: 'cal-nav' }, [
+            el('button', { class: 'btn btn-ghost btn-xs cal-today', 'data-ref': 'calToday', text: '回到今天', title: '回到本月并选中今天' }),
+            el('button', { class: 'btn btn-icon cal-arrow cal-year-step', 'data-ref': 'calPrevYear', text: '«', title: '上一年' }),
+            el('button', { class: 'btn btn-icon cal-arrow', 'data-ref': 'calPrev', text: '‹', title: '上个月' }),
+            el('span', { class: 'cal-title', 'data-ref': 'calTitle', text: '' }),
+            el('button', { class: 'btn btn-icon cal-arrow', 'data-ref': 'calNext', text: '›', title: '下个月' }),
+            el('button', { class: 'btn btn-icon cal-arrow cal-year-step', 'data-ref': 'calNextYear', text: '»', title: '下一年' }),
+          ]),
+          el('span', { class: 'card-sub', 'data-ref': 'calSum', text: '' }),
+        ]),
+        el('div', { class: 'cal-months', 'data-ref': 'calMonths' }),
+        el('div', { class: 'cal-week' }, ['一', '二', '三', '四', '五', '六', '日'].map(t => el('span', { text: t }))),
+        el('div', { class: 'cal-grid', 'data-ref': 'calGrid' }),
+        el('div', { class: 'cal-edit', 'data-ref': 'calEdit', hidden: true }),
+      ]),
+
+      el('div', { class: 'card card-pad tl-card calendar-timeline-card' }, [
+        el('div', { class: 'card-head tl-head' }, [
+          el('div', { class: 'tl-head-main' }, [
+            el('h3', { class: 'card-title' }, [el('span', { html: icon('clock') }), el('span', { text: '一天时间轴' })]),
+            el('span', { class: 'tl-day', 'data-ref': 'tlDay', text: '' }),
+            el('span', { class: 'tl-sum', 'data-ref': 'tlSum', text: '' }),
+          ]),
+          el('div', { class: 'tl-actions' }, [
+            el('span', {
+              class: 'tl-zoom-hint',
+              'data-ref': 'tlZoom',
+              text: 'Ctrl + 滚轮缩放',
+              title: '按住 Ctrl 在时间轴上滚动：向上放大，向下缩小',
+            }),
+            el('button', { class: 'btn btn-primary btn-sm', 'data-ref': 'tlAdd', text: '+ 添加便签', title: '在当天留一个时间段便签' }),
+          ]),
+        ]),
+        el('div', { class: 'tl-editor', 'data-ref': 'tlEditor', hidden: true }),
+        el('div', { class: 'tl-empty-hint', 'data-ref': 'tlEmptyHint', text: '点「添加便签」记下这段时间做了什么；番茄专注会自动出现在时间轴里。' }),
+        el('div', { class: 'tl-scroll', 'data-ref': 'tlScroll', tabindex: '0', 'aria-label': '当天 24 小时时间轴，按住 Ctrl 滚动滚轮可缩放' }, [
+          el('div', { class: 'tl-axis', 'data-ref': 'tlAxis' }),
+          el('div', { class: 'tl-stage', 'data-ref': 'tlStage' }),
+        ]),
+        el('div', { class: 'tl-legend' }, [
+          el('span', { class: 'tl-legend-item' }, [el('i', { class: 'tl-legend-dot is-focus' }), el('span', { text: '番茄专注' })]),
+          el('span', { class: 'tl-legend-item' }, [el('i', { class: 'tl-legend-dot is-pause' }), el('span', { text: '暂停 / 离开' })]),
+          el('span', { class: 'tl-legend-item' }, [el('i', { class: 'tl-legend-dot is-note' }), el('span', { text: '我的便签' })]),
+          el('span', { class: 'tl-legend-tip', text: '点便签修改；双击便签写备注；点专注块写心得，记录可在专注页修正或删除' }),
+        ]),
+      ]),
+    ]));
+
+    const refs = {
+      calPrevYear: root.querySelector('[data-ref="calPrevYear"]'),
+      calNextYear: root.querySelector('[data-ref="calNextYear"]'),
+      calPrev: root.querySelector('[data-ref="calPrev"]'),
+      calNext: root.querySelector('[data-ref="calNext"]'),
+      calToday: root.querySelector('[data-ref="calToday"]'),
+      calMonths: root.querySelector('[data-ref="calMonths"]'),
+      calTitle: root.querySelector('[data-ref="calTitle"]'),
+      calSum: root.querySelector('[data-ref="calSum"]'),
+      calGrid: root.querySelector('[data-ref="calGrid"]'),
+      calEdit: root.querySelector('[data-ref="calEdit"]'),
+      tlAdd: root.querySelector('[data-ref="tlAdd"]'),
+      tlZoom: root.querySelector('[data-ref="tlZoom"]'),
+      tlDay: root.querySelector('[data-ref="tlDay"]'),
+      tlSum: root.querySelector('[data-ref="tlSum"]'),
+      tlEditor: root.querySelector('[data-ref="tlEditor"]'),
+      tlEmptyHint: root.querySelector('[data-ref="tlEmptyHint"]'),
+      tlScroll: root.querySelector('[data-ref="tlScroll"]'),
+      tlAxis: root.querySelector('[data-ref="tlAxis"]'),
+      tlStage: root.querySelector('[data-ref="tlStage"]'),
+    };
+
+    // ---------- 日期 / 倒数日 ----------
+    function monthKeyOf(year, month, day) {
+      return year + '-' + String(month + 1).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+    }
+
+    function deadlineStartOf(d, year) {
+      return d.annual ? annualKeyInYear(d.date, year) : String(d.date || '');
+    }
+
+    function deadlineAt(d, key, year) {
+      const start = deadlineStartOf(d, year);
+      if (!start) return null;
+      const end = d.endDate && !d.annual ? String(d.endDate) : start;
+      if (end < start || key < start || key > end) return null;
+      const days = dayDiff(start, end) + 1;
+      const dayIndex = dayDiff(start, key) + 1;
+      const range = end !== start;
+      const text = (d.title || '倒数日')
+        + (d.annual ? '（每年）' : (range ? '（第 ' + dayIndex + ' 天 / 共 ' + days + ' 天）' : ''));
+      return { text, range };
+    }
+
+    function cachedFestival(key) {
+      if (lunarCache.has(key)) return lunarCache.get(key);
+      const info = festivalInfo(key);
+      if (lunarCache.size > 4096) lunarCache.clear();
+      lunarCache.set(key, info);
+      return info;
+    }
+
+    function syncDraftFromDay() {
+      const entry = selectedDay ? (ctx.data.diary[selectedDay] || {}) : {};
+      draftMood = entry.mood || '';
+      draftNote = entry.note || '';
+      setActiveMood(draftMood);
+    }
+
+    function setActiveMood(mood) {
+      if (activeMoodBtn) activeMoodBtn.classList.remove('is-active');
+      activeMoodBtn = moodButtons.find(b => b.dataset.mood === mood) || null;
+      if (activeMoodBtn) activeMoodBtn.classList.add('is-active');
+    }
+
+    function goMonth(delta) {
+      const d = new Date(calYear, calMonth + delta, 1);
+      const y = d.getFullYear();
+      if (y < CAL_MIN_YEAR || y > CAL_MAX_YEAR) return;
+      calYear = y;
+      calMonth = d.getMonth();
+      // 只改「正在看的月份」，不偷换选中日：翻月本身不触发日期跳转。
+      renderCalendar({ skipDayEditor: true });
+    }
+
+    function goYear(delta) {
+      const y = Math.max(CAL_MIN_YEAR, Math.min(CAL_MAX_YEAR, calYear + delta));
+      if (y === calYear) return;
+      calYear = y;
+      renderCalendar({ skipDayEditor: true });
+    }
+
+    function goToday() {
+      const d = new Date();
+      calYear = d.getFullYear();
+      calMonth = d.getMonth();
+      selectedDay = dateKey(d);
+      todayKey = selectedDay;
+      tlDraft = null;
+      syncDraftFromDay();
+      renderCalendar();
+      renderTimeline(true);
+    }
+
+    function clearSelectedDay() {
+      selectedDay = null;
+      draftMood = '';
+      draftNote = '';
+      tlDraft = null;
+      renderCalendar();
+      renderTimeline(false);
+    }
+
+    function selectDay(key) {
+      if (selectedDay === key) { clearSelectedDay(); return; }
+      selectedDay = key;
+      tlDraft = null;
+      syncDraftFromDay();
+      renderCalendar();
+      renderTimeline(true);
+    }
+
+    // ---------- 月历 ----------
+    function renderCalendar(opts = {}) {
+      todayKey = dateKey();
+      const pageHost = document.getElementById('page-host');
+      const keepScrollTop = pageHost ? pageHost.scrollTop : 0;
+      const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+      const lead = (new Date(calYear, calMonth, 1).getDay() + 6) % 7; // 周一起始
+      const prefix = calYear + '-' + String(calMonth + 1).padStart(2, '0');
+      const monthStart = prefix + '-01';
+      const monthEnd = prefix + '-' + String(daysInMonth).padStart(2, '0');
+      const minMap = new Map();
+      const monthDays = Array.from({ length: 12 }, () => new Set());
+      const recordDays = new Set();
+      for (const s of ctx.data.sessions) {
+        if (s.kind !== 'focus') continue;
+        const k = dateKey(s.start);
+        if (!k.startsWith(String(calYear) + '-')) continue;
+        const mi = Number(k.slice(5, 7)) - 1;
+        if (mi >= 0 && mi < 12) monthDays[mi].add(k);
+        if (!k.startsWith(prefix)) continue;
+        minMap.set(k, (minMap.get(k) || 0) + s.min);
+        if (s.min > 0) recordDays.add(k);
+      }
+      for (const k of Object.keys(ctx.data.diary || {})) {
+        if (!k.startsWith(String(calYear) + '-')) continue;
+        const mi = Number(k.slice(5, 7)) - 1;
+        if (mi >= 0 && mi < 12) monthDays[mi].add(k);
+        if (k.startsWith(prefix)) recordDays.add(k);
+      }
+      // 时间轴便签也是这一天的记录：只写便签、没专注的日子，月份圆点和「本月 N 天」也要算上。
+      for (const k of Object.keys(ctx.data.timelineNotes || {})) {
+        if (!k.startsWith(String(calYear) + '-')) continue;
+        const mi = Number(k.slice(5, 7)) - 1;
+        if (mi >= 0 && mi < 12) monthDays[mi].add(k);
+        if (k.startsWith(prefix) && Array.isArray(ctx.data.timelineNotes[k]) && ctx.data.timelineNotes[k].length) {
+          recordDays.add(k);
+        }
+      }
+
+      const ddlMap = new Map();
+      for (const d of ctx.data.deadlines || []) {
+        const start = deadlineStartOf(d, calYear);
+        if (!start) continue;
+        const end = d.endDate && !d.annual ? String(d.endDate) : start;
+        if (!end || end < start) continue;
+        const from = start > monthStart ? start : monthStart;
+        const to = end < monthEnd ? end : monthEnd;
+        if (from > to) continue;
+        let cursor = from;
+        let guard = 0;
+        while (cursor <= to && guard++ < 40) {
+          const info = deadlineAt(d, cursor, calYear);
+          if (info) {
+            if (!ddlMap.has(cursor)) ddlMap.set(cursor, []);
+            ddlMap.get(cursor).push(info);
+          }
+          cursor = dateKey(addDays(keyToTime(cursor), 1));
+        }
+      }
+
+      clear(refs.calGrid);
+      for (let i = 0; i < lead; i++) refs.calGrid.append(el('i', { class: 'cal-cell is-blank' }));
+      for (let d = 1; d <= daysInMonth; d++) {
+        const key = monthKeyOf(calYear, calMonth, d);
+        const min = minMap.get(key) || 0;
+        const entry = ctx.data.diary[key];
+        const noteText = entry && entry.note ? String(entry.note) : '';
+        const ddls = ddlMap.get(key) || [];
+        const lunar = cachedFestival(key);
+        const lunarLine = lunar.solarTerm || lunar.lunar;
+        const lv = heatLevel(min);
+        const isSelected = selectedDay === key;
+        const tip = [key + '：' + humanDuration(min)]
+          .concat(lunar.solarTerm ? ['节气：' + lunar.solarTerm] : (lunar.lunar ? ['农历 ' + lunar.lunar] : []))
+          .concat(lunar.festival ? ['节日：' + lunar.festival] : [])
+          .concat(noteText ? [noteText] : [])
+          .concat(ddls.length ? ['倒数日：' + ddls.map(x => x.text).join(' / ')] : [])
+          .concat(isSelected ? ['再点一次取消选中'] : [])
+          .join(' · ');
+        refs.calGrid.append(el('button', {
+          class: 'cal-cell lv' + lv + (key === todayKey ? ' is-today' : '') + (entry ? ' has-mark' : '')
+            + (noteText ? ' has-note' : '') + (ddls.length ? ' has-ddl' : '') + (isSelected ? ' is-selected' : ''),
+          dataset: { day: key },
+          title: tip,
+        }, [
+          el('span', { class: 'cal-num', text: String(d) }),
+          lunarLine ? el('span', {
+            class: 'cal-lunar' + (lunar.solarTerm ? ' has-term' : (lunar.festival ? ' has-festival' : '')),
+            text: lunarLine,
+          }) : null,
+          lunar.festival ? el('span', { class: 'cal-festival', text: lunar.festival }) : null,
+          noteText ? el('i', { class: 'cal-note-dot', title: '每日一句：' + noteText }) : null,
+          ddls.length ? el('i', {
+            class: 'cal-ddl' + (ddls.some(x => x.range) ? ' is-range' : ''),
+            title: '倒数日：' + ddls.map(x => x.text).join(' / '),
+          }) : null,
+          entry && entry.mood ? el('span', { class: 'cal-mood', text: entry.mood }) : null,
+          min ? el('span', { class: 'cal-min num', text: humanDurationShort(min) }) : null,
+        ]));
+      }
+
+      refs.calTitle.textContent = calYear + ' 年 ' + (calMonth + 1) + ' 月';
+
+      clear(refs.calMonths);
+      const nowMonth = new Date().getFullYear() === calYear ? new Date().getMonth() : -1;
+      for (let i = 0; i < 12; i++) {
+        const count = monthDays[i].size;
+        refs.calMonths.append(el('button', {
+          class: 'cal-month' + (i === calMonth ? ' is-active' : '') + (count ? ' has-data' : '') + (i === nowMonth ? ' is-now' : ''),
+          dataset: { m: String(i) },
+          title: (i + 1) + ' 月 · ' + (count ? count + ' 天有记录' : '还没有记录'),
+          text: String(i + 1),
+        }));
+      }
+
+      const active = recordDays.size;
+      const sum = Array.from(minMap.values()).reduce((a, b) => a + b, 0);
+      const ddlDays = ddlMap.size;
+      const parts = [];
+      if (active) parts.push('本月 ' + active + ' 天');
+      if (sum) parts.push(humanDuration(sum));
+      if (ddlDays) parts.push('倒数日 ' + ddlDays + ' 天');
+      const sumText = parts.length ? parts.join(' · ') : '这个月还没有记录';
+      // 翻月/翻年时选中日保持不变；不在当前查看的月份时明确标出来，避免以为选中日也跟着跳了。
+      refs.calSum.textContent = selectedDay && !selectedDay.startsWith(prefix)
+        ? sumText + ' · 选中 ' + selectedDay
+        : sumText;
+
+      refs.calPrev.disabled = calYear <= CAL_MIN_YEAR && calMonth <= 0;
+      refs.calNext.disabled = calYear >= CAL_MAX_YEAR && calMonth >= 11;
+      refs.calPrevYear.disabled = calYear <= CAL_MIN_YEAR;
+      refs.calNextYear.disabled = calYear >= CAL_MAX_YEAR;
+
+      if (!opts.skipDayEditor) renderDayEditor();
+
+      if (pageHost && pageHost.isConnected) {
+        pageHost.scrollTop = keepScrollTop;
+        requestAnimationFrame(() => {
+          if (pageHost && pageHost.isConnected) pageHost.scrollTop = keepScrollTop;
+        });
+      }
+    }
+
+    // ---------- 选中日编辑：心情 + 每日一句 ----------
+    function dayMinutes(data, key) {
+      let sum = 0;
+      for (const s of data.sessions || []) {
+        if (s.kind === 'focus' && dateKey(s.start) === key) sum += Math.max(0, Number(s.min) || 0);
+      }
+      return sum;
+    }
+
+    function renderDayEditor() {
+      clear(refs.calEdit);
+      if (!selectedDay) {
+        refs.calEdit.hidden = true;
+        return;
+      }
+      refs.calEdit.hidden = false;
+      const t = keyToTime(selectedDay);
+      const info = cachedFestival(selectedDay);
+      const min = dayMinutes(ctx.data, selectedDay);
+      const selectedYear = Number(selectedDay.slice(0, 4)) || calYear;
+      const dayDdl = [];
+      for (const x of ctx.data.deadlines || []) {
+        const hit = deadlineAt(x, selectedDay, selectedYear);
+        if (hit) dayDdl.push(hit.text);
+      }
+
+      if (!moodRow) {
+        moodRow = el('div', { class: 'cal-moods', 'data-ref': 'calMoods' });
+        MOODS.forEach((m) => {
+          const btn = el('button', {
+            class: 'cal-mood-btn',
+            dataset: { mood: m },
+            text: m,
+            title: '标记这一天的心情',
+          });
+          moodButtons.push(btn);
+          moodRow.append(btn);
+        });
+        moodRow.addEventListener('click', (e) => {
+          const btn = e.target instanceof Element ? e.target.closest('button[data-mood]') : null;
+          if (!btn) return;
+          draftMood = draftMood === btn.dataset.mood ? '' : btn.dataset.mood;
+          // 只切按钮高亮，不重造 200 个心情按钮，点起来不卡。
+          setActiveMood(draftMood);
+        });
+      }
+      setActiveMood(draftMood);
+
+      const input = el('input', {
+        class: 'input cal-note',
+        maxlength: '40',
+        value: draftNote,
+        placeholder: '今天推进了什么？一句话就够',
+      });
+      input.addEventListener('input', () => { draftNote = input.value; });
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveDiary(); });
+
+      refs.calEdit.append(el('div', { class: 'cal-edit-head' }, [
+        el('strong', { text: fmtDay(t) + ' 周' + weekdayCN(t) + (info.solarTerm ? ' · ' + info.solarTerm : (info.lunar ? ' · ' + info.lunar : '')) }),
+        el('span', {
+          class: 'cal-edit-min',
+          text: [info.festival ? '节日：' + info.festival : '', min ? '专注 ' + humanDuration(min) : '这天没有专注记录']
+            .concat(dayDdl.length ? ['倒数日：' + dayDdl.join(' / ')] : []).filter(Boolean).join(' · '),
+        }),
+      ]));
+      refs.calEdit.append(el('div', { class: 'cal-mood-head' }, [
+        el('span', { text: '心情 / 状态' }),
+        el('span', { class: 'cal-mood-count', text: MOODS.length + ' 个 · 上下滚动选择' }),
+      ]));
+      refs.calEdit.append(moodRow);
+      refs.calEdit.append(el('div', { class: 'cal-edit-row' }, [
+        input,
+        el('button', { class: 'btn btn-primary btn-sm', text: '保存', onclick: () => saveDiary() }),
+        el('button', { class: 'btn btn-ghost btn-sm', text: '清除', onclick: () => clearDiary() }),
+      ]));
+    }
+
+    function saveDiary() {
+      if (!selectedDay) return;
+      const key = selectedDay;
+      draftNote = String(draftNote || '').slice(0, 40).trim();
+      ctx.save('calendar:diary', (d) => {
+        if (!d.diary || typeof d.diary !== 'object') d.diary = {};
+        if (!draftMood && !draftNote) delete d.diary[key];
+        else d.diary[key] = { mood: draftMood, note: draftNote };
+      });
+      ctx.toast(draftMood || draftNote ? '已记下这一天' : '已清除这一天的标记', 1800);
+      renderCalendar();
+    }
+
+    function clearDiary() {
+      if (!selectedDay) return;
+      draftMood = '';
+      draftNote = '';
+      ctx.save('calendar:diary', (d) => { if (d.diary) delete d.diary[selectedDay]; });
+      ctx.toast('已清除这一天的标记', 1600);
+      renderCalendar();
+    }
+
+    // ---------- 时间轴 ----------
+    function minClock(m) {
+      const v = Math.max(0, Math.min(1440, Math.round(m)));
+      return String(Math.floor(v / 60)).padStart(2, '0') + ':' + String(v % 60).padStart(2, '0');
+    }
+
+    function clockToMin(text, fallback) {
+      const m = /^(\d{1,2}):(\d{2})$/.exec(String(text || ''));
+      if (!m) return fallback;
+      const v = Number(m[1]) * 60 + Number(m[2]);
+      return Number.isFinite(v) ? Math.max(0, Math.min(1440, v)) : fallback;
+    }
+
+    function taskNameOf(s, taskById) {
+      const task = s.taskId ? taskById.get(s.taskId) : null;
+      return s.taskTitle || (task && task.title) || '未指定任务';
+    }
+
+    function selectedTimelineBlocks() {
+      const taskById = new Map((ctx.data.tasks || []).map(t => [t.id, t]));
+      const focus = (ctx.data.sessions || [])
+        .filter(s => s.kind === 'focus' && dateKey(s.start) === selectedDay)
+        .map((s) => {
+          const start = new Date(Number(s.start) || Date.now());
+          const startMin = start.getHours() * 60 + start.getMinutes() + start.getSeconds() / 60;
+          const minutes = Math.max(1, Number(s.min) || 1);
+          const startMs = Number(s.start) || 0;
+          const endMs = Number(s.end) || startMs + minutes * 60000;
+          const spanMin = Math.max(1, (endMs - startMs) / 60000);
+          const pauseBands = [];
+          for (const p of Array.isArray(s.pauses) ? s.pauses : []) {
+            const ps = Math.max(startMs, Number(p.start) || 0);
+            const pe = Math.min(endMs, Number(p.end) || endMs);
+            if (pe <= ps) continue;
+            pauseBands.push({ start: (ps - startMs) / 60000, end: (pe - startMs) / 60000 });
+          }
+          // 老会话只存了起止和有效分钟数，没有逐段暂停记录：
+          // 起止跨度明显大于有效专注时，把多出来的那段标成「暂停 / 离开」，不冒充专注。
+          if (!pauseBands.length && spanMin - minutes >= 2) {
+            pauseBands.push({ start: minutes, end: spanMin, inferred: true });
+          }
+          pauseBands.sort((a, b) => a.start - b.start);
+          const merged = [];
+          for (const band of pauseBands) {
+            const last = merged[merged.length - 1];
+            if (last && band.start <= last.end + 0.01) {
+              last.end = Math.max(last.end, band.end);
+              last.inferred = last.inferred && band.inferred;
+            } else {
+              merged.push({ ...band });
+            }
+          }
+          const pauseMin = merged.reduce((n, band) => n + Math.max(0, band.end - band.start), 0);
+          return {
+            type: 'focus',
+            start: Math.max(0, Math.min(1439, startMin)),
+            end: Math.max(1, Math.min(1440, startMin + Math.max(minutes, spanMin))),
+            minutes,
+            name: taskNameOf(s, taskById),
+            partial: s.completed === false,
+            memo: String(s.memo || '').trim(),
+            pauseBands: merged,
+            pauseMin,
+            session: s,
+          };
+        });
+
+      const notes = ((ctx.data.timelineNotes || {})[selectedDay] || []).map(n => ({
+        type: 'note',
+        start: n.start,
+        end: n.end,
+        text: n.text,
+        memo: n.memo || '',
+        color: n.color || 'sage',
+        note: n,
+      }));
+      return { focus, notes };
+    }
+
+    function layoutBlocks(blocks) {
+      const sorted = blocks.slice().sort((a, b) => a.start - b.start || (b.end - b.start) - (a.end - a.start));
+      const out = [];
+      let cluster = [];
+      let clusterEnd = -1;
+      let laneEnds = [];
+
+      function flushCluster() {
+        if (!cluster.length) return;
+        const lanes = Math.max(1, ...cluster.map(b => b.lane + 1));
+        for (const b of cluster) {
+          b.lanes = Math.min(lanes, 4);
+          b.lane = Math.min(b.lane, b.lanes - 1);
+        }
+        out.push(...cluster);
+        cluster = [];
+        laneEnds = [];
+        clusterEnd = -1;
+      }
+
+      for (const b of sorted) {
+        // 短块至少有 28px 高；缩放后按像素反推占用分钟，否则缩小后会误判成不重叠。
+        const pxPerMin = TL_HOUR_H / 60;
+        const visualEnd = b.start + Math.max(b.end - b.start, 28 / pxPerMin);
+        if (cluster.length && b.start >= clusterEnd) flushCluster();
+        let lane = laneEnds.findIndex(end => end <= b.start);
+        if (lane < 0) {
+          lane = laneEnds.length;
+          laneEnds.push(visualEnd);
+        } else {
+          laneEnds[lane] = visualEnd;
+        }
+        b.lane = lane;
+        cluster.push(b);
+        clusterEnd = Math.max(clusterEnd, visualEnd);
+      }
+      flushCluster();
+      return out;
+    }
+
+    function makeBlock(b) {
+      const pxPerMin = TL_HOUR_H / 60;
+      const top = b.start * pxPerMin;
+      const height = Math.max(28, (b.end - b.start) * pxPerMin);
+      const short = height < 44;
+      const lanes = Math.max(1, b.lanes || 1);
+      const width = lanes > 1 ? 'calc(' + (100 / lanes).toFixed(2) + '% - 4px)' : '100%';
+      const left = lanes > 1 ? 'calc(' + ((100 / lanes) * b.lane).toFixed(2) + '% + ' + (b.lane ? 4 : 0) + 'px)' : '0';
+      const style = 'top:' + top.toFixed(2) + 'px;height:' + height.toFixed(2) + 'px;left:' + left + ';width:' + width + ';';
+      const inner = [];
+      if (b.type === 'focus') {
+        const memo = String(b.memo || '').trim();
+        const pauseMin = Number(b.pauseMin) || 0;
+        const pauseNodes = (b.pauseBands || []).map((band) => {
+          // pauseBands 的 start/end 已经是相对块起点的分钟数，不能再减 b.start（
+          // b.start 是当天 0 点起的绝对分钟，减错会把暂停叠层推到块外几千像素）。
+          const pauseTop = band.start * pxPerMin;
+          const pauseHeight = Math.max(1, (band.end - band.start) * pxPerMin);
+          return el('span', {
+            class: 'tl-pause' + (band.inferred ? ' is-inferred' : ''),
+            style: 'top:' + pauseTop.toFixed(2) + 'px;height:' + pauseHeight.toFixed(2) + 'px;',
+            'aria-hidden': 'true',
+          }, pauseHeight >= 24 ? [
+            el('span', {
+              class: 'tl-pause-label',
+              text: (band.inferred ? '暂停 / 离开（推断）' : '暂停') + ' · ' + humanDuration(band.end - band.start),
+            }),
+          ] : []);
+        });
+        const hasPauses = pauseNodes.length > 0;
+        inner.push(el('strong', {
+          class: 'tl-block-title',
+          text: short && b.partial ? b.name + '（未完成）' : b.name,
+          title: b.name,
+        }));
+        inner.push(el('span', {
+          class: 'tl-block-meta num',
+          text: minClock(b.start) + '–' + minClock(b.end) + ' · ' + humanDurationShort(b.minutes)
+            + (pauseMin >= 1 ? ' · 暂停 ' + humanDuration(pauseMin) : ''),
+        }));
+        if (b.partial) inner.push(el('span', { class: 'tl-block-badge', text: '未完成' }));
+        if (memo) inner.push(el('span', { class: 'tl-block-memo', text: memo, title: memo }));
+        const memoForShort = memo ? b.name + ' · ' + humanDurationShort(b.minutes) : '';
+        const blockTitle = [
+          b.name + ' · ' + minClock(b.start) + '–' + minClock(b.end) + ' · ' + humanDurationShort(b.minutes),
+          pauseMin >= 1 ? '暂停 ' + humanDuration(pauseMin) : '',
+          memo ? '心得：' + memo : '',
+        ].filter(Boolean).join(' · ');
+        // 短块放不下三行时，把时间塞进标题行，第二行留给心得本身
+        if (short && memo) inner[0] = el('strong', { class: 'tl-block-title', text: memoForShort, title: b.name });
+        return el('button', {
+          class: 'tl-block tl-focus' + (b.partial ? ' is-partial' : '') + (short ? ' is-short' : '')
+            + (memo ? ' has-memo' : '') + (hasPauses ? ' has-pauses' : '') + (height >= 96 ? ' is-tall' : ''),
+          style,
+          type: 'button',
+          title: blockTitle,
+          dataset: { type: 'focus', id: String(b.session.id || '') },
+        }, pauseNodes.concat(inner));
+      }
+      const memo = String(b.memo || '').trim();
+      inner.push(el('strong', { class: 'tl-block-title', text: b.text, title: b.text }));
+      inner.push(el('span', { class: 'tl-block-meta num', text: minClock(b.start) + '–' + minClock(b.end) }));
+      return el('button', {
+        class: 'tl-block tl-note tone-' + b.color + (short ? ' is-short' : '') + (memo ? ' has-memo' : ''),
+        style,
+        type: 'button',
+        title: b.text + ' · ' + minClock(b.start) + '–' + minClock(b.end) + (memo ? '\n心得：' + memo : ''),
+        dataset: { type: 'note', id: b.note.id },
+      }, inner);
+    }
+
+    function clampHourHeight(v) {
+      return Math.round(Math.min(TL_HOUR_MAX, Math.max(TL_HOUR_MIN, v)) * 10) / 10;
+    }
+
+    // 缩小时减少刻度密度，放大时补出半点刻度；始终保证相邻标签有足够间距。
+    function timelineTickStep() {
+      if (TL_HOUR_H >= 110) return 30;
+      if (TL_HOUR_H >= 42) return 60;
+      if (TL_HOUR_H >= 32) return 120;
+      return 180;
+    }
+
+    function updateZoomHint() {
+      if (!refs.tlZoom) return;
+      const percent = Math.round((TL_HOUR_H / TL_HOUR_DEFAULT) * 100);
+      refs.tlZoom.textContent = 'Ctrl + 滚轮 · ' + percent + '%';
+      refs.tlZoom.title = '按住 Ctrl 在时间轴上滚动：向上放大，向下缩小；当前 ' + percent + '%';
+    }
+
+    function renderTimeline(autoScroll) {
+      // 切换日期 / 取消选中会把 tlDraft 置空，编辑器必须同步关闭；
+      // 否则旧草稿 DOM 会留在新日期上，保存时按新的 selectedDay 写错日期。
+      if (!tlDraft) renderTimelineEditor();
+      updateZoomHint();
+      if (autoScrollRaf) {
+        cancelAnimationFrame(autoScrollRaf);
+        autoScrollRaf = 0;
+      }
+      if (!selectedDay) {
+        refs.tlDay.textContent = '未选择日期';
+        refs.tlSum.textContent = '点上方月历中的某一天';
+        refs.tlEmptyHint.hidden = false;
+        refs.tlEmptyHint.textContent = '点上方月历中的某一天，查看当天 24 小时时间轴；再点一次已选中的日期可以取消选中。';
+        refs.tlAdd.disabled = true;
+        refs.tlScroll.hidden = true;
+        clear(refs.tlStage);
+        return;
+      }
+      refs.tlScroll.hidden = false;
+      refs.tlAdd.disabled = false;
+      refs.tlEmptyHint.textContent = '点「添加便签」记下这段时间做了什么；番茄专注会自动出现在时间轴里。';
+      const { focus, notes } = selectedTimelineBlocks();
+      const totalMin = focus.reduce((n, b) => n + Math.max(0, Number(b.minutes) || 0), 0);
+      const dayDate = keyToTime(selectedDay);
+      const prefix = selectedDay === todayKey ? '今天 · ' : '';
+      refs.tlDay.textContent = prefix + fmtDay(dayDate) + ' 周' + weekdayCN(dayDate);
+      refs.tlSum.textContent = focus.length || notes.length
+        ? focus.length + ' 段专注 · ' + humanDuration(totalMin) + ' · ' + notes.length + ' 条便签'
+        : '还没有记录';
+      refs.tlEmptyHint.hidden = !!(focus.length || notes.length);
+      refs.tlStage.style.height = (24 * TL_HOUR_H).toFixed(2) + 'px';
+
+      clear(refs.tlAxis);
+      const tickStep = timelineTickStep();
+      for (let m = 0; m <= 1440; m += tickStep) {
+        const isEnd = m >= 1440;
+        const isFullHour = m % 60 === 0;
+        refs.tlAxis.append(el('span', {
+          class: 'tl-hour' + (isEnd ? ' is-end' : '') + (!isEnd && !isFullHour ? ' is-half' : ''),
+          style: 'top:' + (m / 60 * TL_HOUR_H).toFixed(2) + 'px',
+          text: isEnd ? '24' : minClock(m),
+        }));
+      }
+
+      clear(refs.tlStage);
+      const gridStep = TL_HOUR_H >= 110 ? 30 : 60;
+      for (let m = 0; m < 1440; m += gridStep) {
+        refs.tlStage.append(el('i', {
+          class: 'tl-line'
+            + (m % 360 === 0 ? ' is-major' : '')
+            + (m % 60 !== 0 ? ' is-half' : ''),
+          style: 'top:' + (m / 60 * TL_HOUR_H).toFixed(2) + 'px',
+        }));
+      }
+      const blocks = layoutBlocks(focus.concat(notes));
+      blocks.forEach((b) => refs.tlStage.append(makeBlock(b)));
+
+      if (selectedDay === todayKey) {
+        const nowDate = new Date();
+        const nowMin = nowDate.getHours() * 60 + nowDate.getMinutes();
+        refs.tlStage.append(el('div', {
+          class: 'tl-now',
+          style: 'top:' + (nowMin * TL_HOUR_H / 60).toFixed(2) + 'px',
+          title: '现在 ' + fmtTime(nowDate),
+        }, [el('span', { text: fmtTime(nowDate) })]));
+      }
+
+      if (autoScroll !== false) {
+        const earliest = Math.min(
+          ...focus.map(b => b.start),
+          ...notes.map(b => b.start),
+          selectedDay === todayKey ? (new Date().getHours() * 60 + new Date().getMinutes()) : 9 * 60,
+        );
+        const target = Math.max(0, earliest * (TL_HOUR_H / 60) - 70);
+        refs.tlScroll.scrollTop = target;
+        // 挂载初期容器可能还没有完成布局，直接设 scrollTop 会被夹回 0；
+        // 等下一帧尺寸稳定后再补一次，时间轴一进来就落在当天最早的记录附近。
+        autoScrollRaf = requestAnimationFrame(() => {
+          autoScrollRaf = 0;
+          if (refs.tlScroll && refs.tlScroll.isConnected) refs.tlScroll.scrollTop = target;
+        });
+      }
+    }
+
+    function renderFocusMemoEditor(draft) {
+      const memoInput = el('textarea', {
+        class: 'input tl-memo tl-focus-memo',
+        maxlength: '600',
+        rows: '3',
+        placeholder: '这段专注的心得：学到了什么、卡在哪、下次怎么改…',
+        'aria-label': '专注备注与心得',
+      });
+      memoInput.value = draft.memo || '';
+      const summary = [
+        draft.name,
+        minClock(draft.start) + '–' + minClock(draft.end),
+        humanDurationShort(draft.minutes),
+        Number(draft.pauseMin) >= 1 ? '暂停 ' + humanDuration(draft.pauseMin) : '',
+      ].filter(Boolean).join(' · ');
+
+      refs.tlEditor.append(el('div', { class: 'tl-editor-head' }, [
+        el('strong', { text: '给这段专注留一条心得' }),
+        el('button', {
+          class: 'btn btn-icon btn-xs tl-editor-close',
+          type: 'button',
+          text: '×',
+          title: '关闭',
+          onclick: () => closeTimelineEditor(),
+        }),
+      ]));
+      refs.tlEditor.append(el('p', { class: 'tl-focus-summary num', text: summary }));
+      refs.tlEditor.append(el('div', { class: 'tl-editor-row tl-memo-row' }, [
+        el('label', { class: 'tl-field tl-field-memo' }, [
+          el('span', { text: '备注 / 心得（可选）' }),
+          memoInput,
+        ]),
+      ]));
+      refs.tlEditor.append(el('div', { class: 'tl-editor-row tl-editor-bottom' }, [
+        el('div', { class: 'tl-editor-actions' }, [
+          el('button', {
+            class: 'btn btn-primary btn-sm',
+            type: 'button',
+            text: '保存心得',
+            onclick: () => saveTimelineFocusMemo(memoInput.value),
+          }),
+          el('button', {
+            class: 'btn btn-ghost btn-sm',
+            type: 'button',
+            text: '取消',
+            onclick: () => closeTimelineEditor(),
+          }),
+        ]),
+      ]));
+      refs.tlEditor.append(el('p', {
+        class: 'tl-editor-hint',
+        text: '专注记录由番茄钟自动生成；要修正或删除，请到专注页的今日记录里操作。心得会直接显示在时间轴上。',
+      }));
+      memoInput.focus();
+      const len = memoInput.value.length;
+      try { memoInput.setSelectionRange(len, len); } catch (_) { /* 忽略 */ }
+    }
+
+    function renderTimelineEditor() {
+      clear(refs.tlEditor);
+      if (!tlDraft) {
+        refs.tlEditor.hidden = true;
+        refs.tlAdd.classList.remove('is-active');
+        return;
+      }
+      refs.tlEditor.hidden = false;
+      if (tlDraft.kind === 'focus') {
+        refs.tlAdd.classList.remove('is-active');
+        renderFocusMemoEditor(tlDraft);
+        return;
+      }
+      refs.tlAdd.classList.add('is-active');
+      const draft = tlDraft;
+      const editing = !!draft.id;
+
+      const startInput = el('input', { class: 'input tl-time', type: 'time', step: '300', value: minClock(draft.start), 'aria-label': '便签开始时间' });
+      const endInput = el('input', { class: 'input tl-time', type: 'time', step: '300', value: minClock(draft.end), 'aria-label': '便签结束时间' });
+      const textInput = el('input', {
+        class: 'input tl-text',
+        maxlength: '80',
+        value: draft.text || '',
+        placeholder: '这段时间做了什么？一句小想法也行',
+      });
+      const memoInput = el('textarea', {
+        class: 'input tl-memo',
+        maxlength: '600',
+        rows: '2',
+        placeholder: '备注 / 心得：为什么做、卡在哪、有什么新想法…',
+        'aria-label': '便签备注与心得',
+      });
+      memoInput.value = draft.memo || '';
+      const colorRow = el('div', { class: 'tl-tones' }, NOTE_COLORS.map(c => el('button', {
+        class: 'tl-tone tone-' + c.key + (draft.color === c.key ? ' is-active' : ''),
+        type: 'button',
+        dataset: { color: c.key },
+        title: c.label,
+        text: '●',
+      })));
+
+      function readInputs() {
+        draft.start = clockToMin(startInput.value, draft.start);
+        draft.end = clockToMin(endInput.value, draft.end);
+        draft.text = String(textInput.value || '').slice(0, 80).trim();
+        draft.memo = String(memoInput.value || '').slice(0, 600).trim();
+      }
+      startInput.addEventListener('input', readInputs);
+      endInput.addEventListener('input', readInputs);
+      textInput.addEventListener('input', readInputs);
+      memoInput.addEventListener('input', readInputs);
+      textInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveTimelineNote(); });
+
+      colorRow.addEventListener('click', (e) => {
+        const b = e.target instanceof Element ? e.target.closest('button[data-color]') : null;
+        if (!b) return;
+        draft.color = b.dataset.color;
+        Array.from(colorRow.children).forEach((node) => node.classList.toggle('is-active', node === b));
+      });
+
+      refs.tlEditor.append(el('div', { class: 'tl-editor-head' }, [
+        el('strong', { text: editing ? '修改这条便签' : '给 ' + minClock(draft.start) + '–' + minClock(draft.end) + ' 留一条便签' }),
+        el('button', {
+          class: 'btn btn-icon btn-xs tl-editor-close',
+          type: 'button',
+          text: '×',
+          title: '关闭',
+          onclick: () => closeTimelineEditor(),
+        }),
+      ]));
+      refs.tlEditor.append(el('div', { class: 'tl-editor-row' }, [
+        el('label', { class: 'tl-field' }, [el('span', { text: '开始' }), startInput]),
+        el('label', { class: 'tl-field' }, [el('span', { text: '结束' }), endInput]),
+        el('label', { class: 'tl-field tl-field-text' }, [el('span', { text: '内容' }), textInput]),
+      ]));
+      refs.tlEditor.append(el('div', { class: 'tl-editor-row tl-memo-row' }, [
+        el('label', { class: 'tl-field tl-field-memo' }, [
+          el('span', { text: '备注 / 心得（可选）' }),
+          memoInput,
+        ]),
+      ]));
+      refs.tlEditor.append(el('div', { class: 'tl-editor-row tl-editor-bottom' }, [
+        el('div', { class: 'tl-field tl-field-tone' }, [el('span', { text: '颜色' }), colorRow]),
+        el('div', { class: 'tl-editor-actions' }, [
+          editing ? el('button', {
+            class: 'btn btn-danger btn-sm',
+            type: 'button',
+            text: '删除',
+            onclick: () => deleteTimelineNote(editing ? draft.id : ''),
+          }) : null,
+          el('button', {
+            class: 'btn btn-primary btn-sm',
+            type: 'button',
+            text: editing ? '保存修改' : '保存便签',
+            onclick: () => saveTimelineNote(),
+          }),
+          el('button', {
+            class: 'btn btn-ghost btn-sm',
+            type: 'button',
+            text: '取消',
+            onclick: () => closeTimelineEditor(),
+          }),
+        ]),
+      ]));
+      refs.tlEditor.append(el('p', { class: 'tl-editor-hint', text: '双击时间轴上的便签，会直接跳到备注 / 心得输入框；只记在本地日历，不影响专注统计。' }));
+      const focusTarget = focusMemoOnRender ? memoInput : textInput;
+      focusMemoOnRender = false;
+      focusTarget.focus();
+      const len = focusTarget.value.length;
+      try { focusTarget.setSelectionRange(len, len); } catch (_) { /* 忽略 */ }
+      if (focusTarget === memoInput) memoInput.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function openTimelineEditor(note, opts = {}) {
+      if (!selectedDay) { ctx.toast('先在上方月历里选一天', 1800); return; }
+      const now = new Date();
+      const today = selectedDay === todayKey;
+      if (note) {
+        tlDraft = {
+          kind: 'note',
+          id: note.id,
+          start: note.start,
+          end: note.end,
+          text: note.text,
+          memo: note.memo || '',
+          color: note.color || 'sage',
+        };
+      } else {
+        let start = today ? now.getHours() * 60 + now.getMinutes() : 9 * 60;
+        start = Math.floor(start / 30) * 30;
+        if (start >= 23 * 60 + 30) start = 22 * 60;
+        tlDraft = { kind: 'note', start, end: Math.min(1440, start + 60), text: '', memo: '', color: 'sage' };
+      }
+      focusMemoOnRender = !!opts.focusMemo;
+      renderTimelineEditor();
+      refs.tlEditor.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function openFocusMemoEditor(sessionId) {
+      if (!selectedDay) { ctx.toast('先在上方月历里选一天', 1800); return; }
+      const block = selectedTimelineBlocks().focus.find((b) => String(b.session.id) === String(sessionId));
+      if (!block) { ctx.toast('这条专注记录暂时找不到了', 2200); return; }
+      tlDraft = {
+        kind: 'focus',
+        id: block.session.id,
+        memo: block.memo || '',
+        name: block.name,
+        start: block.start,
+        end: block.end,
+        minutes: block.minutes,
+        pauseMin: block.pauseMin,
+      };
+      focusMemoOnRender = true;
+      renderTimelineEditor();
+      refs.tlEditor.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function closeTimelineEditor() {
+      tlDraft = null;
+      renderTimelineEditor();
+    }
+
+    function saveTimelineFocusMemo(rawMemo) {
+      if (!tlDraft || tlDraft.kind !== 'focus') return;
+      const id = tlDraft.id;
+      const memo = String(rawMemo || '').slice(0, 600).trim();
+      ctx.save('calendar:focus-memo', (d) => {
+        const session = (d.sessions || []).find(s => s.id === id && s.kind === 'focus');
+        if (!session) return;
+        session.memo = memo;
+      });
+      tlDraft = null;
+      renderTimelineEditor();
+      renderTimeline(false);
+      ctx.toast(memo ? '专注心得已保存' : '已清空这条专注的心得', 1800);
+    }
+
+    function saveTimelineNote() {
+      if (!tlDraft) return;
+      if (tlDraft.kind === 'focus') return;
+      const note = {
+        id: tlDraft.id || uid('tl'),
+        start: Math.min(1439, Math.max(0, tlDraft.start)),
+        end: Math.min(1440, Math.max(1, tlDraft.end)),
+        text: String(tlDraft.text || '').slice(0, 80).trim(),
+        memo: String(tlDraft.memo || '').slice(0, 600).trim(),
+        color: NOTE_COLORS.some(c => c.key === tlDraft.color) ? tlDraft.color : 'sage',
+      };
+      if (!note.text) { ctx.toast('先写一句内容再保存', 1800); return; }
+      if (note.end <= note.start) { ctx.toast('结束时间要晚于开始时间', 1800); return; }
+      const day = selectedDay;
+      const editing = !!tlDraft.id;
+      ctx.save('calendar:note', (d) => {
+        if (!d.timelineNotes || typeof d.timelineNotes !== 'object') d.timelineNotes = {};
+        const list = Array.isArray(d.timelineNotes[day]) ? d.timelineNotes[day].slice() : [];
+        const idx = list.findIndex(n => n.id === note.id);
+        const now = Date.now();
+        if (idx >= 0) {
+          list[idx] = { ...list[idx], ...note, updatedAt: now };
+        } else {
+          list.push({ ...note, createdAt: now, updatedAt: now });
+        }
+        list.sort((a, b) => a.start - b.start || a.end - b.end);
+        d.timelineNotes[day] = list.slice(-24);
+      });
+      tlDraft = null;
+      renderTimelineEditor();
+      renderTimeline(false);
+      ctx.toast(editing ? '便签已更新' : '便签已记到 ' + minClock(note.start) + '–' + minClock(note.end), 1800);
+    }
+
+    function deleteTimelineNote(id) {
+      if (!id || !tlDraft || tlDraft.kind !== 'note') { closeTimelineEditor(); return; }
+      const day = selectedDay;
+      ctx.save('calendar:note', (d) => {
+        if (!d.timelineNotes || !Array.isArray(d.timelineNotes[day])) return;
+        d.timelineNotes[day] = d.timelineNotes[day].filter(n => n.id !== id).slice(-24);
+        if (!d.timelineNotes[day].length) delete d.timelineNotes[day];
+      });
+      tlDraft = null;
+      renderTimelineEditor();
+      renderTimeline(false);
+      ctx.toast('便签已删除', 1600);
+    }
+
+    // Ctrl + 滚轮：缩放时间轴，并让鼠标指针下的时间点在缩放前后保持不动。
+    // passive:false 是必须的，否则 Chromium 会把这个手势当成页面缩放。
+    function onTimelineWheel(e) {
+      if (!e.ctrlKey || !selectedDay || refs.tlScroll.hidden) return;
+      let delta = Number(e.deltaY) || 0;
+      if (!delta) return;
+      if (e.deltaMode === 1) delta *= 16;
+      else if (e.deltaMode === 2) delta *= refs.tlScroll.clientHeight;
+      e.preventDefault();
+
+      const previous = TL_HOUR_H;
+      const next = clampHourHeight(previous * Math.exp(-delta * 0.0018));
+      if (Math.abs(next - previous) < 0.1) return;
+
+      const rect = refs.tlScroll.getBoundingClientRect();
+      const anchorY = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
+      const minuteAtAnchor = (refs.tlScroll.scrollTop + anchorY) / (previous / 60);
+
+      TL_HOUR_H = next;
+      renderTimeline(false);
+
+      const maxScroll = Math.max(0, refs.tlScroll.scrollHeight - refs.tlScroll.clientHeight);
+      const target = Math.max(0, Math.min(maxScroll, minuteAtAnchor * (TL_HOUR_H / 60) - anchorY));
+      refs.tlScroll.scrollTop = target;
+      requestAnimationFrame(() => {
+        if (refs.tlScroll && refs.tlScroll.isConnected) refs.tlScroll.scrollTop = target;
+      });
+    }
+
+    // ---------- 事件 ----------
+    refs.tlScroll.addEventListener('wheel', onTimelineWheel, { passive: false });
+
+    refs.calPrevYear.addEventListener('click', () => goYear(-1));
+    refs.calNextYear.addEventListener('click', () => goYear(1));
+    refs.calPrev.addEventListener('click', () => goMonth(-1));
+    refs.calNext.addEventListener('click', () => goMonth(1));
+    refs.calToday.addEventListener('click', () => goToday());
+    refs.calMonths.addEventListener('click', (e) => {
+      const btn = e.target instanceof Element ? e.target.closest('button[data-m]') : null;
+      if (!btn) return;
+      calMonth = Number(btn.dataset.m);
+      // 月份条只负责切换「看哪个月」，选中日和时间轴保持不动。
+      renderCalendar({ skipDayEditor: true });
+    });
+
+    refs.calGrid.addEventListener('click', (e) => {
+      const cell = e.target instanceof Element ? e.target.closest('button[data-day]') : null;
+      if (!cell) return;
+      selectDay(cell.dataset.day);
+    });
+
+    refs.tlAdd.addEventListener('click', () => {
+      if (!selectedDay) { ctx.toast('先在上方月历里选一天', 1800); return; }
+      if (tlDraft) closeTimelineEditor();
+      else openTimelineEditor(null);
+    });
+
+    refs.tlStage.addEventListener('click', (e) => {
+      const block = e.target instanceof Element ? e.target.closest('.tl-block') : null;
+      if (!block) return;
+      if (block.dataset.type === 'focus') {
+        openFocusMemoEditor(block.dataset.id);
+        return;
+      }
+      const id = block.dataset.id;
+      const note = ((ctx.data.timelineNotes || {})[selectedDay] || []).find(n => n.id === id);
+      if (note) openTimelineEditor(note);
+    });
+
+    // 双击便签：不用先找时间 / 颜色，直接把光标放进备注 / 心得框。
+    // 双击专注块同样直接进入心得框，但专注块没有删除入口。
+    refs.tlStage.addEventListener('dblclick', (e) => {
+      const block = e.target instanceof Element ? e.target.closest('.tl-block') : null;
+      if (!block) return;
+      if (block.dataset.type === 'focus') {
+        openFocusMemoEditor(block.dataset.id);
+        return;
+      }
+      const id = block.dataset.id;
+      const note = ((ctx.data.timelineNotes || {})[selectedDay] || []).find(n => n.id === id);
+      if (note) openTimelineEditor(note, { focusMemo: true });
+    });
+
+    // 其他模块（完成番茄、改打卡）写入数据后，日历自动刷新；本页自己的保存已经就地渲染，
+    // 这里跳过 calendar:*，避免一次操作闪两下。
+    ctx.on('data', (reason) => {
+      if (String(reason || '').startsWith('calendar:')) return;
+      renderCalendar();
+      renderTimeline(false);
+    });
+
+    syncDraftFromDay();
+    renderCalendar();
+    renderTimeline(true);
+    return () => {
+      if (autoScrollRaf) cancelAnimationFrame(autoScrollRaf);
+      refs.tlScroll.removeEventListener('wheel', onTimelineWheel);
+    };
+  },
+};

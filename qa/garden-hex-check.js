@@ -1,0 +1,156 @@
+// 花园六边形种植格专项：验证 160 / 60 格、前后排交错、下排更高层、空格加号、贴图尺寸与拖拽吸附。
+(async () => {
+  const R = {};
+  const { store, registry } = window.__ff;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const plants = await import('app://local/data/plants.js');
+
+  store.replace({}, 'qa-garden-hex-reset');
+  await sleep(300);
+  const all = plants.PLANTS;
+  const entries = all.map((p, i) => ({
+    speciesId: p.id,
+    firstAt: Date.now() - 86400000,
+    lastAt: Date.now() - i * 1000,
+    totalMin: 120,
+    count: 4 + (i % 5),
+  }));
+  const keysByType = { flower: [], tree: [] };
+  for (const p of all) {
+    const count = 4 + (all.indexOf(p) % 5);
+    for (let i = 0; i < count; i++) keysByType[p.type].push(p.id + '#' + i);
+  }
+  store.commit('qa-garden-hex-seed', (d) => {
+    d.settings.ui.gardenTab = 'flower';
+    d.garden.collection = entries;
+    d.garden.placed = { flower: keysByType.flower.slice(0, 159), tree: keysByType.tree.slice(0, 60), grove: [] };
+    d.garden.slots = { flower: {}, tree: {}, grove: {} };
+    d.garden.layout = {};
+  });
+  await sleep(300);
+  registry.activate('forest');
+  await sleep(1000);
+
+  const scene = document.querySelector('.garden-scene');
+  const plots = () => [...document.querySelectorAll('.garden-plot')];
+  const boxOf = (node) => node?.getBoundingClientRect();
+  const cellBox = (slot) => boxOf(document.querySelector('.garden-plot[data-slot="' + slot + '"] .garden-hex'));
+  const sceneBox = () => boxOf(scene);
+
+  const snapshot = (type, cols) => {
+    const nodes = [...document.querySelectorAll('.garden-scene .garden-plant')];
+    const cell0 = cellBox(0);
+    const cell1 = cellBox(1);
+    const cellNextRow = cellBox(cols);
+    const zs = nodes.map((n) => Number(n.style.zIndex) || 0);
+    const targetKey = nodes[0]?.dataset.plantKey || '';
+    const targetSlot = targetKey ? store.get().garden.slots?.[type]?.[targetKey] : null;
+    return {
+      count: nodes.length,
+      plots: plots().length,
+      planted: document.querySelectorAll('.garden-plot.is-planted').length,
+      plus: document.querySelectorAll('.garden-hex-plus').length,
+      plusVisible: (() => {
+        const plantedPlus = document.querySelector('.garden-plot.is-planted .garden-hex-plus');
+        return plantedPlus ? getComputedStyle(plantedPlus).opacity : 'missing';
+      })(),
+      cellW: cell0 ? Math.round(cell0.width * 10) / 10 : 0,
+      cellH: cell0 ? Math.round(cell0.height * 10) / 10 : 0,
+      stagger: cell1 && cellNextRow ? Math.round(Math.abs((cell1.left - cell0.left) - (cellNextRow.left - cell0.left)) * 10) / 10 : 0,
+      zMin: zs.length ? Math.min(...zs) : 0,
+      zMax: zs.length ? Math.max(...zs) : 0,
+      targetSlot,
+      sceneH: scene?.clientHeight || 0,
+      inside: nodes.every((n) => {
+        const r = n.getBoundingClientRect();
+        const s = sceneBox();
+        return s && r.top >= s.top - 1 && r.bottom <= s.bottom + 1 && r.left >= s.left - 1 && r.right <= s.right + 1;
+      }),
+      // 同一排的六边形不能互相压住；旧版把奇数排最后一列夹回右边，会在这里露出负间距。
+      minRowGap: (() => {
+        const rows = new Map();
+        for (const plot of document.querySelectorAll('.garden-plot')) {
+          const slot = Number(plot.dataset.slot);
+          const row = Number(plot.dataset.row);
+          if (!rows.has(row)) rows.set(row, []);
+          rows.get(row).push(plot.querySelector('.garden-hex').getBoundingClientRect());
+        }
+        let min = Infinity;
+        for (const boxes of rows.values()) {
+          boxes.sort((a, b) => a.left - b.left);
+          for (let i = 1; i < boxes.length; i++) min = Math.min(min, boxes[i].left - boxes[i - 1].right);
+        }
+        return Number.isFinite(min) ? Math.round(min * 10) / 10 : 0;
+      })(),
+    };
+  };
+
+  R.flower = snapshot('flower', 20);
+  R.flowerWidth = boxOf(document.querySelector('.garden-plant'))?.width || 0;
+
+  // 拖一株：只改格子，不重建其他植株的 DOM。
+  // 花草放大后贴图重叠更多，拖拽要从当前最上层那株起手，和用户实际点到的株一致。
+  const dragNode = [...document.querySelectorAll('.garden-scene .garden-plant')]
+    .sort((a, b) => (Number(b.style.zIndex) || 0) - (Number(a.style.zIndex) || 0))[0];
+  const dragKey = dragNode?.dataset.plantKey || '';
+  let dragDebug = null;
+  if (dragNode && scene) {
+    const r = dragNode.getBoundingClientRect();
+    const s = sceneBox();
+    const sx = r.left + r.width / 2;
+    const sy = r.top + r.height / 2;
+    dragDebug = {
+      sx: Math.round(sx), sy: Math.round(sy),
+      hits: document.elementsFromPoint(sx, sy).map((n) => n.className || n.tagName).slice(0, 8),
+      nodeRect: { left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) },
+    };
+    dragNode.dispatchEvent(new PointerEvent('pointerdown', {
+      bubbles: true, pointerId: 31, button: 0, clientX: sx, clientY: sy,
+    }));
+    window.dispatchEvent(new PointerEvent('pointermove', {
+      bubbles: true, pointerId: 31, clientX: s.left + s.width * 0.55, clientY: s.top + s.height * 0.72,
+    }));
+    await sleep(80);
+    window.dispatchEvent(new PointerEvent('pointerup', {
+      bubbles: true, pointerId: 31, clientX: s.left + s.width * 0.55, clientY: s.top + s.height * 0.72,
+    }));
+    await sleep(450);
+  }
+  const saved = dragKey ? store.get().garden.slots?.flower?.[dragKey] : null;
+  R.drag = {
+    key: dragKey,
+    saved: Number.isInteger(saved),
+    slot: Number.isInteger(saved) ? saved : null,
+    selected: !!document.querySelector('.garden-plant.is-selected[data-plant-key="' + dragKey + '"]'),
+    debug: dragDebug,
+  };
+
+  // 切到树木：恢复 10×6 主网格，共 60 格，同样空格有加号；不应再有左右侧位。
+  document.querySelector('[data-ref="gardenNext"]').click();
+  await sleep(800);
+  R.tree = snapshot('tree', 10);
+  R.treeWidth = boxOf(document.querySelector('.garden-plant'))?.width || 0;
+  R.treeSides = {
+    count: document.querySelectorAll('.garden-plot[data-side]').length,
+  };
+
+  R.ok = R.flower.count === 159 && R.flower.plots === 160 && R.flower.planted === 159
+    && R.flower.plus === 160 && R.flower.plusVisible === '0'
+    && R.flower.cellW > 30 && R.flower.cellH > 22 && R.flower.cellW < 60
+    && R.flower.stagger > 8
+    && R.flower.zMin === 10 && R.flower.zMax === 80
+    && R.flower.inside && R.flower.sceneH === 420
+    && R.flower.minRowGap >= -1
+    && Math.abs(R.flowerWidth - 86) <= 1.5 && Math.abs(R.treeWidth - 130) <= 1.5
+    && R.tree.count === 60 && R.tree.plots === 60 && R.tree.planted === 60
+    && R.tree.plus === 60 && R.tree.plusVisible === '0'
+    && R.tree.cellW > 55
+    && R.tree.cellW > R.flower.cellW * 1.65
+    && R.tree.cellH / R.tree.cellW >= 0.40 && R.tree.cellH / R.tree.cellW <= 0.70
+    && R.tree.zMin === 10 && R.tree.zMax === 60
+    && R.treeSides.count === 0
+    && R.tree.inside && R.tree.sceneH === 420
+    && R.tree.minRowGap >= -1
+    && R.drag?.saved && R.drag?.selected;
+  return R;
+})();
