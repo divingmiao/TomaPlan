@@ -124,7 +124,17 @@ export function parseCanvas(raw, options = {}) {
 
     seenPairs.add(pair);
     const label = asText(source.label).replace(/\s+/g, ' ').trim().slice(0, EDGE_LABEL_MAX);
-    edges.push({ ref: String(source.id ?? ''), fromRef, toRef, label });
+    const sideOf = (v) => (['top', 'right', 'bottom', 'left'].includes(v) ? v : '');
+    const color = /^(?:[1-6]|#[0-9a-f]{6})$/i.test(String(source.color || '')) ? String(source.color).toLowerCase() : '';
+    edges.push({
+      ref: String(source.id ?? ''),
+      fromRef,
+      toRef,
+      fromSide: sideOf(source.fromSide),
+      toSide: sideOf(source.toSide),
+      color,
+      label,
+    });
   }
 
   return { nodes, edges, stats };
@@ -159,6 +169,9 @@ export function buildCanvas(board) {
           fromNode: String(edge.from),
           toNode: String(edge.to),
         };
+        if (['top', 'right', 'bottom', 'left'].includes(edge.fromSide)) out.fromSide = edge.fromSide;
+        if (['top', 'right', 'bottom', 'left'].includes(edge.toSide)) out.toSide = edge.toSide;
+        if (/^(?:[1-6]|#[0-9a-f]{6})$/i.test(String(edge.color || ''))) out.color = String(edge.color).toLowerCase();
         const label = asText(edge.label).replace(/\s+/g, ' ').trim().slice(0, EDGE_LABEL_MAX);
         if (label) out.label = label;
         return out;

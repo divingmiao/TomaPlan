@@ -173,9 +173,10 @@ export function defaultData() {
     // 便签：随手记，可置顶，不参与统计
     notes: [],
     timerState: null,
-    // 实验工具：等待闹钟与计数器。独立于专注计时，绝不写入 sessions。
+    // 实验工具：可同时运行的多个等待闹钟与计数器。独立于专注计时，绝不写入 sessions。
     tools: {
-      wait: {
+      waits: [{
+        id: 'w_default',
         name: '等待闹钟',
         durationMin: 20,
         targetMs: 20 * 60000,
@@ -183,16 +184,11 @@ export function defaultData() {
         baseMs: 0,
         startedAt: 0,
         doneAt: 0,
-      },
+        createdAt: 0,
+      }],
       counter: {
         value: 0,
         updatedAt: 0,
-      },
-      // 实验室 P1：流程模板、实验记录、仪器状态；都是本地记录，不影响专注/植物。
-      lab: {
-        protocols: [],
-        experiments: [],
-        instruments: [],
       },
       // 实验白板插件：多张画布、卡片与连线。插件关闭时只保留数据，不参与任何计算。
       whiteboard: {
@@ -918,91 +914,56 @@ function normalizeTimerState(raw) {
 }
 
 /**
- * 实验工具状态：等待闹钟 + 计数器。
- * 等待闹钟刻意和 timerState 完全分开，它不会进入 sessions，也不会触发 focus:recorded，
- * 因此不计专注分钟、不给小森林浇水。
+ * 等待闹钟：可以有多个实例，每个实例独立计时。
+ * 旧存档的 tools.wait 单对象会在 normalizeTools 里迁移成 tools.waits[0]。
  */
-function normalizeLab(raw) {
-  const l = raw && typeof raw === 'object' ? raw : {};
-  const now = Date.now();
-  const idOk = (id) => typeof id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(id);
-  const ids = new Set();
-  const uniqueId = (id, prefix, index) => {
-    const base = idOk(id) ? id : prefix + now + '_' + index;
-    let next = base;
-    let n = 1;
-    while (ids.has(next)) next = base + '_' + n++;
-    ids.add(next);
-    return next;
+function normalizeWait(raw, index, now, ids) {
+  const w = raw && typeof raw === 'object' ? raw : {};
+  const durationMin = Math.round(num(w.durationMin, 20, 1, 1440));
+  const targetMs = durationMin * 60000;
+  const status = ['running', 'paused', 'done'].includes(w.status) ? w.status : 'idle';
+  const baseMs = Math.min(targetMs, Math.round(num(w.baseMs, 0, 0, targetMs)));
+  const startedAt = status === 'running' ? num(w.startedAt, now, 0, 4e12) : 0;
+  const doneAt = status === 'done' ? num(w.doneAt, now, 0, 4e12) : 0;
+  const base = typeof w.id === 'string' && /^[A-Za-z0-9_-]{1,48}$/.test(w.id)
+    ? w.id
+    : 'w_' + now.toString(36) + '_' + index;
+  let id = base;
+  let n = 1;
+  while (ids.has(id)) id = base + '_' + n++;
+  ids.add(id);
+  return {
+    id,
+    name: str(w.name, 60).replace(/\s+/g, ' ').trim().slice(0, 30) || '等待闹钟',
+    durationMin,
+    targetMs,
+    status,
+    baseMs,
+    startedAt,
+    doneAt,
+    createdAt: num(w.createdAt, now, 0, 4e12),
   };
+}
 
-  const protocols = [];
-  for (let i = 0; i < (Array.isArray(l.protocols) ? l.protocols.length : 0); i++) {
-    if (protocols.length >= 20) break;
-    const p = l.protocols[i];
-    if (!p || typeof p !== 'object') continue;
-    const name = str(p.name, 40).replace(/\s+/g, ' ').trim();
-    if (!name) continue;
-    const steps = [];
-    for (const s of Array.isArray(p.steps) ? p.steps : []) {
-      if (steps.length >= 12 || !s || typeof s !== 'object') continue;
-      const stepName = str(s.name, 40).replace(/\s+/g, ' ').trim();
-      if (!stepName) continue;
-      steps.push({
-        name: stepName,
-        minutes: Math.round(num(s.minutes, 1, 1, 1440)),
-      });
-    }
-    if (!steps.length) continue;
-    protocols.push({
-      id: uniqueId(p.id, 'p_', i),
-      name,
-      steps,
-      updatedAt: num(p.updatedAt, now, 0, 4e12),
-    });
+function normalizeWaits(t) {
+  const now = Date.now();
+  const source = Array.isArray(t.waits)
+    ? t.waits
+    : (t.wait && typeof t.wait === 'object' ? [t.wait] : []);
+  const waits = [];
+  const ids = new Set();
+  for (let i = 0; i < source.length; i++) {
+    if (waits.length >= 12) break;
+    const w = source[i];
+    if (!w || typeof w !== 'object') continue;
+    waits.push(normalizeWait(w, i, now, ids));
   }
-
-  const experiments = [];
-  for (let i = 0; i < (Array.isArray(l.experiments) ? l.experiments.length : 0); i++) {
-    if (experiments.length >= 50) break;
-    const e = l.experiments[i];
-    if (!e || typeof e !== 'object') continue;
-    const title = str(e.title, 80).replace(/\s+/g, ' ').trim();
-    if (!title) continue;
-    const status = ['running', 'done', 'failed'].includes(e.status) ? e.status : 'done';
-    const startedAt = num(e.startedAt, 0, 0, 4e12);
-    const endedAt = status === 'running' ? 0 : num(e.endedAt, startedAt || now, 0, 4e12);
-    experiments.push({
-      id: uniqueId(e.id, 'e_', i),
-      title,
-      batch: str(e.batch, 40).replace(/\s+/g, ' ').trim(),
-      protocolId: idOk(e.protocolId) ? e.protocolId : '',
-      status,
-      startedAt,
-      endedAt,
-      note: str(e.note, 120).replace(/\s+/g, ' ').trim(),
-    });
+  // 首次运行或旧存档完全没有等待闹钟时，给一个 20 分钟的空闹钟作为入口；
+  // 但用户主动删空（waits: []）时保持空，不再凭空补回来。
+  if (!waits.length && !Array.isArray(t.waits) && !t.wait) {
+    waits.push(normalizeWait({ id: 'w_default', name: '等待闹钟', durationMin: 20 }, 0, now, ids));
   }
-
-  const instruments = [];
-  for (let i = 0; i < (Array.isArray(l.instruments) ? l.instruments.length : 0); i++) {
-    if (instruments.length >= 30) break;
-    const it = l.instruments[i];
-    if (!it || typeof it !== 'object') continue;
-    const name = str(it.name, 40).replace(/\s+/g, ' ').trim();
-    if (!name) continue;
-    const status = ['idle', 'running', 'dirty'].includes(it.status) ? it.status : 'idle';
-    instruments.push({
-      id: uniqueId(it.id, 'i_', i),
-      name,
-      status,
-      note: str(it.note, 80).replace(/\s+/g, ' ').trim(),
-      startedAt: status === 'running' ? num(it.startedAt, now, 0, 4e12) : 0,
-      updatedAt: num(it.updatedAt, now, 0, 4e12),
-    });
-  }
-
-  return { protocols, experiments, instruments };
+  return waits;
 }
 
 /**
@@ -1067,11 +1028,18 @@ function normalizeWhiteboard(raw) {
       let edgeId = idOk(e.id) ? e.id : 'e_' + now + '_' + bi + '_' + ei;
       while (edgeIds.has(edgeId)) edgeId += '_' + ei;
       edgeIds.add(edgeId);
+      const sideOf = (v) => (['top', 'right', 'bottom', 'left'].includes(v) ? v : '');
+      const color = /^(?:[1-6]|#[0-9a-f]{6})$/i.test(String(e.color || '')) ? String(e.color).toLowerCase() : '';
       edges.push({
         id: edgeId,
         from,
         to,
+        fromSide: sideOf(e.fromSide),
+        toSide: sideOf(e.toSide),
+        color,
         label: str(e.label, 30).replace(/\s+/g, ' ').trim(),
+        labelDx: num(e.labelDx, 0, -4000, 4000),
+        labelDy: num(e.labelDy, 0, -4000, 4000),
       });
     }
 
@@ -1090,29 +1058,12 @@ function normalizeWhiteboard(raw) {
 
 function normalizeTools(raw) {
   const t = raw && typeof raw === 'object' ? raw : {};
-  const w = t.wait && typeof t.wait === 'object' ? t.wait : {};
-  const durationMin = Math.round(num(w.durationMin, 20, 1, 1440));
-  const targetMs = durationMin * 60000;
-  const status = ['running', 'paused', 'done'].includes(w.status) ? w.status : 'idle';
-  const baseMs = Math.min(targetMs, Math.round(num(w.baseMs, 0, 0, targetMs)));
-  const startedAt = status === 'running' ? num(w.startedAt, Date.now(), 0, 4e12) : 0;
-  const doneAt = status === 'done' ? num(w.doneAt, Date.now(), 0, 4e12) : 0;
-
   return {
-    wait: {
-      name: str(w.name, 60).replace(/\s+/g, ' ').trim().slice(0, 30) || '等待闹钟',
-      durationMin,
-      targetMs,
-      status,
-      baseMs,
-      startedAt,
-      doneAt,
-    },
+    waits: normalizeWaits(t),
     counter: {
       value: Math.round(num(t.counter && t.counter.value, 0, 0, 999999999)),
       updatedAt: num(t.counter && t.counter.updatedAt, 0, 0, 4e12),
     },
-    lab: normalizeLab(t.lab),
     whiteboard: normalizeWhiteboard(t.whiteboard),
   };
 }

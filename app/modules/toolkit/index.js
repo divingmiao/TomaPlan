@@ -1,9 +1,11 @@
-// 小工具合集：随机数、骰子、答案之书、塔罗抽牌。
-// 这一页只做轻量交互，不读写 store、不碰计时器；关掉模块也不会留下副作用。
+// 小工具合集：计数器、随机数、骰子、答案之书、塔罗抽牌。
+// 计数器沿用存档里的 tools.counter；其余工具只做轻量交互，不碰计时器。
 import { el, clear, toast, trapTab } from '../../core/dom.js';
 import { icon } from '../../core/icons.js';
 import { secureRandomBetween, secureBool, secureShuffle } from '../../core/random.js';
 import { TAROT_CARDS, TAROT_PICKS } from '../../data/tarot.js';
+
+const MAX_COUNTER = 999999999;
 
 const ANSWER_BOOK = [
   '先迈出最小的一步，答案会在路上出现。',
@@ -281,13 +283,83 @@ export default {
       if (e.target === overlay) closeTarot();
     });
 
+    // ---------- 计数器 ----------
+    const counterNum = el('strong', { class: 'tool-counter-num num', text: '0' });
+    const counterCard = el('section', { class: 'card card-pad tool-card tool-counter-card' }, [
+      el('div', { class: 'tool-head' }, [
+        el('h3', { class: 'card-title' }, [el('span', { html: icon('plus') }), el('span', { text: '计数器' })]),
+        el('span', { class: 'tag tag-muted', text: '点一下 +1' }),
+      ]),
+      el('div', { class: 'tool-counter-main' }, [
+        counterNum,
+        el('span', { class: 'tool-counter-unit', text: '次' }),
+      ]),
+      el('div', { class: 'tool-counter-actions' }, [
+        el('button', {
+          class: 'btn btn-primary tool-counter-add',
+          type: 'button',
+          html: icon('plus') + '<span>点一下 +1</span>',
+        }),
+        el('button', { class: 'btn btn-ghost btn-sm tool-counter-minus', type: 'button', text: '−1' }),
+        el('button', { class: 'btn btn-ghost btn-sm tool-counter-clear', type: 'button', text: '清零' }),
+      ]),
+      el('p', { class: 'tool-note', text: '计数保存在本地，不计入专注分钟，也不影响小森林。' }),
+    ]);
+
+    function counterValue() {
+      return Math.max(0, Math.min(MAX_COUNTER,
+        Math.round(Number(ctx.data.tools && ctx.data.tools.counter && ctx.data.tools.counter.value) || 0)));
+    }
+
+    function renderCounter() {
+      const value = counterValue();
+      if (counterNum.textContent !== String(value)) counterNum.textContent = String(value);
+      counterNum.classList.toggle('is-zero', value === 0);
+    }
+
+    function changeCounter(delta) {
+      ctx.save('counter:change', (d) => {
+        if (!d.tools) d.tools = {};
+        if (!d.tools.counter) d.tools.counter = { value: 0, updatedAt: 0 };
+        d.tools.counter.value = Math.max(0, Math.min(MAX_COUNTER,
+          Math.round(Number(d.tools.counter.value) || 0) + delta));
+        d.tools.counter.updatedAt = Date.now();
+      });
+      renderCounter();
+    }
+
+    async function clearCounter() {
+      const value = counterValue();
+      if (value <= 0) return;
+      const ok = await ctx.confirm({
+        title: '清零计数器？',
+        body: '当前计数值 ' + value + ' 会归零，这个操作不能撤回。',
+        okText: '清零',
+        danger: true,
+      });
+      if (!ok) return;
+      ctx.save('counter:clear', (d) => {
+        if (!d.tools) d.tools = {};
+        d.tools.counter = { value: 0, updatedAt: Date.now() };
+      });
+      renderCounter();
+      toast('计数器已清零');
+    }
+
+    counterCard.querySelector('.tool-counter-add').addEventListener('click', () => changeCounter(1));
+    counterCard.querySelector('.tool-counter-minus').addEventListener('click', () => changeCounter(-1));
+    counterCard.querySelector('.tool-counter-clear').addEventListener('click', clearCounter);
+    ctx.on('data', renderCounter);
+    renderCounter();
+
     root.append(el('div', { class: 'page toolkit-page' }, [
       el('header', { class: 'page-head' }, [
         el('h1', { text: '小工具' }),
-        el('p', { text: '做决定卡住、想抽个签、需要一点随机感的时候，来这里按一下。' }),
+        el('p', { text: '做实验时记个数，做决定卡住、想抽个签、需要一点随机感的时候，来这里按一下。' }),
       ]),
 
       el('div', { class: 'tool-grid' }, [
+        counterCard,
         // 随机数
         el('section', { class: 'card card-pad tool-card' }, [
           el('div', { class: 'tool-head' }, [

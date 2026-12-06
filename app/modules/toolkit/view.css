@@ -55,6 +55,41 @@
 
 .tool-action { width: 100%; flex: 0 0 auto; }
 
+/* 计数器：从专注页移过来，仍是同一条 tools.counter 数据 */
+.tool-counter-card {
+  grid-column: 1 / -1;
+  min-height: 0;
+  background: linear-gradient(160deg, #f5faf2 0%, #fbfdf9 68%);
+}
+.tool-counter-main {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+  padding: 4px 0 2px;
+}
+.tool-counter-num {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(48px, 7vw, 72px);
+  line-height: 1;
+  color: var(--brand-deep);
+  word-break: break-all;
+}
+.tool-counter-num.is-zero { color: var(--text-3); }
+.tool-counter-unit { font-size: 12px; color: var(--text-3); }
+.tool-counter-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: center;
+}
+.tool-counter-add { width: 100%; justify-content: center; min-width: 0; }
+.tool-counter-add .ico { width: 14px; height: 14px; }
+.tool-counter-minus,
+.tool-counter-clear { padding: 0 12px; }
+
+
 /* 骰子：九宫格圆点，不依赖字体里的骰子字符 */
 .die-stage {
   flex: 1 1 auto;

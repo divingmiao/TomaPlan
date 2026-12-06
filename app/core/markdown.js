@@ -18,13 +18,38 @@ function safeUrl(value, imageOnly) {
   return '';
 }
 
+function renderMath(tex, displayMode = false) {
+  const source = String(tex == null ? '' : tex).trim();
+  if (!source) return '';
+  if (window.katex && typeof window.katex.renderToString === 'function') {
+    try {
+      return '<span class="md-math' + (displayMode ? ' md-math-display' : '') + '">'
+        + window.katex.renderToString(source, {
+          displayMode: !!displayMode,
+          throwOnError: false,
+          strict: 'ignore',
+          trust: false,
+        })
+        + '</span>';
+    } catch (e) { /* 落到下面的原始文本 */ }
+  }
+  return '<code class="md-math-raw">' + escapeHtml((displayMode ? '$$' : '$') + source + (displayMode ? '$$' : '$')) + '</code>';
+}
+
 function renderInline(value) {
   const stash = [];
   const keep = (html) => {
     stash.push(html);
     return '\u0000' + (stash.length - 1) + '\u0000';
   };
-  let text = escapeHtml(value);
+  let text = String(value == null ? '' : value);
+
+  // 先把 LaTeX 抽出来，避免 $ 和反斜杠被 Markdown 规则误伤。
+  text = text.replace(/\\\[([\s\S]+?)\\\]/g, (m, tex) => keep(renderMath(tex, true)));
+  text = text.replace(/\\\(([\s\S]+?)\\\)/g, (m, tex) => keep(renderMath(tex, false)));
+  text = text.replace(/(?<!\\)\$\$([^$\n]+?)\$\$/g, (m, tex) => keep(renderMath(tex, true)));
+  text = text.replace(/(?<!\\)\$([^$\n]+?)\$/g, (m, tex) => keep(renderMath(tex, false)));
+  text = escapeHtml(text);
 
   // 图片和链接先抽出来，避免后面的 * / _ / = 替换误伤 URL。
   text = text.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)/g, (m, alt, url) => {
@@ -71,6 +96,24 @@ function renderBlocks(lines) {
       const end = lines.indexOf('```', i + 1);
       if (end !== -1) {
         html += '<pre class="md-pre"><code>' + escapeHtml(lines.slice(i + 1, end).join('\n')) + '</code></pre>';
+        i = end + 1;
+        continue;
+      }
+    }
+
+    // 块级公式：$$ ... $$ 或 \[ ... \]，支持跨行。
+    const oneLineMath = line.match(/^\s*\$\$(.+?)\$\$\s*$/) || line.match(/^\s*\\\[(.+?)\\\]\s*$/);
+    if (oneLineMath) {
+      html += '<div class="md-math-block">' + renderMath(oneLineMath[1], true) + '</div>';
+      i += 1;
+      continue;
+    }
+    if (/^\s*\$\$\s*$/.test(line) || /^\s*\\\[\s*$/.test(line)) {
+      const closeRe = /^\s*\$\$\s*$/.test(line) ? /^\s*\$\$\s*$/ : /^\s*\\\]\s*$/;
+      let end = i + 1;
+      while (end < lines.length && !closeRe.test(lines[end])) end += 1;
+      if (end < lines.length) {
+        html += '<div class="md-math-block">' + renderMath(lines.slice(i + 1, end).join('\n'), true) + '</div>';
         i = end + 1;
         continue;
       }

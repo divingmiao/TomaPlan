@@ -1,6 +1,6 @@
 // 番茄钟模块（内核必备）：计时展示与操作入口，所有时间计算都交给 core/timer.js。
 import { el, clear, svg, toast, onClick } from '../../core/dom.js';
-import { fmtClock, fmtCountupClock, fmtTime, dateKey, humanDuration } from '../../core/time.js';
+import { fmtCountdownClock, fmtCountupClock, fmtTime, dateKey, humanDuration } from '../../core/time.js';
 import { todayStats, streakDays, taskMinutes, taskPomoCount } from '../../core/selectors.js';
 import { markBestStreak } from '../../core/challenge-core.js';
 import { icon } from '../../core/icons.js';
@@ -120,7 +120,7 @@ export default {
           : (isBreak ? '准备休息' : '准备专注');
 
       const ms = s.mode === 'countup' ? s.elapsedMs : s.remainMs;
-      const clock = s.mode === 'countup' ? fmtCountupClock(ms) : fmtClock(Math.max(0, ms));
+      const clock = s.mode === 'countup' ? fmtCountupClock(ms) : fmtCountdownClock(Math.max(0, ms));
 
       if (clock !== lastClock) { refs.clock.textContent = clock; lastClock = clock; }
       if (phaseText !== lastPhase) { refs.phase.textContent = phaseText; lastPhase = phaseText; }

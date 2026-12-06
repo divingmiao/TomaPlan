@@ -20,6 +20,15 @@ const NODE_COORD_MAX = 20000;
 const NODE_COORD_MIN = -20000;
 const NODE_TEXT_MAX = 1200;
 const SVG_NS = 'http://www.w3.org/2000/svg';
+const EDGE_COLORS = {
+  1: '#d85b52',
+  2: '#d8953f',
+  3: '#d7b53e',
+  4: '#4f9d69',
+  5: '#4f9aa8',
+  6: '#8a6bb8',
+};
+const EDGE_SIDES = ['top', 'right', 'bottom', 'left'];
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 const clone = (v) => JSON.parse(JSON.stringify(v));
 
@@ -58,7 +67,58 @@ function svgNode(tag, attrs = {}) {
   return node;
 }
 
-function edgePath(from, to) {
+function blankEdge(from, to, fromSide = '', toSide = '') {
+  return {
+    id: uid('e_'),
+    from,
+    to,
+    fromSide: EDGE_SIDES.includes(fromSide) ? fromSide : '',
+    toSide: EDGE_SIDES.includes(toSide) ? toSide : '',
+    color: '',
+    label: '',
+  };
+}
+
+function portPoint(node, side) {
+  const cx = node.x + node.w / 2;
+  const cy = node.y + node.h / 2;
+  if (side === 'top') return { x: cx, y: node.y };
+  if (side === 'right') return { x: node.x + node.w, y: cy };
+  if (side === 'bottom') return { x: cx, y: node.y + node.h };
+  return { x: node.x, y: cy };
+}
+
+function sideNormal(side) {
+  if (side === 'top') return { x: 0, y: -1 };
+  if (side === 'right') return { x: 1, y: 0 };
+  if (side === 'bottom') return { x: 0, y: 1 };
+  return { x: -1, y: 0 };
+}
+
+function nearestSide(node, point) {
+  const dx = point.x - (node.x + node.w / 2);
+  const dy = point.y - (node.y + node.h / 2);
+  if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? 'right' : 'left';
+  return dy >= 0 ? 'bottom' : 'top';
+}
+
+function edgePath(from, to, fromSide = '', toSide = '') {
+  if (EDGE_SIDES.includes(fromSide) && EDGE_SIDES.includes(toSide)) {
+    const start = portPoint(from, fromSide);
+    const end = portPoint(to, toSide);
+    const n1 = sideNormal(fromSide);
+    const n2 = sideNormal(toSide);
+    const bend = Math.max(42, Math.hypot(end.x - start.x, end.y - start.y) * 0.32);
+    return {
+      d: 'M' + start.x + ',' + start.y
+        + ' C' + (start.x + n1.x * bend) + ',' + (start.y + n1.y * bend)
+        + ' ' + (end.x + n2.x * bend) + ',' + (end.y + n2.y * bend)
+        + ' ' + end.x + ',' + end.y,
+      mx: (start.x + end.x) / 2,
+      my: (start.y + end.y) / 2,
+    };
+  }
+
   const fc = { x: from.x + from.w / 2, y: from.y + from.h / 2 };
   const tc = { x: to.x + to.w / 2, y: to.y + to.h / 2 };
   const horizontal = Math.abs(tc.x - fc.x) >= Math.abs(tc.y - fc.y);
@@ -135,6 +195,7 @@ export default {
     const storedView = storedViewFor(activeId);
     let view = storedView || { x: 120, y: 80, scale: 1 };
     let selectedEdge = '';
+    let selectedAnchor = '';
     let connectFrom = '';
     let saveTimer = null;
     let viewTimer = null;
@@ -142,6 +203,7 @@ export default {
     let disposed = false;
     let zCounter = 10;
     let pan = null;
+    let marquee = null;
     let suppressCardClickUntil = 0;
     let gridOn = ctx.ui.get('whiteboardGrid', true) !== false;
     let focusMode = false;
@@ -310,6 +372,7 @@ export default {
       Object.assign(board, clone(snap), { id: keepId });
       selectedIds.clear();
       selectedEdge = '';
+      selectedAnchor = '';
       cancelLink();
       renderTabs();
       renderNodes();
@@ -441,7 +504,7 @@ export default {
     const viewport = el('div', {
       class: 'wb-viewport',
       tabindex: '0',
-      'aria-label': '实验白板画布，可拖动空白处平移，Ctrl + 滚轮缩放',
+      'aria-label': '实验白板画布，左键拖出多选框，右键拖动平移，Ctrl + 滚轮缩放',
     }, [world]);
 
     const empty = el('div', { class: 'wb-empty' }, [
@@ -464,12 +527,41 @@ export default {
     const edgeToolsDeleteEdge = el('button', {
       class: 'wb-edge-tool is-danger', type: 'button', title: '删除整条连线',
     }, [el('span', { html: icon('trash') }), el('span', { text: '删线' })]);
+    const edgeColorWrap = el('div', { class: 'wb-edge-colors', role: 'group', 'aria-label': '连线颜色' }, [
+      el('button', {
+        class: 'wb-edge-color is-auto', type: 'button', title: '跟随主题色',
+        dataset: { color: '' }, 'aria-label': '跟随主题色',
+      }),
+      ...Object.entries(EDGE_COLORS).map(([code, color]) => el('button', {
+        class: 'wb-edge-color', type: 'button', title: '连线颜色 ' + code,
+        dataset: { color: code }, 'aria-label': '连线颜色 ' + code,
+        style: '--edge-color:' + color,
+      })),
+    ]);
     const edgeTools = el('div', {
       class: 'wb-edge-tools', role: 'toolbar', 'aria-label': '连线操作',
-    }, [edgeToolsEdit, edgeToolsDeleteLabel, edgeToolsDeleteEdge]);
+    }, [edgeToolsEdit, edgeToolsDeleteLabel, edgeColorWrap, edgeToolsDeleteEdge]);
     edgeTools.hidden = true;
     edgeToolsDeleteLabel.hidden = true;
-    viewport.append(empty, edgeTools);
+
+    const nodeToolsEdit = el('button', {
+      class: 'wb-node-tool', type: 'button', title: '编辑这张卡片的 Markdown',
+    }, [el('span', { html: icon('edit') }), el('span', { text: '编辑' })]);
+    const nodeToolsDone = el('button', {
+      class: 'wb-node-tool', type: 'button', title: '标记完成',
+    }, [el('span', { html: icon('check') }), el('span', { text: '完成' })]);
+    const nodeToolsDup = el('button', {
+      class: 'wb-node-tool', type: 'button', title: '复制这张卡片',
+    }, [el('span', { html: icon('copy') }), el('span', { text: '复制' })]);
+    const nodeToolsDel = el('button', {
+      class: 'wb-node-tool is-danger', type: 'button', title: '删除这张卡片',
+    }, [el('span', { html: icon('trash') }), el('span', { text: '删除' })]);
+    const nodeTools = el('div', {
+      class: 'wb-node-tools', role: 'toolbar', 'aria-label': '卡片操作',
+    }, [nodeToolsEdit, nodeToolsDone, nodeToolsDup, nodeToolsDel]);
+    nodeTools.hidden = true;
+    nodeTools.addEventListener('pointerdown', (e) => e.stopPropagation());
+    viewport.append(empty, edgeTools, nodeTools);
 
     const toolbar = el('div', { class: 'wb-toolbar' }, [
       el('div', { class: 'wb-toolbar-main' }, [
@@ -493,7 +585,7 @@ export default {
       redoBtn,
     ]);
 
-    const HINT_DEFAULT = '拖动卡片标题移动 · Shift + 点标题多选 · 点连线出工具条 · 拖标签改位置 · 双击正文编辑 Markdown';
+    const HINT_DEFAULT = '左键拖空白框选 · 右键拖动平移 · 点卡片出上栏 · 拖四边中点连线 · 双击正文编辑，支持 $公式$';
     const HINT_LINK = '已选中起点：再点另一张卡片完成连线 · 点空白或 Esc 取消';
     const footHint = el('span', { class: 'wb-foot-hint', text: HINT_DEFAULT });
     const shell = el('div', { class: 'wb-shell' }, [toolbar, filterBar, viewport, footHint, importInput]);
@@ -517,6 +609,7 @@ export default {
       viewport.style.backgroundSize = gap + 'px ' + gap + 'px';
       viewport.style.backgroundPosition = view.x + 'px ' + view.y + 'px';
       placeEdgeTools();
+      placeNodeTools();
     };
 
     const worldCenter = () => {
@@ -690,11 +783,85 @@ export default {
           if (!board.nodes.some(n => n.id === id)) selectedIds.delete(id);
         }
       }
+      if (selectedIds.size === 1) {
+        if (!selectedIds.has(selectedAnchor)) selectedAnchor = Array.from(selectedIds)[0];
+      } else {
+        selectedAnchor = '';
+      }
       duplicateBtn.disabled = selectedIds.size === 0;
       for (const nodeEl of nodeLayer.querySelectorAll('.wb-node')) {
-        nodeEl.classList.toggle('is-selected', selectedIds.has(nodeEl.dataset.node));
+        const on = selectedIds.has(nodeEl.dataset.node);
+        nodeEl.classList.toggle('is-selected', on);
+        const hint = nodeEl.querySelector('.wb-head-hint');
+        if (hint) hint.textContent = on ? '选中' : '';
       }
+      placeNodeTools();
     };
+
+    const selectedNode = () => {
+      if (!board || selectedIds.size !== 1) return null;
+      return board.nodes.find(n => n.id === selectedAnchor) || null;
+    };
+
+    function placeNodeTools() {
+      const node = selectedNode();
+      if (!node || !world.isConnected) {
+        nodeTools.hidden = true;
+        return;
+      }
+      const card = nodeLayer.querySelector('[data-node="' + node.id + '"]');
+      if (!card) {
+        nodeTools.hidden = true;
+        return;
+      }
+      const vr = viewport.getBoundingClientRect();
+      const cr = card.getBoundingClientRect();
+      nodeToolsDone.hidden = node.kind !== 'step';
+      nodeToolsDone.classList.toggle('is-on', !!node.done);
+      nodeToolsDone.querySelector('span:last-child').textContent = node.done ? '取消完成' : '完成';
+      nodeToolsEdit.querySelector('span:last-child').textContent = card.classList.contains('is-editing') ? '预览' : '编辑';
+      nodeTools.hidden = false;
+      const tw = nodeTools.offsetWidth || 220;
+      const th = nodeTools.offsetHeight || 30;
+      let left = cr.left - vr.left + cr.width / 2 - tw / 2;
+      let top = cr.top - vr.top - th - 8;
+      if (top < 8) top = cr.top - vr.top + cr.height + 8;
+      left = clamp(left, 8, Math.max(8, vr.width - tw - 8));
+      top = clamp(top, 8, Math.max(8, vr.height - th - 8));
+      nodeTools.style.left = Math.round(left) + 'px';
+      nodeTools.style.top = Math.round(top) + 'px';
+    }
+
+    nodeToolsEdit.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const node = selectedNode();
+      const card = node && nodeLayer.querySelector('[data-node="' + node.id + '"]');
+      if (card && card._ff) card._ff.edit();
+    });
+    nodeToolsDone.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const node = selectedNode();
+      const card = node && nodeLayer.querySelector('[data-node="' + node.id + '"]');
+      if (node && card) syncDone(node, card, !node.done);
+    });
+    nodeToolsDup.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const node = selectedNode();
+      if (!node) return;
+      selectedIds.clear();
+      selectedIds.add(node.id);
+      selectedAnchor = node.id;
+      duplicateSelected();
+    });
+    nodeToolsDel.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const node = selectedNode();
+      if (node) removeNode(node);
+    });
 
     const updateMeta = () => {
       if (!board) return;
@@ -872,6 +1039,9 @@ export default {
     const selectEdge = (edge) => {
       if (!edge) return;
       selectedEdge = edge.id;
+      selectedIds.clear();
+      selectedAnchor = '';
+      paintSelection();
       for (const lineEl of edgeLayer.querySelectorAll('.wb-edge')) {
         lineEl.classList.toggle('is-selected', lineEl.dataset.edge === edge.id);
       }
@@ -916,6 +1086,10 @@ export default {
       if (editText) editText.textContent = hasLabel ? '改标签' : '加标签';
       edgeToolsEdit.title = hasLabel ? '修改这条连线的标签' : '给这条连线加一个标签';
       edgeToolsDeleteLabel.hidden = !hasLabel;
+      const edge = board.edges.find(x => x.id === selectedEdge);
+      for (const btn of edgeColorWrap.querySelectorAll('.wb-edge-color')) {
+        btn.classList.toggle('is-on', (edge && edge.color ? edge.color : '') === (btn.dataset.color || ''));
+      }
 
       edgeTools.hidden = false;
       const tw = edgeTools.offsetWidth || 190;
@@ -947,18 +1121,36 @@ export default {
       const edge = board && board.edges.find(x => x.id === selectedEdge);
       if (edge) removeEdge(edge);
     });
+    edgeColorWrap.addEventListener('click', (e) => {
+      const btn = e.target.closest('.wb-edge-color');
+      if (!btn) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const edge = board && board.edges.find(x => x.id === selectedEdge);
+      if (!edge) return;
+      const next = btn.dataset.color || '';
+      if ((edge.color || '') === next) return;
+      const before = snapshotBoard();
+      edge.color = next;
+      pushHistory(before);
+      persistNow('whiteboard:edge-color');
+      renderEdges();
+    });
     edgeTools.addEventListener('pointerdown', (e) => e.stopPropagation());
 
     const renderEdges = () => {
       clear(edgeLayer);
       edgeVisualByEdge.clear();
       const defs = svgNode('defs');
-      const marker = svgNode('marker', {
-        id: 'wb-arrow', viewBox: '0 0 10 10', refX: '8.2', refY: '5',
-        markerWidth: '7', markerHeight: '7', orient: 'auto-start-reverse', markerUnits: 'userSpaceOnUse',
-      });
-      marker.append(svgNode('path', { d: 'M1,1 L9,5 L1,9', fill: 'var(--brand)' }));
-      defs.append(marker);
+      const markerColors = [['wb-arrow', '#3f8f5b'], ...Object.entries(EDGE_COLORS).map(([code, color]) => ['wb-arrow-' + code, color])];
+      for (const [id, color] of markerColors) {
+        const marker = svgNode('marker', {
+          id, viewBox: '0 0 10 10', refX: '8.2', refY: '5',
+          markerWidth: '7', markerHeight: '7', orient: 'auto-start-reverse', markerUnits: 'userSpaceOnUse',
+        });
+        marker.append(svgNode('path', { d: 'M1,1 L9,5 L1,9', fill: color }));
+        defs.append(marker);
+      }
       edgeLayer.append(defs);
 
       if (!board) {
@@ -974,7 +1166,7 @@ export default {
         const label = String(edge.label || '');
         const labelW = Math.min(320, Math.max(30, Array.from(label).length * 10.2 + 16));
         items.push({
-          edge, p: edgePath(a, b), label, labelW,
+          edge, p: edgePath(a, b, edge.fromSide, edge.toSide), label, labelW,
           dimmed: !filterMatch(a) || !filterMatch(b),
         });
       }
@@ -987,16 +1179,21 @@ export default {
           p, dx: labelPos.dx, dy: labelPos.dy, label,
         });
 
+        const colorCode = edge.color && EDGE_COLORS[edge.color] ? edge.color : '';
         const hit = svgNode('path', {
           class: 'wb-edge-hit', d: p.d, 'data-edge': edge.id,
         });
         const line = svgNode('path', {
-          class: 'wb-edge' + (selectedEdge === edge.id ? ' is-selected' : '') + (dimmed ? ' is-dimmed' : ''),
+          class: 'wb-edge'
+            + (selectedEdge === edge.id ? ' is-selected' : '')
+            + (colorCode ? ' wb-edge-c' + colorCode : '')
+            + (dimmed ? ' is-dimmed' : ''),
           d: p.d,
           'data-edge': edge.id,
-          'marker-end': 'url(#wb-arrow)',
+          'marker-end': 'url(#' + (colorCode ? 'wb-arrow-' + colorCode : 'wb-arrow') + ')',
         });
         hit.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0) return;
           e.preventDefault();
           e.stopPropagation();
           if (e.detail > 1) return; // 第二击交给 dblclick，不重复改选中态
@@ -1013,7 +1210,7 @@ export default {
         if (label) {
           const group = svgNode('g', {
             class: 'wb-edge-label-group' + (selectedEdge === edge.id ? ' is-selected' : ''),
-            transform: 'translate(' + labelPos.dx + ' ' + labelPos.dy + ')',
+            transform: 'translate(' + (p.mx + labelPos.dx) + ' ' + (p.my + labelPos.dy) + ')',
             'data-edge': edge.id,
           });
           const labelRect = svgNode('rect', {
@@ -1046,6 +1243,8 @@ export default {
               id: e.pointerId,
               sx: e.clientX,
               sy: e.clientY,
+              mx: p.mx,
+              my: p.my,
               dx: labelPos.dx,
               dy: labelPos.dy,
               moved: false,
@@ -1063,7 +1262,7 @@ export default {
             drag.nextDx = Math.round(rawDx * 10) / 10;
             drag.nextDy = Math.round(rawDy * 10) / 10;
             if (Math.abs(e.clientX - drag.sx) > 3 || Math.abs(e.clientY - drag.sy) > 3) drag.moved = true;
-            group.setAttribute('transform', 'translate(' + drag.nextDx + ' ' + drag.nextDy + ')');
+            group.setAttribute('transform', 'translate(' + (drag.mx + drag.nextDx) + ' ' + (drag.my + drag.nextDy) + ')');
           });
           const endLabelDrag = (e, cancelled) => {
             if (!drag || e.pointerId !== drag.id) return;
@@ -1078,7 +1277,7 @@ export default {
               persistNow('whiteboard:edge-label-move');
               renderEdges();
             } else {
-              group.setAttribute('transform', 'translate(' + info.dx + ' ' + info.dy + ')');
+              group.setAttribute('transform', 'translate(' + (info.mx + info.dx) + ' ' + (info.my + info.dy) + ')');
               placeEdgeTools();
             }
           };
@@ -1198,30 +1397,40 @@ export default {
       pushHistory(before);
       updateMeta();
       persistNow('whiteboard:done');
+      placeNodeTools();
     };
 
     const bindNodeDrag = (node, card) => {
-      const head = card.querySelector('.wb-card-head');
-      if (!head) return;
-      head.addEventListener('pointerdown', (e) => {
+      card.addEventListener('pointerdown', (e) => {
         if (e.button !== 0) return;
-        if (e.target.closest('button')) return;
+        if (e.detail > 1) return; // 双击留给正文编辑
+        if (e.target.closest('button, textarea, .wb-port, .wb-resize, a, input')) return;
+        selectedEdge = '';
+        clearEdgeSelection();
         if (e.shiftKey) {
           e.preventDefault();
           e.stopPropagation();
-          if (selectedIds.has(node.id)) selectedIds.delete(node.id);
-          else selectedIds.add(node.id);
+          if (selectedIds.has(node.id)) {
+            selectedIds.delete(node.id);
+            if (selectedAnchor === node.id) selectedAnchor = '';
+          } else {
+            selectedIds.add(node.id);
+            selectedAnchor = node.id;
+          }
           paintSelection();
           return;
         }
         if (!selectedIds.has(node.id)) {
           selectedIds.clear();
           selectedIds.add(node.id);
+          selectedAnchor = node.id;
           paintSelection();
+        } else if (selectedIds.size === 1) {
+          selectedAnchor = node.id;
+          placeNodeTools();
         }
         e.preventDefault();
         e.stopPropagation();
-        if (connectFrom) cancelLink();
         viewport.focus({ preventScroll: true });
         const moving = board.nodes.filter(n => selectedIds.has(n.id));
         if (!moving.length) return;
@@ -1269,6 +1478,7 @@ export default {
             }
           }
           renderEdges();
+          placeNodeTools();
         };
         const end = (ev) => {
           if (ev && ev.pointerId !== pointerId) return;
@@ -1301,6 +1511,7 @@ export default {
             }
           }
           renderEdges();
+          placeNodeTools();
         };
         card.addEventListener('pointermove', move);
         card.addEventListener('pointerup', end);
@@ -1352,6 +1563,7 @@ export default {
           card.style.width = node.w + 'px';
           card.style.height = node.h + 'px';
           renderEdges();
+          placeNodeTools();
           if (moved) {
             pushHistory(before);
             persistNow('whiteboard:resize');
@@ -1363,6 +1575,101 @@ export default {
       });
     };
 
+    const bindPortLink = (node, card, port, side) => {
+      port.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || !board) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (board.edges.length >= EDGES_MAX) {
+          toast('这张板的连线到上限了，先删几条再连');
+          return;
+        }
+        selectedEdge = '';
+        clearEdgeSelection();
+        selectedIds.clear();
+        selectedIds.add(node.id);
+        selectedAnchor = node.id;
+        paintSelection();
+        viewport.focus({ preventScroll: true });
+
+        const start = portPoint(node, side);
+        const temp = svgNode('path', {
+          class: 'wb-temp-edge',
+          d: 'M' + start.x + ',' + start.y + ' L' + start.x + ',' + start.y,
+        });
+        edgeLayer.append(temp);
+        viewport.classList.add('is-linking');
+        let targetCard = null;
+        let moved = false;
+        const pointerId = e.pointerId;
+        try { port.setPointerCapture(pointerId); } catch (err) { /* 旧内核忽略 */ }
+
+        const clearTarget = () => {
+          if (targetCard) targetCard.classList.remove('is-link-target');
+          targetCard = null;
+        };
+
+        const move = (ev) => {
+          if (ev.pointerId !== pointerId) return;
+          moved = true;
+          const rect = viewport.getBoundingClientRect();
+          const wx = (ev.clientX - rect.left - view.x) / view.scale;
+          const wy = (ev.clientY - rect.top - view.y) / view.scale;
+          temp.setAttribute('d', 'M' + start.x + ',' + start.y + ' L' + wx + ',' + wy);
+          const hitEl = document.elementFromPoint(ev.clientX, ev.clientY);
+          const next = hitEl && hitEl.closest ? hitEl.closest('.wb-node') : null;
+          if (next && next !== card && next.dataset.node && board.nodes.some(n => n.id === next.dataset.node)) {
+            if (targetCard !== next) {
+              clearTarget();
+              targetCard = next;
+              targetCard.classList.add('is-link-target');
+            }
+          } else {
+            clearTarget();
+          }
+        };
+
+        const finish = (ev, cancelled) => {
+          if (ev && ev.pointerId !== pointerId) return;
+          port.removeEventListener('pointermove', move);
+          port.removeEventListener('pointerup', finish);
+          port.removeEventListener('pointercancel', finish);
+          try { port.releasePointerCapture(pointerId); } catch (err) { /* 忽略 */ }
+          viewport.classList.remove('is-linking');
+          temp.remove();
+          const toId = targetCard && targetCard.dataset.node;
+          clearTarget();
+          if (!cancelled && moved && toId && toId !== node.id) {
+            const toNode = board.nodes.find(n => n.id === toId);
+            if (board.edges.some(edge => (edge.from === node.id && edge.to === toId)
+              || (edge.from === toId && edge.to === node.id))) {
+              toast('这两张卡片已经连过了');
+              renderEdges();
+              return;
+            }
+            const before = snapshotBoard();
+            const edge = blankEdge(node.id, toId, side, nearestSide(toNode, start));
+            board.edges.push(edge);
+            pushHistory(before);
+            selectedIds.clear();
+            selectedAnchor = '';
+            selectedEdge = edge.id;
+            paintSelection();
+            persistNow('whiteboard:edge-add');
+            renderEdges();
+            updateMeta();
+            toast('已连线，点线可改颜色、加标签或删除', 2200);
+            return;
+          }
+          renderEdges();
+        };
+
+        port.addEventListener('pointermove', move);
+        port.addEventListener('pointerup', (ev) => finish(ev, false));
+        port.addEventListener('pointercancel', (ev) => finish(ev, true));
+      });
+    };
+
     const makeNodeCard = (node) => {
       const card = el('div', {
         class: 'wb-node is-' + node.kind + (node.done ? ' is-done' : ''),
@@ -1370,48 +1677,23 @@ export default {
         style: 'left:' + node.x + 'px;top:' + node.y + 'px;width:' + node.w + 'px;height:' + node.h + 'px',
       });
 
-      const doneBtn = node.kind === 'step' ? el('button', {
-        class: 'wb-done' + (node.done ? ' is-on' : ''),
-        type: 'button',
-        title: node.done ? '标记为未完成' : '标记为完成',
-        html: icon('check'),
-      }) : null;
-      const linkBtn = el('button', {
-        class: 'wb-link',
-        type: 'button',
-        title: '从这里连一条线',
-        html: icon('share'),
-      });
-      const mdBtn = el('button', {
-        class: 'wb-md-toggle',
-        type: 'button',
-        title: '编辑 Markdown',
-        html: icon('edit'),
-      });
-      const delBtn = el('button', {
-        class: 'wb-del',
-        type: 'button',
-        title: '删除卡片',
-        html: icon('close'),
-      });
-
       const head = el('div', { class: 'wb-card-head' }, [
         el('span', { class: 'wb-kind', text: node.kind === 'step' ? '流程' : '灵感' }),
-        el('div', { class: 'wb-node-actions' }, [doneBtn, linkBtn, mdBtn, delBtn]),
+        el('span', { class: 'wb-head-hint', text: selectedIds.has(node.id) ? '选中' : '' }),
       ]);
 
       const textarea = el('textarea', {
         class: 'wb-text',
         rows: '4',
         maxlength: String(NODE_TEXT_MAX),
-        placeholder: node.kind === 'step' ? '这一步具体要做什么？支持 Markdown' : '记一个灵感、疑问或下一步…支持 Markdown',
+        placeholder: node.kind === 'step' ? '这一步具体要做什么？支持 Markdown 和 $公式$' : '记一个灵感、疑问或下一步…支持 Markdown 和 $公式$',
         'aria-label': node.kind === 'step' ? '流程步骤内容' : '灵感内容',
       });
       textarea.value = node.text;
 
       const preview = el('div', {
         class: 'wb-md',
-        title: '双击编辑 Markdown',
+        title: '双击编辑 Markdown / LaTeX',
         'aria-label': '卡片内容预览',
       });
       const body = el('div', { class: 'wb-body' }, [
@@ -1420,26 +1702,29 @@ export default {
         el('span', { class: 'wb-done-at', hidden: true }),
       ]);
       const resize = el('div', { class: 'wb-resize', title: '拖动调整卡片大小' });
-      card.append(head, body, resize);
+      const ports = EDGE_SIDES.map(side => el('div', {
+        class: 'wb-port is-' + side,
+        dataset: { port: side },
+        title: '拖动到另一张卡片连线',
+        'aria-label': '从' + ({ top: '上边', right: '右边', bottom: '下边', left: '左边' }[side]) + '中点拉出连线',
+      }));
+      card.append(head, body, resize, ...ports);
       paintDoneTime(node, card);
 
       const renderPreview = () => {
         if (node.text.trim()) preview.innerHTML = renderMarkdown(node.text);
-        else preview.innerHTML = '<span class="wb-md-empty">双击这里写 Markdown…</span>';
+        else preview.innerHTML = '<span class="wb-md-empty">双击这里写 Markdown；$E=mc^2$ 会渲染成公式…</span>';
       };
       let editSnapshot = null;
       let editTextBefore = '';
       const setEditing = (on) => {
         const was = card.classList.contains('is-editing');
         card.classList.toggle('is-editing', !!on);
-        mdBtn.classList.toggle('is-on', !!on);
         if (on) {
           if (!was) {
             editSnapshot = snapshotBoard();
             editTextBefore = node.text;
           }
-          mdBtn.innerHTML = icon('eye');
-          mdBtn.title = '预览 Markdown';
           textarea.value = node.text;
           setTimeout(() => {
             if (!card.isConnected) return;
@@ -1453,30 +1738,15 @@ export default {
           editSnapshot = null;
           editTextBefore = '';
           renderPreview();
-          mdBtn.innerHTML = icon('edit');
-          mdBtn.title = '编辑 Markdown';
           if (was) scheduleSave('whiteboard:text');
         }
+        placeNodeTools();
       };
 
-      if (doneBtn) {
-        doneBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          syncDone(node, card, !node.done);
-        });
-      }
-      linkBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        startLink(node);
-      });
-      mdBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        setEditing(!card.classList.contains('is-editing'));
-      });
-      delBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        removeNode(node);
-      });
+      card._ff = {
+        edit() { setEditing(!card.classList.contains('is-editing')); },
+      };
+
       textarea.addEventListener('input', () => {
         node.text = textarea.value.slice(0, NODE_TEXT_MAX);
         scheduleSave('whiteboard:text');
@@ -1494,41 +1764,11 @@ export default {
         setEditing(true);
       });
 
-      setEditing(false);
+      for (const port of ports) {
+        bindPortLink(node, card, port, port.dataset.port);
+      }
 
-      // 连线模式下，点任意位置都算选中目标，避免必须精确点到卡片标题
-      card.addEventListener('pointerdown', (e) => {
-        if (!connectFrom || connectFrom === node.id || e.button !== 0) return;
-        e.preventDefault();
-        e.stopPropagation();
-        suppressCardClickUntil = Date.now() + 360;
-        if (board.edges.length >= EDGES_MAX) {
-          toast('这张板的连线到上限了，先删几条再连');
-          cancelLink();
-          return;
-        }
-        if (board.edges.some(edge => edge.from === connectFrom && edge.to === node.id)) {
-          toast('这两张卡片已经连过了');
-          cancelLink();
-          return;
-        }
-        const before = snapshotBoard();
-        board.edges.push({ id: uid('e_'), from: connectFrom, to: node.id, label: '' });
-        pushHistory(before);
-        cancelLink();
-        selectedEdge = board.edges[board.edges.length - 1].id;
-        persistNow('whiteboard:edge-add');
-        renderEdges();
-        updateMeta();
-        toast('已连线，点线可加标签、删标签或删线', 2000);
-      }, true);
-      // 完成连线的那一下不要再触发目标卡片上的按钮（比如误触删除）
-      card.addEventListener('click', (e) => {
-        if (Date.now() >= suppressCardClickUntil) return;
-        suppressCardClickUntil = 0;
-        e.preventDefault();
-        e.stopPropagation();
-      }, true);
+      setEditing(false);
 
       bindNodeDrag(node, card);
       bindNodeResize(node, card);
@@ -1544,6 +1784,7 @@ export default {
         nodeLayer.append(card);
       }
       setLinking(!!connectFrom);
+      paintSelection();
       updateMeta();
     };
 
@@ -1574,14 +1815,14 @@ export default {
       board.nodes.push(node);
       selectedIds.clear();
       selectedIds.add(node.id);
+      selectedAnchor = node.id;
       pushHistory(before);
       persistNow('whiteboard:node-add');
       renderNodes();
       renderEdges();
       setTimeout(() => {
         const card = nodeLayer.querySelector('[data-node="' + node.id + '"]');
-        const toggle = card && card.querySelector('.wb-md-toggle');
-        if (toggle && !card.classList.contains('is-editing')) toggle.click();
+        if (card && card._ff) card._ff.edit();
         const input = card && card.querySelector('.wb-text');
         if (input) input.focus();
       }, 20);
@@ -1644,6 +1885,9 @@ export default {
           id: uid('e_'),
           from: idMap.get(edge.from),
           to: idMap.get(edge.to),
+          fromSide: edge.fromSide || '',
+          toSide: edge.toSide || '',
+          color: edge.color || '',
           label: edge.label || '',
           labelDx: edge.labelDx,
           labelDy: edge.labelDy,
@@ -1653,6 +1897,7 @@ export default {
       board.edges.push(...edgeCopies);
       selectedIds.clear();
       for (const node of copies) selectedIds.add(node.id);
+      selectedAnchor = copies.length === 1 ? copies[0].id : '';
       pushHistory(before);
       persistNow('whiteboard:duplicate');
       renderNodes();
@@ -1692,6 +1937,7 @@ export default {
       selectedEdge = '';
       edgeTools.hidden = true;
       selectedIds.clear();
+      selectedAnchor = '';
       cancelLink();
       ctx.ui.set({ whiteboardBoard: id });
       query = String(readQueryMap()[id] || '');
@@ -1927,6 +2173,7 @@ export default {
         selectedEdge = '';
         edgeTools.hidden = true;
         selectedIds.clear();
+        selectedAnchor = '';
         query = '';
         searchInput.value = '';
         view = { x: 120, y: 80, scale: 1 };
@@ -1978,7 +2225,13 @@ export default {
         const pair = from + '|' + to;
         if (existingPairs.has(pair)) continue;
         existingPairs.add(pair);
-        edgesToAdd.push({ id: uid('e_'), from, to, label: edge.label || '' });
+        edgesToAdd.push({
+          id: uid('e_'), from, to,
+          fromSide: edge.fromSide || '',
+          toSide: edge.toSide || '',
+          color: edge.color || '',
+          label: edge.label || '',
+        });
       }
 
       target.nodes.push(...nodesToAdd);
@@ -2066,28 +2319,94 @@ export default {
     empty.querySelectorAll('button')[0]?.addEventListener('click', () => addNode('step'));
     empty.querySelectorAll('button')[1]?.addEventListener('click', () => addNode('idea'));
 
-    // 画布平移：空白处按下拖动；点空白处也用来取消连线起点
+    // 画布：左键拖空白 = 框选；右键 / 中键拖动 = 平移视角。
+    // 卡片、连线、工具条自己会消费掉左键，不会误触框选。
+    ctx.listen(viewport, 'contextmenu', (e) => {
+      if (e.target.closest('textarea, input')) return;
+      e.preventDefault();
+    });
+
     ctx.listen(viewport, 'pointerdown', (e) => {
+      if (e.button === 2 || e.button === 1) {
+        if (e.target.closest('textarea, input')) return;
+        e.preventDefault();
+        try { viewport.setPointerCapture(e.pointerId); } catch (err) { /* 忽略 */ }
+        pan = { sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y, id: e.pointerId };
+        viewport.classList.add('is-panning');
+        viewport.focus({ preventScroll: true });
+        return;
+      }
       if (e.button !== 0) return;
-      if (e.target.closest('.wb-node') || e.target.closest('.wb-edge-hit') || e.target.closest('button')) return;
+      if (e.target.closest('.wb-node, .wb-edge-hit, .wb-edge-label-group, .wb-edge-tools, .wb-node-tools, button, input, textarea, .wb-empty')) return;
       if (connectFrom) {
         cancelLink();
         return;
       }
       clearEdgeSelection();
-      selectedIds.clear();
-      paintSelection();
+      const additive = e.shiftKey;
+      if (!additive) {
+        selectedIds.clear();
+        selectedAnchor = '';
+        paintSelection();
+      }
       viewport.focus({ preventScroll: true });
-      pan = { sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y, id: e.pointerId };
+      const rect = viewport.getBoundingClientRect();
+      const elBox = el('div', { class: 'wb-marquee' });
+      viewport.append(elBox);
+      marquee = {
+        id: e.pointerId,
+        sx: e.clientX,
+        sy: e.clientY,
+        rect,
+        base: new Set(selectedIds),
+        additive,
+        moved: false,
+        el: elBox,
+      };
       try { viewport.setPointerCapture(e.pointerId); } catch (err) { /* 忽略 */ }
-      viewport.classList.add('is-panning');
     });
+
+    const clampBox = (value, min, max) => Math.max(min, Math.min(max, value));
+
     ctx.listen(viewport, 'pointermove', (e) => {
-      if (!pan || e.pointerId !== pan.id) return;
-      view.x = pan.vx + e.clientX - pan.sx;
-      view.y = pan.vy + e.clientY - pan.sy;
-      applyView();
+      if (pan && e.pointerId === pan.id) {
+        view.x = pan.vx + e.clientX - pan.sx;
+        view.y = pan.vy + e.clientY - pan.sy;
+        applyView();
+        return;
+      }
+      if (!marquee || e.pointerId !== marquee.id) return;
+      const m = marquee;
+      if (Math.abs(e.clientX - m.sx) > 3 || Math.abs(e.clientY - m.sy) > 3) m.moved = true;
+      const x1 = clampBox(m.sx - m.rect.left, 0, m.rect.width);
+      const y1 = clampBox(m.sy - m.rect.top, 0, m.rect.height);
+      const x2 = clampBox(e.clientX - m.rect.left, 0, m.rect.width);
+      const y2 = clampBox(e.clientY - m.rect.top, 0, m.rect.height);
+      const left = Math.min(x1, x2);
+      const top = Math.min(y1, y2);
+      const w = Math.abs(x2 - x1);
+      const h = Math.abs(y2 - y1);
+      m.el.style.left = left + 'px';
+      m.el.style.top = top + 'px';
+      m.el.style.width = w + 'px';
+      m.el.style.height = h + 'px';
+      m.el.classList.toggle('is-on', m.moved);
+
+      const picked = new Set(m.additive ? m.base : []);
+      for (const n of board.nodes) {
+        if (!filterMatch(n)) continue;
+        const nx = view.x + n.x * view.scale;
+        const ny = view.y + n.y * view.scale;
+        const nw = n.w * view.scale;
+        const nh = n.h * view.scale;
+        if (nx < left + w && nx + nw > left && ny < top + h && ny + nh > top) picked.add(n.id);
+      }
+      selectedIds.clear();
+      for (const id of picked) selectedIds.add(id);
+      if (selectedIds.size !== 1) selectedAnchor = '';
+      paintSelection();
     });
+
     const endPan = (e) => {
       if (!pan || (e && e.pointerId !== pan.id)) return;
       try { viewport.releasePointerCapture(pan.id); } catch (err) { /* 忽略 */ }
@@ -2095,8 +2414,32 @@ export default {
       viewport.classList.remove('is-panning');
       scheduleViewSave();
     };
-    ctx.listen(viewport, 'pointerup', endPan);
-    ctx.listen(viewport, 'pointercancel', endPan);
+
+    const endMarquee = (e) => {
+      if (!marquee || (e && e.pointerId !== marquee.id)) return;
+      const m = marquee;
+      marquee = null;
+      try { viewport.releasePointerCapture(m.id); } catch (err) { /* 忽略 */ }
+      m.el.remove();
+      if (!m.moved) {
+        if (!m.additive) {
+          selectedIds.clear();
+          selectedAnchor = '';
+          paintSelection();
+        }
+      }
+      viewport.classList.add('is-marquee-done');
+      setTimeout(() => viewport.classList.remove('is-marquee-done'), 120);
+    };
+
+    ctx.listen(viewport, 'pointerup', (e) => {
+      endPan(e);
+      endMarquee(e);
+    });
+    ctx.listen(viewport, 'pointercancel', (e) => {
+      endPan(e);
+      endMarquee(e);
+    });
 
     const isFileDrag = (e) => {
       const types = e.dataTransfer && e.dataTransfer.types;
@@ -2143,6 +2486,7 @@ export default {
         cancelLink();
         clearEdgeSelection();
         selectedIds.clear();
+        selectedAnchor = '';
         paintSelection();
         // 系统全屏被 Esc 退出时 fullscreenchange 会收回布局；这里兜底
         // 全屏请求被拒绝、只剩专注布局的情况，但先让 Esc 处理连线 / 选中。

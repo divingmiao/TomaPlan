@@ -26,9 +26,12 @@
     "stats-dist-range-check.js",
     "r99-modules-cycle-check.js",
     "r75-release-gate.ps1",
-    "run-r74-regression.ps1"
+    "run-r74-regression.ps1",
+    "r125-tools-check.js",
+    "r125-whiteboard-obsidian-check.js"
   ],
   "quarantine": [
-    "theme-check.js"
+    "theme-check.js",
+    "whiteboard-check.js"
   ]
 }

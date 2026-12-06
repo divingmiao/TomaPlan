@@ -3,7 +3,7 @@
 // 上面叠一层缓慢呼吸的光斑和浮尘；换生长阶段仍沿用原来的放大淡出。
 import { el, clear } from './dom.js';
 import { icon } from './icons.js';
-import { fmtClock, fmtCountupClock } from './time.js';
+import { fmtCountdownClock, fmtCountupClock } from './time.js';
 import { todayStats } from './selectors.js';
 import { artBottomGap } from '../data/plant-art-gap.js';
 import { growLive, inFlightBonus } from './grow-progress.js';
@@ -549,7 +549,7 @@ export function createFocusMode({ store, timer, bus, toast, confirm, registry, o
     }
     const isBreak = s.kind === 'break' || s.kind === 'long';
     const ms = s.mode === 'countup' ? s.elapsedMs : s.remainMs;
-    const text = s.mode === 'countup' ? fmtCountupClock(ms) : fmtClock(Math.max(0, ms));
+    const text = s.mode === 'countup' ? fmtCountupClock(ms) : fmtCountdownClock(Math.max(0, ms));
     if (text !== lastClock) {
       refs.clock.textContent = text;
       lastClock = text;

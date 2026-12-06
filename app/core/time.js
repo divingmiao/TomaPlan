@@ -14,6 +14,20 @@ export function fmtClock(ms) {
   return h > 0 ? h + ':' + pad2(m) + ':' + pad2(s) : pad2(m) + ':' + pad2(s);
 }
 
+/**
+ * 毫秒 → 倒计时显示。
+ * 向上取整：剩余 19:59.5 仍显示 20:00，真正走满一秒后才变 19:59。
+ * 不能用 fmtClock 的四舍五入，否则每个整秒会提前半秒跳字，看起来像“时间走快了”。
+ */
+export function fmtCountdownClock(ms) {
+  const n = Number(ms);
+  const total = Number.isFinite(n) ? Math.max(0, Math.ceil(n / 1000)) : 0;
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  return h > 0 ? h + ':' + pad2(m) + ':' + pad2(s) : pad2(m) + ':' + pad2(s);
+}
+
 /** 正计时显示：只显示 00:00–99:59:59，满 100 小时回到 00:00（向下取秒，避免最后一秒被四舍五入成 100） */
 export function fmtCountupClock(ms) {
   const elapsed = Number.isFinite(Number(ms)) ? Math.max(0, Number(ms)) : 0;
