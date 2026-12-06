@@ -10,7 +10,8 @@ contextBridge.exposeInMainWorld('ff', {
 
   // 本地数据文件
   loadStore: (opts) => invoke('store:load', opts),
-  saveStore: (text) => invoke('store:save', text),
+  saveStore: (text, reason) => invoke('store:save', text, reason),
+  dataGuardCheck: () => invoke('data:guard-check'),
 
   // 系统能力
   notify: (payload) => invoke('notify', payload),

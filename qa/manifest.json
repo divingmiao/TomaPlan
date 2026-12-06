@@ -9,6 +9,7 @@
     "unclassified": "qa 目录下未列入本文件的脚本默认不进入日常回归，需要时单独运行。"
   },
   "smoke": [
+    { "script": "data-guard-check.js", "name": "数据目录隔离", "timeout": 30 },
     { "script": "check-modules.js", "name": "模块注册", "timeout": 60 },
     { "script": "nav-group-title-check.js", "name": "导航分组", "timeout": 60 },
     { "script": "r74-page-lifecycle-check.js", "name": "页面生命周期", "timeout": 90 },

@@ -403,3 +403,4 @@
 "style-probe3.js","unclassified","待人工确认","0.5","2026-11-12 21:01"
 "verify-plant-ids.js","unclassified","待人工确认","1.6","2026-12-03 14:14"
 "window-inspect.js","unclassified","待人工确认","0.3","2026-11-12 21:52"
+"data-guard-check.js","core","数据目录隔离与主进程写入闸门","2.7","2026-12-06 13:44"

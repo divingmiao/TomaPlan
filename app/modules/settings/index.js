@@ -645,7 +645,7 @@ export default {
         }),
       ]));
 
-      host.append(el('p', { class: 'set-note', text: '每天第一次保存时会自动留一份当天备份，最多保留 14 天；「立即备份」随时手动存一份。手动备份和旧版本升级前的快照同样只留最近 14 天，过期会自动删除，误操作仍能捞回来。' }));
+      host.append(el('p', { class: 'set-note', text: '每天第一次保存时会自动留一份当天备份，最多保留 14 天；「立即备份」随时手动存一份。恢复、清空或记录数量大幅减少时，覆盖前会再留一份快照。手动备份和旧版本升级前的快照同样只留最近 14 天，过期会自动删除，误操作仍能捞回来。' }));
       host.append(el('p', { class: 'set-path', text: '数据目录：' + (info.dataDir || '本机应用数据目录'), title: info.dataDir || '' }));
 
       const backupText = host.querySelector('[data-ref="backupText"]');
@@ -682,7 +682,7 @@ export default {
           backupList.append(el('p', { class: 'backup-empty', text: '还没有备份文件，点「立即备份」存一份' }));
           return;
         }
-        const kindText = { daily: '每日', manual: '手动', preupgrade: '升级前', other: '备份' };
+        const kindText = { daily: '每日', manual: '手动', preupgrade: '升级前', preoverwrite: '覆盖前', other: '备份' };
         for (const f of r.files) {
           const size = f.bytes >= 1024 ? Math.round(f.bytes / 1024) + ' KB' : f.bytes + ' B';
           backupList.append(el('div', { class: 'backup-item' }, [

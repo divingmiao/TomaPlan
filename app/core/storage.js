@@ -19,8 +19,8 @@ export function createStorage() {
           corruptBackupFailed: !!r.corruptBackupFailed,
         };
       },
-      async save(text) {
-        const r = await window.ff.saveStore(text);
+      async save(text, reason) {
+        const r = await window.ff.saveStore(text, reason);
         if (!r || !r.ok) return { ok: false, error: (r && r.error) || '写入失败' };
         return { ok: true };
       },

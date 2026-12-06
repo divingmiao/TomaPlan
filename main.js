@@ -54,27 +54,67 @@ const FRAME_HOSTS = [
 const FRAME_URL_OK = (url) => !url || url === 'about:blank' || FRAME_HOSTS.some((re) => re.test(url));
 
 // 数据目录固定为 %APPDATA%\YanTuTomato（保留旧目录名，避免改产品名后丢用户存档）
-// FF_DEMO / FF_EVAL 只在开发态与 QA 包生效，发布包不会因环境变量改数据目录
-if (QA_ENABLED && process.env.FF_DEMO) {
+// FF_DEMO / FF_EVAL / FF_CAPTURE 只在开发态与 QA 包生效，发布包不会因环境变量改数据目录。
+// 这里不做“失败就静默用默认目录”：路径没切成功就标记 unsafe，后续所有数据读写直接拒绝，
+// 避免 QA 脚本回落到真实存档目录，也避免发布版把数据写到另一个默认目录。
+const REAL_USER_DATA = path.join(app.getPath('appData'), 'YanTuTomato');
+const QA_SANDBOX_ROOT = path.join(APP_DIR, 'qa');
+let DATA_MODE = 'release';
+let DATA_PATH_ERROR = '';
+function setDataRoot(target, mode) {
   try {
-    app.setPath('userData', path.join(APP_DIR, 'qa', 'demo-data'));
-  } catch (e) { /* 忽略 */ }
+    // app.setPath 要求目标目录存在；先建目录，再切换。
+    fs.mkdirSync(target, { recursive: true });
+    app.setPath('userData', target);
+    DATA_MODE = mode;
+    DATA_PATH_ERROR = '';
+  } catch (e) {
+    DATA_MODE = 'unsafe';
+    DATA_PATH_ERROR = target + '：' + (e && e.message ? e.message : e);
+  }
+}
+if (QA_ENABLED && process.env.FF_DEMO) {
+  setDataRoot(path.join(APP_DIR, 'qa', 'demo-data'), 'demo');
 } else if (QA_ENABLED && (process.env.FF_EVAL || process.env.FF_CAPTURE)) {
   // 自动化脚本 / 截图脚本都可能清库或替换存档，一律隔离到沙箱目录，绝不碰用户真实存档。
   // 两者分目录：截图脚本的合成数据不会污染 eval 固定测试数据。
   const qaDataDir = process.env.FF_EVAL ? 'test-data' : 'capture-data';
-  try {
-    const dir = path.join(APP_DIR, 'qa', qaDataDir);
-    fs.mkdirSync(dir, { recursive: true });
-    app.setPath('userData', dir);
-  } catch (e) { /* 忽略 */ }
+  setDataRoot(path.join(APP_DIR, 'qa', qaDataDir), process.env.FF_EVAL ? 'eval' : 'capture');
 } else {
-  try {
-    app.setPath('userData', path.join(app.getPath('appData'), 'YanTuTomato'));
-  } catch (e) { /* 忽略：使用默认路径 */ }
+  setDataRoot(REAL_USER_DATA, 'release');
 }
 
-const DATA_DIR = path.join(app.getPath('userData'), 'data');
+// 数据读写守卫：发布模式只允许规范的真实存档目录；QA 模式只允许当前沙箱目录。
+// 所有 store / backup / 数据文件写入都必须过这里，不能只靠脚本自觉。
+function canonicalPath(p) {
+  let s = path.resolve(String(p || ''));
+  if (process.platform === 'win32') s = s.toLowerCase();
+  return s;
+}
+function isPathInside(child, parent) {
+  const rel = path.relative(canonicalPath(parent), canonicalPath(child));
+  return rel === '' || (!!rel && rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel));
+}
+function assertDataPath(file, action) {
+  const what = action || '访问';
+  if (DATA_MODE === 'unsafe') {
+    throw new Error('数据目录未安全初始化，已拒绝' + what + '：' + DATA_PATH_ERROR);
+  }
+  const userData = canonicalPath(app.getPath('userData'));
+  const target = canonicalPath(file);
+  if (DATA_MODE === 'release') {
+    if (userData !== canonicalPath(REAL_USER_DATA) || !isPathInside(target, REAL_USER_DATA)) {
+      throw new Error('发布模式只允许写入真实存档目录，已拒绝' + what + '：' + file);
+    }
+    return;
+  }
+  if (!isPathInside(userData, QA_SANDBOX_ROOT) || !isPathInside(target, userData)) {
+    throw new Error('QA 模式只允许写入当前沙箱目录，已拒绝' + what + '：' + file);
+  }
+}
+
+const USER_DATA_DIR = app.getPath('userData');
+const DATA_DIR = path.join(USER_DATA_DIR, 'data');
 const STORE_FILE = path.join(DATA_DIR, 'store.json');
 const BACKUP_DIR = path.join(DATA_DIR, 'backup');
 // 便签插入的本地图片：文件本身放用户数据目录，便签正文只存 app://note-image/ 短地址。
@@ -90,6 +130,7 @@ const GPU_STATE_FILE = path.join(DATA_DIR, 'gpu-state.json');
 
 function readGpuMode() {
   try {
+    assertDataPath(STORE_FILE, '读取 GPU 配置');
     const obj = JSON.parse(fs.readFileSync(STORE_FILE, 'utf8').replace(/^\uFEFF/, ''));
     const a = (obj && obj.settings && obj.settings.app) || {};
     if (GPU_MODES.includes(a.gpuMode)) return a.gpuMode;
@@ -103,6 +144,7 @@ function readGpuMode() {
 
 function readGpuState() {
   try {
+    assertDataPath(GPU_STATE_FILE, '读取 GPU 状态');
     const obj = JSON.parse(fs.readFileSync(GPU_STATE_FILE, 'utf8').replace(/^\uFEFF/, ''));
     return obj && typeof obj === 'object' ? obj : {};
   } catch (e) {
@@ -113,6 +155,7 @@ function readGpuState() {
 function writeGpuState(patch) {
   try {
     const next = Object.assign({}, readGpuState(), patch, { updatedAt: Date.now() });
+    assertDataPath(GPU_STATE_FILE, '写入 GPU 状态');
     fs.mkdirSync(DATA_DIR, { recursive: true });
     fs.writeFileSync(GPU_STATE_FILE, JSON.stringify(next, null, 2), 'utf8');
     return next;
@@ -348,12 +391,29 @@ function registerAppProtocol() {
 
 // ---------- 数据文件读写（原子写入 + 每日备份） ----------
 function ensureDirs() {
+  assertDataPath(DATA_DIR, '创建数据目录');
   for (const d of [DATA_DIR, BACKUP_DIR, NOTE_IMAGE_DIR]) {
     try { fs.mkdirSync(d, { recursive: true }); } catch (e) { log('mkdir fail', d, e.message); }
   }
 }
 
+/** store.json 只接受可解析、带 sessions 数组的对象；拒绝半截 JSON / 空壳覆盖唯一存档 */
+function validateStorePayload(text) {
+  if (typeof text !== 'string' || !text.trim()) return '存档内容为空';
+  if (text.length > 25 * 1024 * 1024) return '存档超过 25 MB，已拒绝写入';
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch (e) {
+    return '存档不是有效 JSON：' + e.message;
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return '存档结构不对';
+  if (!Array.isArray(parsed.sessions)) return '存档缺少 sessions 数组';
+  return '';
+}
+
 function atomicWrite(file, text) {
+  assertDataPath(file, '写入数据文件');
   const tmp = file + '.tmp';
   fs.writeFileSync(tmp, text, 'utf8');
   try {
@@ -408,6 +468,7 @@ function dailyBackupDayMs(name) {
  * 每日备份再额外限制最多 14 份，防止系统时间被调乱后堆出未来日期。
  */
 function pruneBackups(now = new Date()) {
+  assertDataPath(BACKUP_DIR, '清理备份');
   const cutoff = backupCutoffMs(now);
   try {
     const names = fs.readdirSync(BACKUP_DIR).filter(n => /^store-.*\.json$/.test(n));
@@ -456,6 +517,57 @@ function backupSnapshot(text, prefix = 'store-manual', withSeconds = false) {
   atomicWrite(file, text);
   pruneBackups(d);
   return file;
+}
+
+/** 只统计会直接影响用户资产的数量，用来识别“覆盖式写入”而不是普通增量保存 */
+function storeDataShape(text) {
+  try {
+    const obj = JSON.parse(text);
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
+    const n = (v) => Array.isArray(v) ? v.length : 0;
+    return {
+      sessions: n(obj.sessions),
+      tasks: n(obj.tasks),
+      deadlines: n(obj.deadlines),
+      notes: n(obj.notes),
+      plants: n(obj.garden && obj.garden.collection),
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
+function looksDestructiveStoreChange(prevText, nextText) {
+  const a = storeDataShape(prevText);
+  const b = storeDataShape(nextText);
+  if (!a || !b) return false;
+  return Object.keys(a).some((k) => a[k] >= 3 && b[k] <= Math.floor(a[k] * 0.5));
+}
+
+/**
+ * 写入前快照：
+ * - 恢复 / 清空 / 导入由渲染层显式带 reason，必须留一份当前存档；
+ * - 普通保存只在任务、记录、倒数日、便签、植物数量腰斩时留一份。
+ * 快照失败且属于“必须留”的场景时，返回 required 让调用方中止写入。
+ */
+function snapshotBeforeStoreWrite(nextText, forced) {
+  let prev = '';
+  try {
+    if (!fs.existsSync(STORE_FILE)) return { ok: true, required: !!forced };
+    prev = fs.readFileSync(STORE_FILE, 'utf8');
+  } catch (e) {
+    return { ok: false, required: !!forced, error: e.message };
+  }
+  if (prev === nextText) return { ok: true, required: !!forced };
+  const destructive = !!forced || looksDestructiveStoreChange(prev, nextText);
+  if (!destructive) return { ok: true, required: false };
+  try {
+    const file = backupSnapshot(prev, 'store-preoverwrite', true);
+    log('pre-overwrite snapshot', file, forced ? 'forced' : 'destructive');
+    return { ok: true, file, required: true };
+  } catch (e) {
+    return { ok: false, required: true, error: e.message };
+  }
 }
 
 // ---------- 窗口 ----------
@@ -781,6 +893,7 @@ function cookieToStored(c) {
 function writeNoiseCookieFile() {
   if (noiseCookieTimer) { clearTimeout(noiseCookieTimer); noiseCookieTimer = null; }
   try {
+    assertDataPath(NOISE_COOKIE_FILE(), '写入白噪音会话');
     fs.writeFileSync(NOISE_COOKIE_FILE(), JSON.stringify(Array.from(noiseCookieCache.values())), 'utf8');
   } catch (e) { log('noise cookies save fail', e && e.message); }
 }
@@ -1340,8 +1453,9 @@ function setKeepAwake(on, mode = 'app') {
 // ---------- IPC ----------
 function setupIpc() {
   ipcMain.handle('store:load', (e, opts) => {
-    ensureDirs();
     try {
+      assertDataPath(STORE_FILE, '读取存档');
+      ensureDirs();
       if (!fs.existsSync(STORE_FILE)) return { ok: true, data: null, path: DATA_DIR };
       const text = fs.readFileSync(STORE_FILE, 'utf8');
       let preUpgradeBackup = '';
@@ -1374,10 +1488,19 @@ function setupIpc() {
     }
   });
 
-  ipcMain.handle('store:save', (e, text) => {
-    if (typeof text !== 'string' || !text.length) return { ok: false, error: 'empty payload' };
-    ensureDirs();
+  ipcMain.handle('store:save', (e, text, reason) => {
+    const invalid = validateStorePayload(text);
+    if (invalid) return { ok: false, error: invalid };
+    const forced = reason === 'import' || reason === 'restore' || reason === 'reset';
     try {
+      assertDataPath(STORE_FILE, '写入存档');
+      ensureDirs();
+      const pre = snapshotBeforeStoreWrite(text, forced);
+      if (!pre.ok && pre.required) {
+        log('pre-write snapshot fail', pre.error);
+        return { ok: false, error: '写入前快照失败，已取消保存：' + pre.error };
+      }
+      if (!pre.ok) log('pre-write snapshot skipped', pre.error);
       atomicWrite(STORE_FILE, text);
       backupStore(text);
       return { ok: true, at: Date.now() };
@@ -1495,17 +1618,24 @@ function setupIpc() {
   });
 
   ipcMain.handle('data:reveal', () => {
-    try { shell.openPath(DATA_DIR); return { ok: true, path: DATA_DIR }; }
-    catch (err) { return { ok: false, path: DATA_DIR }; }
+    try {
+      assertDataPath(DATA_DIR, '打开数据目录');
+      shell.openPath(DATA_DIR);
+      return { ok: true, path: DATA_DIR };
+    } catch (err) { return { ok: false, path: DATA_DIR, error: err.message }; }
   });
 
   // 手动备份：优先用渲染层传进来的最新快照，避免 500ms 防抖窗口里读到上一版
   ipcMain.handle('data:backup-now', (e, snapshot) => {
-    ensureDirs();
     try {
+      assertDataPath(BACKUP_DIR, '创建手动备份');
+      ensureDirs();
       let text;
-      if (typeof snapshot === 'string' && snapshot.trim()) text = snapshot;
-      else {
+      if (typeof snapshot === 'string' && snapshot.trim()) {
+        const invalid = validateStorePayload(snapshot);
+        if (invalid) return { ok: false, error: invalid };
+        text = snapshot;
+      } else {
         if (!fs.existsSync(STORE_FILE)) return { ok: false, error: '还没有数据文件，先用一会儿再备份' };
         text = fs.readFileSync(STORE_FILE, 'utf8');
       }
@@ -1538,8 +1668,9 @@ function setupIpc() {
 
   // 备份列表：给设置页挑一份恢复，按时间倒序，最多 30 条
   ipcMain.handle('data:backup-list', () => {
-    ensureDirs();
     try {
+      assertDataPath(BACKUP_DIR, '读取备份列表');
+      ensureDirs();
       pruneBackups();
       const files = fs.readdirSync(BACKUP_DIR)
         .filter(n => /^store-[A-Za-z0-9._-]+\.json$/.test(n))
@@ -1548,7 +1679,8 @@ function setupIpc() {
           const st = fs.statSync(file);
           const kind = n.startsWith('store-manual') ? 'manual'
             : n.startsWith('store-preupgrade') ? 'preupgrade'
-              : /^store-\d{4}-\d{2}-\d{2}\.json$/.test(n) ? 'daily' : 'other';
+              : n.startsWith('store-preoverwrite') ? 'preoverwrite'
+                : /^store-\d{4}-\d{2}-\d{2}\.json$/.test(n) ? 'daily' : 'other';
           return { name: n, bytes: st.size, at: st.mtimeMs, kind };
         })
         .filter(x => x.bytes > 0)
@@ -1562,7 +1694,12 @@ function setupIpc() {
 
   // 读取某一份备份：只允许备份目录里的 json 文件，避免路径穿越
   ipcMain.handle('data:backup-read', (e, name) => {
-    ensureDirs();
+    try {
+      assertDataPath(BACKUP_DIR, '读取备份');
+      ensureDirs();
+    } catch (e) {
+      return { ok: false, error: e.message };
+    }
     if (typeof name !== 'string' || !/^store-[A-Za-z0-9._-]+\.json$/.test(name)) {
       return { ok: false, error: '备份文件名不合法' };
     }
@@ -1578,6 +1715,18 @@ function setupIpc() {
       log('backup read fail', e.message);
       return { ok: false, error: e.message };
     }
+  });
+
+  // 自测专用：确认主进程闸门在当前模式下确实拒绝真实存档、放行沙箱。
+  // 发布版不开放，避免渲染层拿它探测任意路径。
+  ipcMain.handle('data:guard-check', () => {
+    if (!QA_MODE) return { ok: false, error: 'only qa' };
+    const realProbe = path.join(REAL_USER_DATA, 'data', 'store.json');
+    let realBlocked = false;
+    let sandboxAllowed = false;
+    try { assertDataPath(realProbe, '自测'); } catch (e) { realBlocked = true; }
+    try { assertDataPath(STORE_FILE, '自测'); sandboxAllowed = true; } catch (e) { /* 沙箱不可写 */ }
+    return { ok: realBlocked && sandboxAllowed, realBlocked, sandboxAllowed, dataMode: DATA_MODE };
   });
 
   // 花园截图：渲染层先把花园滚进可视区，这里只抓当前可见页面，裁剪交给渲染层
@@ -1604,7 +1753,12 @@ function setupIpc() {
     }
     const safeName = String((payload && payload.name) || 'TomaPlan周报.png').replace(/[\\/:*?"<>|]/g, '_');
     const defaultPath = path.join(DATA_DIR, 'reports', safeName);
-    try { fs.mkdirSync(path.join(DATA_DIR, 'reports'), { recursive: true }); } catch (err) { /* 忽略 */ }
+    try {
+      assertDataPath(path.join(DATA_DIR, 'reports'), '保存分享图');
+      fs.mkdirSync(path.join(DATA_DIR, 'reports'), { recursive: true });
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
     // 自测钩子：仅开发态 / QA 包的 FF_PNG_OUT 可跳过系统保存对话框
     if (QA_ENABLED && process.env.FF_PNG_OUT) {
       try {
@@ -1809,6 +1963,10 @@ function setupIpc() {
     platform: process.platform,
     electron: process.versions.electron,
     dataDir: DATA_DIR,
+    dataMode: DATA_MODE,
+    dataError: DATA_PATH_ERROR,
+    realDataDir: REAL_USER_DATA,
+    storePath: STORE_FILE,
     qa: QA,
     qaEnabled: QA_ENABLED,
     qaMode: QA_MODE,
@@ -1860,6 +2018,14 @@ if (!gotLock) {
 } else {
 app.whenReady().then(async () => {
   // 身份已在文件顶部设置：必须在创建任何通知/快捷方式前生效。
+  if (DATA_MODE === 'unsafe') {
+    log('data path unsafe', DATA_PATH_ERROR);
+    if (QA_MODE) { app.exit(1); return; }
+    dialog.showErrorBox(
+      '数据目录未安全初始化',
+      DATA_PATH_ERROR + '\n\n为避免写错存档，本次启动不会保存任何数据。请检查目录权限后重启。'
+    );
+  }
 
   // 白噪音 / Lofi / B 站直播三个站点带 X-Frame-Options 或 CSP frame-ancestors，浏览器里直接嵌会白屏。
   // 只对这三个域名移除这两个响应头，其他站点保持原策略。

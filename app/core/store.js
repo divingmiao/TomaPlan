@@ -14,6 +14,15 @@ export function createStore({ bus, storage }) {
   // 每次真正改数据都 +1：保存是异步的，落盘期间可能又有新改动，
   // 只有保存期间没有新改动时才能把 dirty 清掉，否则会静默丢掉最后一笔修改。
   let changeSeq = 0;
+  // 恢复 / 清空 / 导入是覆盖式写入：把 reason 带到主进程，强制写前快照。
+  let forcedSnapshotReason = '';
+  let forcedSnapshotSeq = 0;
+  function rememberSnapshotReason(reason) {
+    if (reason === 'import' || reason === 'restore' || reason === 'reset') {
+      forcedSnapshotReason = reason;
+      forcedSnapshotSeq++;
+    }
+  }
 
   const SAVE_DEBOUNCE = 500;
   const RETRY_DELAY = 6000;
@@ -29,6 +38,8 @@ export function createStore({ bus, storage }) {
     if (saving) return;
     saving = true;
     const seqAtStart = changeSeq;
+    const reasonSeqAtStart = forcedSnapshotSeq;
+    const saveReason = forcedSnapshotReason || 'save';
     let payload;
     try {
       payload = JSON.stringify(state);
@@ -38,11 +49,12 @@ export function createStore({ bus, storage }) {
       return;
     }
     try {
-      const r = await storage.save(payload);
+      const r = await storage.save(payload, saveReason);
       if (r && r.ok) {
         const changedDuringSave = seqAtStart !== changeSeq;
         // 保存期间又有改动：这份 payload 已经旧了，继续保持 dirty，稍后再存一遍
         dirty = changedDuringSave;
+        if (forcedSnapshotSeq === reasonSeqAtStart) forcedSnapshotReason = '';
         failures = 0;
         lastSavedAt = Date.now();
         bus.emit('store:saved', { at: lastSavedAt });
@@ -182,6 +194,7 @@ export function createStore({ bus, storage }) {
       return false;
     }
 
+    rememberSnapshotReason(reason);
     scheduleSave();
     changeSeq++;
     bus.emit('data', reason);
@@ -217,6 +230,7 @@ export function createStore({ bus, storage }) {
     state = data;
     dirty = true;
     changeSeq++;
+    rememberSnapshotReason(reason);
     scheduleSave(0);
     bus.emit('data', reason);
     bus.emit('data:' + reason, state);

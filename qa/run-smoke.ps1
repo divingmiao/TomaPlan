@@ -18,6 +18,17 @@ $manifest = Get-Content -LiteralPath $ManifestPath -Raw -Encoding UTF8 | Convert
 $tests = @($manifest.smoke)
 if ($tests.Count -eq 0) { throw "manifest.smoke 为空" }
 
+# 冒烟的生命线：跑之前和跑之后真实存档必须完全一致。
+# 只靠脚本自觉不够，这里每次都用 SHA-256 + 文件大小做一次外部校验。
+$RealStore = Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'YanTuTomato\data\store.json'
+function Get-RealStoreFingerprint {
+  if (-not (Test-Path -LiteralPath $RealStore)) { return 'MISSING' }
+  $item = Get-Item -LiteralPath $RealStore
+  $hash = (Get-FileHash -LiteralPath $RealStore -Algorithm SHA256).Hash
+  return ('{0}|{1}' -f $item.Length, $hash)
+}
+$realStoreBefore = Get-RealStoreFingerprint
+
 function Reset-TestData {
   $dataDir = Join-Path $Qa 'test-data\data'
   if (Test-Path -LiteralPath $dataDir) {
@@ -85,6 +96,16 @@ foreach ($test in $tests) {
   }
 }
 
+$realStoreAfter = Get-RealStoreFingerprint
+if ($realStoreBefore -ne $realStoreAfter) {
+  Write-Host ""
+  Write-Host "严重：冒烟改动了真实存档！" -ForegroundColor Red
+  Write-Host "  路径：$RealStore"
+  Write-Host "  跑前：$realStoreBefore"
+  Write-Host "  跑后：$realStoreAfter"
+  exit 2
+}
+
 $failed = @($results | Where-Object { -not $_.Ok -or $_.ExitCode -ne 0 })
 Write-Host ""
 $results | Format-Table Name, Script, Passed, Total, Ok, Seconds -AutoSize
@@ -95,4 +116,5 @@ if ($failed.Count -gt 0) {
 }
 
 $totalSeconds = [math]::Round(($results | Measure-Object Seconds -Sum).Sum, 1)
+Write-Host "真实存档未改动：$RealStore" -ForegroundColor DarkGray
 Write-Host "冒烟通过：$($results.Count)/$($results.Count)，总耗时 $totalSeconds 秒" -ForegroundColor Green
