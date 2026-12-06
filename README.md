@@ -13,7 +13,7 @@
 | 本机安装 | `dist\TomaPlan-win32-x64-20261206-step4`，快捷方式与 `tomaplan://` 指向这里 |
 | 正式稳定包 | `dist\TomaPlan-win32-x64-20261205-122` + 同名 zip，保留回滚 |
 | QA | `qa\run-smoke.ps1`，12/12 通过，最近 174.4 秒；跑前/跑后校验真实存档 SHA-256 |
-| Git | `main`，`78d839e`，标签 `v2.5.15-maintenance-3` |
+| Git | `main`，标签 `v2.5.15-maintenance-4`（第 5 步）；第 4 步提交 `78d839e` |
 
 > 以下内容按时间倒序保留，属于历史开发记录；当前状态以上表和 `开发日志.md` 顶部为准。
 

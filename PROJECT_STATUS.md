@@ -12,7 +12,7 @@
 - 本机安装：`dist\TomaPlan-win32-x64-20261206-step4`；桌面、开始菜单和 `tomaplan://` 都指向它。
 - 正式稳定包：`dist\TomaPlan-win32-x64-20261205-122` 和同名 zip，保留回滚。
 - QA 基线：`qa\run-smoke.ps1`，12/12 通过，最近 174.4 秒；真实存档跑前/跑后 SHA-256 一致。
-- Git：`main` 分支，提交 `78d839e`，标签 `v2.5.15-maintenance-3`。
+- Git：`main` 分支，标签 `v2.5.15-maintenance-4`（第 5 步）；第 4 步提交 `78d839e`。
 - 数据：真实存档 `%APPDATA%\YanTuTomato\data\store.json`；备份保留 14 天；恢复 / 导入 / 清空强制写前快照。
 - 文档：当前状态看本节与 `开发日志.md` 顶部；旧审计报告保留为历史证据，不参与日常回归。
 
