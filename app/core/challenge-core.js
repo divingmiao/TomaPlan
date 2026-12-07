@@ -55,6 +55,37 @@ export function currentRankSeason(now = Date.now()) {
   return null;
 }
 
+function rankTierAt(tiers, value) {
+  let found = tiers[0] || null;
+  for (const t of tiers) {
+    if (Number(value) >= Number(t.threshold)) found = t;
+  }
+  return found;
+}
+
+/**
+ * 赛季继承：按上赛季最终段位掉 3 段，最低段位 I；段位 0 / 新玩家不参与继承。
+ * 返回当前赛季的起始档位与上赛季信息，供 UI 与档位判定共用。
+ */
+export function rankSeasonInheritance(data, season, now = Date.now()) {
+  if (!season || !Array.isArray(season.tiers) || !season.tiers.length) return null;
+  const prev = currentRankSeason(Number(season.start) - 1);
+  if (!prev || !Array.isArray(prev.tiers) || !prev.tiers.length) return null;
+  const previousValue = focusMinutesBetween(data, prev.start, prev.end);
+  const previousTier = rankTierAt(prev.tiers, previousValue);
+  const previousIndex = prev.tiers.findIndex((t) => t.id === previousTier?.id);
+  const entryIndex = previousIndex > 0 ? Math.max(1, previousIndex - 3) : 0;
+  const entryTier = season.tiers[entryIndex] || season.tiers[0];
+  return {
+    entryTier,
+    previousSeason: prev,
+    previousTier,
+    previousValue,
+    dropped: Math.max(0, previousIndex - entryIndex),
+    now,
+  };
+}
+
 /** 按周期生成挑战实例的 key：段位按赛季，带日期活动按年，无日期挑战只一次 */
 export function challengePeriodKey(def, now = Date.now()) {
   if (!def) return '';
@@ -137,7 +168,7 @@ export function completedSessionsInWindow(data, win) {
   return count;
 }
 
-/** 某段 session 与“每天 19:00–次日 05:00”这类时钟窗口的交集分钟；可再套一层活动日期范围 */
+/** 某段 session 与“每天 18:00–次日 05:00”这类时钟窗口的交集分钟；可再套一层活动日期范围 */
 export function sessionMinutesInClockWindow(session, startHour, endHour, from = 0, to = Infinity) {
   const s = Number(session.start) || 0;
   const e = sessionEnd(session);
@@ -160,7 +191,7 @@ export function sessionMinutesInClockWindow(session, startHour, endHour, from = 
   return Math.min(Math.max(0, Number(session.min) || 0), Math.round(total / 60000));
 }
 
-/** 取某时刻前后两天的时钟窗口边界（跨零点窗口如 19:00–次日 05:00 也能对上） */
+/** 取某时刻前后两天的时钟窗口边界（跨零点窗口如 18:00–次日 05:00 也能对上） */
 function clockWindowsAround(t, startHour, endHour) {
   const day = new Date(t);
   day.setHours(0, 0, 0, 0);
@@ -186,13 +217,13 @@ function clockEndInWindow(t, startHour, endHour) {
   return clockWindowsAround(t, startHour, endHour).some(([ws, we]) => t > ws && t <= we);
 }
 
-/** 时间点是否落在某天的时钟窗口内（19:00–次日 05:00 这种跨零点也要对） */
+/** 时间点是否落在某天的时钟窗口内（18:00–次日 05:00 这种跨零点也要对） */
 function timeInClockWindow(t, startHour, endHour) {
   return clockStartInWindow(t, startHour, endHour) || clockEndInWindow(t, startHour, endHour);
 }
 
 /**
- * 规定时间段的挑战（夜猫子 19:00–05:00、早起之鸟 05:00–12:00）的口径：
+ * 规定时间段的挑战（夜猫子 18:00–05:00、早起之鸟 05:00–12:00）的口径：
  * 只要「在窗口内开始」或「在窗口内结束」，这段专注就算整段有效，
  * 不按落在窗口里的那几分钟切。
  */
@@ -358,6 +389,12 @@ export function evaluateChallenge(defOrId, data, now = Date.now()) {
   const season = def.period === 'season' ? currentRankSeason(now) : null;
   const tiers = def.period === 'season' ? (season ? season.tiers : []) : def.tiers;
   const expired = def.period === 'season' ? Boolean(season && now > win.end) : false;
+  // 段位赛：新赛季从上季最终段位掉 3 段继承。继承段位视为已达成，但本赛季实际专注仍单独展示。
+  const rankInheritance = def.metric.kind === 'rank-minutes' ? rankSeasonInheritance(data, season, now) : null;
+  const inheritedValue = rankInheritance && rankInheritance.entryTier
+    ? Number(rankInheritance.entryTier.threshold) || 0
+    : 0;
+  const rankValue = def.metric.kind === 'rank-minutes' ? Math.max(metric.value, inheritedValue) : metric.value;
   // 朝朝暮暮的礼物份：达成最高连续天数后 30 天内领取，逾期作废；植物奖励不设这个期限
   const streakGiftDeadline = def.id === 'streak' && Number(challengeState.bestStreakAt)
     ? Number(challengeState.bestStreakAt) + 30 * DAY_MS
@@ -370,7 +407,14 @@ export function evaluateChallenge(defOrId, data, now = Date.now()) {
       ? records[recordKey(def, periodKey, 'I')] || null
       : null;
     const record = records[key] || legacySevenPetal;
-    const achieved = metric.value >= t.threshold;
+    const achieved = rankValue >= t.threshold;
+    const inherited = Boolean(
+      rankInheritance
+      && rankInheritance.entryTier
+      && rankInheritance.entryTier.id !== '0'
+      && t.threshold <= inheritedValue
+      && metric.value < t.threshold,
+    );
     const claimed = Boolean(record && record.status === 'claimed');
     const giftExpired = Boolean(streakGiftDeadline && t.reward && t.reward.type === 'gift'
       && now > streakGiftDeadline);
@@ -381,16 +425,18 @@ export function evaluateChallenge(defOrId, data, now = Date.now()) {
       key,
       record,
       achieved,
+      inherited,
       claimed,
       expired: rowExpired,
       claimDeadline: giftExpired || (streakGiftDeadline && t.reward && t.reward.type === 'gift')
         ? streakGiftDeadline
         : 0,
       claimable,
-      progress: t.threshold > 0 ? Math.min(1, metric.value / t.threshold) : 1,
+      progress: t.threshold > 0 ? Math.min(1, rankValue / t.threshold) : 1,
     };
   });
-  const nextTier = rows.find((t) => t.threshold > metric.value) || null;
+  const nextTier = rows.find((t) => t.threshold > rankValue) || null;
+  const currentTier = rows.slice().reverse().find((t) => t.achieved) || rows[0] || null;
   return {
     id: def.id,
     name: def.name,
@@ -400,6 +446,9 @@ export function evaluateChallenge(defOrId, data, now = Date.now()) {
     window: win,
     season,
     value: metric.value,
+    rankValue,
+    rankInheritance,
+    currentTier,
     metric: { ...def.metric, ...metric },
     tiers: rows,
     nextTier,

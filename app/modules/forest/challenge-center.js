@@ -1,4 +1,4 @@
-// 挑战中心：统一展示 13 类挑战、段位进度、待领取奖励。
+// 挑战中心：统一展示 14 类挑战、段位进度、待领取奖励。
 // 这里只做 UI 和交互，进度判断 / 领取 / 种植全部走 core/challenge-core.js。
 import { el, trapTab } from '../../core/dom.js';
 import { icon } from '../../core/icons.js';
@@ -434,13 +434,22 @@ function pendingSection(ctx, close, opts) {
 }
 
 function rankSection(ctx, item, close, opts) {
-  const currentId = item.tiers.slice().reverse().find((t) => t.achieved)?.id || '0';
+  const rankValue = Number(item.rankValue) || Number(item.value) || 0;
+  const currentId = item.currentTier?.id || item.tiers.slice().reverse().find((t) => t.achieved)?.id || '0';
   const next = item.nextTier;
-  const progress = next ? Math.min(1, item.value / next.threshold) : 1;
+  const progress = next ? Math.min(1, rankValue / next.threshold) : 1;
   const season = item.season;
+  const inheritance = item.rankInheritance;
+  const inheritanceText = inheritance && inheritance.entryTier && inheritance.entryTier.id !== '0'
+    ? (inheritance.previousTier && inheritance.previousTier.id === inheritance.entryTier.id
+      ? ' · 起始 ' + inheritance.entryTier.id + '（保底）'
+      : ' · 起始 ' + inheritance.entryTier.id + '（上季 ' + (inheritance.previousTier?.id || '0')
+        + ' 掉 ' + inheritance.dropped + ' 段）')
+    : '';
   const steps = item.tiers.map((t) => el('div', {
-    class: 'rank-step' + (t.achieved ? ' is-on' : '') + (t.id === currentId ? ' is-current' : ''),
-    title: fmtThreshold(t) + ' · ' + rewardText(t),
+    class: 'rank-step' + (t.achieved ? ' is-on' : '') + (t.id === currentId ? ' is-current' : '')
+      + (t.inherited ? ' is-inherited' : ''),
+    title: fmtThreshold(t) + ' · ' + rewardText(t) + (t.inherited ? ' · 继承段位' : ''),
   }, [
     el('span', { class: 'rank-step-dot' }),
     el('span', { class: 'rank-step-label', text: t.id }),
@@ -450,7 +459,9 @@ function rankSection(ctx, item, close, opts) {
   const feature = plantList.find((t) => !t.claimed && !t.expired) || plantList[plantList.length - 1];
   const featureArt = rewardArt(feature);
   const featureCaption = feature
-    ? (feature.claimed ? '本季已收 · ' + rewardText(feature) : '下一株 · ' + rewardText(feature))
+    ? (feature.claimed ? '本季已收 · ' + rewardText(feature)
+      : feature.claimable ? '待领 · ' + rewardText(feature)
+        : '下一株 · ' + rewardText(feature))
     : '赛季奖励';
 
   const rows = item.tiers.map((t) => {
@@ -474,13 +485,15 @@ function rankSection(ctx, item, close, opts) {
       });
     return el('div', {
       class: 'rank-row' + (t.id === currentId ? ' is-current' : '')
-        + (t.claimable ? ' is-claimable' : '') + (t.claimed ? ' is-claimed' : ''),
+        + (t.claimable ? ' is-claimable' : '') + (t.claimed ? ' is-claimed' : '')
+        + (t.inherited ? ' is-inherited' : ''),
     }, [
       el('div', { class: 'rank-badge', text: t.id }),
       el('div', { class: 'rank-row-art' }, [rewardNode]),
       el('div', { class: 'rank-meta' }, [
-        el('strong', { text: t.name }),
-        el('span', { text: fmtThreshold(t) + ' · ' + rewardText(t) + (t.protection ? ' · 保底保护' : '') + (deadlineText(t) ? ' · ' + deadlineText(t) : '') }),
+        el('strong', { text: t.name + (t.inherited ? ' · 继承段位' : '') }),
+        el('span', { text: fmtThreshold(t) + ' · ' + rewardText(t) + (t.protection ? ' · 保底保护' : '')
+          + (deadlineText(t) ? ' · ' + deadlineText(t) : '') }),
       ]),
       el('div', { class: 'rank-state' }, [btn]),
     ]);
@@ -497,14 +510,14 @@ function rankSection(ctx, item, close, opts) {
         el('p', { class: 'challenge-rank-desc', text: (CHALLENGE_CONTENT.rank && CHALLENGE_CONTENT.rank.summary) || '按本赛季累计专注分钟晋级。' }),
         el('div', { class: 'challenge-rank-value' }, [
           el('strong', { text: humanDuration(item.value) }),
-          el('span', { text: '本赛季专注 · 当前段位 ' + currentId }),
+          el('span', { text: '本赛季专注 · 当前段位 ' + currentId + inheritanceText }),
         ]),
         el('div', { class: 'rank-progress-wrap' }, [
           el('div', { class: 'challenge-progress rank-progress' }, [
             el('i', { style: 'width: ' + (progress * 100).toFixed(1) + '%' }),
           ]),
           el('p', { class: 'challenge-rank-foot', text: next
-            ? '距离「段位 ' + next.id + ' · ' + next.name + '」还差 ' + hoursText(Math.max(0, next.threshold - item.value))
+            ? '距离「段位 ' + next.id + ' · ' + next.name + '」还差 ' + hoursText(Math.max(0, next.threshold - rankValue))
             : '已经达到本赛季最高段位' }),
         ]),
       ]),

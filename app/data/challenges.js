@@ -41,7 +41,7 @@ const plantReward = (speciesId, bonusGift = 0) => Object.freeze({
   bonusGift: Math.max(0, Math.round(bonusGift)),
 });
 
-// A/B/C 的 I/IV/VI 是礼物，D 的 VI 是木制玩具国；这是文档里唯一一个 D 季差异。
+// A/B 的 I/IV/VI 是礼物；C 的 VI 改发圣代树；D 的 VI 是木制玩具国。
 const RANK_REWARDS = Object.freeze({
   A: Object.freeze({
     I: giftReward(3),
@@ -69,7 +69,7 @@ const RANK_REWARDS = Object.freeze({
     III: plantReward('special_蓝莓蛋糕', 3),
     IV: giftReward(7),
     V: plantReward('special_石蒜', 5),
-    VI: giftReward(12, 5),
+    VI: plantReward('special_圣代树', 5),
     VII: plantReward('special_圣光树', 7),
     VIII: plantReward('special_太空树', 7),
   }),
@@ -180,7 +180,7 @@ export const CHALLENGE_DEFINITIONS = Object.freeze([
     name: '夜猫子学习',
     short: '夜猫子',
     period: 'year',
-    window: Object.freeze({ months: [7, 8], startHour: 19, endHour: 5 }),
+    window: Object.freeze({ months: [7, 8], startHour: 18, endHour: 5 }),
     metric: { kind: 'window-minutes' },
     tiers: Object.freeze([
       tier('I', '夜猫子学习 I', 60 * 60, 'minutes', plantReward('special_水精灵')),
@@ -298,14 +298,12 @@ export const CHALLENGE_DEFINITIONS = Object.freeze([
     period: 'once',
     metric: { kind: 'best-streak' },
     tiers: Object.freeze([
-      tier('I', '朝朝暮暮 I', 31, 'days', giftReward(3)),
+      tier('I', '朝朝暮暮 I', 31, 'days', giftReward(5)),
       tier('II', '朝朝暮暮 II', 62, 'days', plantReward('special_糖果树')),
-      tier('III', '朝朝暮暮 III', 93, 'days', giftReward(7)),
-      tier('IV', '朝朝暮暮 IV', 124, 'days', plantReward('special_圣代树')),
+      tier('III', '朝朝暮暮 III', 93, 'days', giftReward(8)),
+      tier('IV', '朝朝暮暮 IV', 124, 'days', plantReward('special_布谷鸟钟')),
       tier('V', '朝朝暮暮 V', 155, 'days', giftReward(12)),
-      tier('VI', '朝朝暮暮 VI', 186, 'days', plantReward('special_布谷鸟钟')),
-      tier('VII', '朝朝暮暮 VII', 217, 'days', giftReward(18)),
-      tier('VIII', '朝朝暮暮 VIII', 248, 'days', plantReward('special_Lumine')),
+      tier('VI', '朝朝暮暮 VI', 186, 'days', plantReward('special_Lumine')),
     ]),
   }),
 ]);
@@ -315,8 +313,8 @@ export const CHALLENGE_BY_ID = new Map(CHALLENGE_DEFINITIONS.map((def) => [def.i
 // 挑战内容说明：卡面用 summary 一行说清目标，详情页用 content 展开统计口径与玩法。
 export const CHALLENGE_CONTENT = Object.freeze({
   rank: Object.freeze({
-    summary: '按当前赛季累计专注分钟，从专注菜鸟一路升到专注之王。',
-    content: '只统计当前赛季内的有效专注分钟；达到门槛后回到挑战中心领取对应档位奖励。新赛季开始后进度重新计算，段位 I 有保底保护，不会直接掉出新手区。',
+    summary: '按赛季累计专注分钟晋级；换季从上季最终段位掉 3 段继承，最低段位 I。',
+    content: '只统计当前赛季内的有效专注分钟；达到门槛后回到挑战中心领取对应档位奖励。新赛季开始时，按上赛季最终段位下调 3 段作为起始段位，最低段位 I；段位 0 和新玩家不参与继承。继承段位视为已达成，可领取对应档位奖励，再继续向上累计。段位 I 有保底保护，不会掉出新手区。',
   }),
   'seven-petals': Object.freeze({
     summary: '每周完成一种颜色的专注目标，连续 7 周集齐花瓣。',
@@ -331,8 +329,8 @@ export const CHALLENGE_CONTENT = Object.freeze({
     content: '把春日粉橡树、夏日橡树、秋日黄橡树、冬日蓝橡树都种成一次即可，按图鉴里已解锁的物种判断；不限时间，凑齐那天回挑战中心领取紫橡树。四色橡树本身仍按各自季节的种子概率抽。',
   }),
   'night-owl': Object.freeze({
-    summary: '每年 7–8 月，19:00 到次日 5:00 的专注时长累计，共三档 60 / 120 / 180 小时。',
-    content: '只统计 7 月 1 日–8 月 31 日之间的专注：在 19:00–次日 05:00 这个时段内开始的，或者在这个时段内结束的，整段专注都算有效，不再按落在窗口里的分钟切。三档分别累计 60 / 120 / 180 小时，依次领取水精灵、幽灵树、水珍珠。',
+    summary: '每年 7–8 月，18:00 到次日 5:00 的专注时长累计，共三档 60 / 120 / 180 小时。',
+    content: '只统计 7 月 1 日–8 月 31 日之间的专注：在 18:00–次日 05:00 这个时段内开始的，或者在这个时段内结束的，整段专注都算有效，不再按落在窗口里的分钟切。三档分别累计 60 / 120 / 180 小时，依次领取水精灵、幽灵树、水珍珠。',
   }),
   money: Object.freeze({
     summary: '每年 1–2 月累计专注，最高档 8888 分钟。',
@@ -367,8 +365,8 @@ export const CHALLENGE_CONTENT = Object.freeze({
     content: '只统计 10 月 1 日–11 月 30 日之间完成的专注次数，按次数不按分钟。完成 90 次领取灯笼花，完成 180 次再领取姜饼乐园。',
   }),
   streak: Object.freeze({
-    summary: '历史最高连续专注天数，最高档 248 天。',
-    content: '每天至少有 1 条专注记录就算连续；断一天后从 1 重新累计，但历史最高纪录会保留。达到 31 / 62 / 93 / 124 / 155 / 186 / 217 / 248 天，依次领取对应档位。',
+    summary: '历史最高连续专注天数，六档，最高档连续六个月（186 天）。',
+    content: '每天至少有 1 条专注记录就算连续；断一天后从 1 重新累计，但历史最高纪录会保留。达到 31 / 62 / 93 / 124 / 155 / 186 天，依次领取 5 份礼物、糖果树、8 份礼物、布谷鸟钟、12 份礼物、Lumine。',
   }),
 });
 
