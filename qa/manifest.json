@@ -39,7 +39,11 @@
     "r126-whiteboard-group-check.js",
     "r126-theme-layout-check.js",
     "r127-whiteboard-layer-memory-check.js",
-    "r73-calendar-timeline-zoom-check.js"
+    "r73-calendar-timeline-zoom-check.js",
+    "r68-memo-dedupe-check.js",
+    "garden-motion-check.js",
+    "garden-sway-continuity.js",
+    "garden-sway-motion-check.js"
   ],
   "quarantine": [
     "theme-check.js",

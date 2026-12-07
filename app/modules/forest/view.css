@@ -694,20 +694,22 @@
   animation-delay: var(--delay, 0s);
 }
 
-.garden-plant:not(.is-static) {
-  will-change: transform;
-}
-
 .garden-plant img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
   object-position: center bottom;
-  filter: drop-shadow(0 7px 7px rgba(45, 76, 50, 0.16));
+  filter: none;
   pointer-events: auto;
   -webkit-user-drag: none;
   user-select: none;
+}
+
+/* 摇摆期间只走合成层 transform；drop-shadow 改到暂停或选中时再画，
+   避免几十上百株每帧重算阴影造成偶发长帧。 */
+.garden-scene.is-motion-off .garden-plant img {
+  filter: drop-shadow(0 7px 7px rgba(45, 76, 50, 0.16));
 }
 
 /* 选中的植株：沿贴图轮廓发光，并在脚下留一圈持续可见的地面光环。 */

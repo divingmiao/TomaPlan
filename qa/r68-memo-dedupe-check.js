@@ -45,6 +45,7 @@
         ...(base.timelineNotes || {}),
         [todayKey]: [
           { id: 'qa-r68-note', start: 9 * 60 + 30, end: 10 * 60 + 30, text: '整理实验数据，顺手记下两个想法', color: 'amber', createdAt: Date.now() },
+          { id: 'qa-r68-note-short', start: 13 * 60, end: 13 * 60 + 15, text: '短便签', memo: '短块也要显示备注', color: 'blue', createdAt: Date.now() },
         ],
       },
     }, 'qa-r68-seed');
@@ -58,6 +59,14 @@
     check('note-block', !!noteBlock, '');
     const fontSize = noteBlock ? getComputedStyle(noteBlock.querySelector('.tl-block-title')).fontSize : '';
     check('note-font-larger', parseFloat(fontSize) >= 12.4, fontSize);
+
+    const shortBlock = [...document.querySelectorAll('.tl-stage .tl-block.tl-note')].find(b => (b.textContent || '').includes('短便签'));
+    const shortMemo = shortBlock && shortBlock.querySelector('.tl-block-memo');
+    check('short-note-block', !!shortBlock && shortBlock.classList.contains('is-short'), shortBlock && shortBlock.className);
+    check('short-note-memo-visible', !!shortMemo && shortMemo.textContent.includes('短块也要显示备注')
+      && shortMemo.getBoundingClientRect().height > 0, shortMemo && shortMemo.textContent);
+    check('short-note-not-clipped', !!shortBlock && shortBlock.scrollHeight <= shortBlock.clientHeight + 1,
+      shortBlock && { scrollHeight: shortBlock.scrollHeight, clientHeight: shortBlock.clientHeight });
 
     if (noteBlock) {
       noteBlock.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
@@ -78,6 +87,8 @@
         const block2 = [...document.querySelectorAll('.tl-stage .tl-block.tl-note')].find(b => (b.textContent || '').includes('整理实验数据'));
         check('memo-mark', !!block2 && block2.classList.contains('has-memo'), block2 && block2.className);
         check('memo-tooltip', !!block2 && block2.title.includes('心得：'), block2 && block2.title);
+        const memoLine = block2 && block2.querySelector('.tl-block-memo');
+        check('memo-visible', !!memoLine && memoLine.textContent.includes('换新参数'), memoLine && memoLine.textContent);
       }
     }
 

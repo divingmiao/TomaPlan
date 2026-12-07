@@ -679,7 +679,8 @@ export default {
       const limit = tabSpec.limit;
       const label = tabSpec.name;
       // 场景高度写在 class 上（树林花园 600px），必须在量尺寸之前挂好，否则第一次进来会用旧高度算格子。
-      refs.gardenScene.className = 'garden-scene is-' + tab;
+      // 注意：className 赋值会清掉暂停态；签名未变时本函数会提前返回，必须在赋值时一并保留。
+      refs.gardenScene.className = 'garden-scene is-' + tab + (gardenMotionEnabled() ? '' : ' is-motion-off');
       const collection = garden.collection || [];
       const layout = garden.layout && typeof garden.layout === 'object' ? garden.layout : {};
       const countById = new Map();

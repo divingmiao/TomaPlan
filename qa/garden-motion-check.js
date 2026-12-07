@@ -35,7 +35,8 @@
       d.settings.ui.gardenMotion = true;
       d.garden.collection = [{ speciesId: flower.id, firstAt: Date.now(), lastAt: Date.now(), totalMin: 120, count }];
       d.garden.decor = keys;
-      d.garden.slots = { flower: slots, tree: {} };
+      d.garden.placed = { flower: keys.slice(), tree: [], grove: [] };
+      d.garden.slots = { flower: slots, tree: {}, grove: {} };
       d.garden.layout = {};
     });
     return keys;

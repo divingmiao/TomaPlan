@@ -11,7 +11,8 @@
     d.settings.ui.gardenTab = 'flower';
     d.garden.collection = [{ speciesId: flower.id, firstAt: Date.now(), lastAt: Date.now(), totalMin: 120, count: 96 }];
     d.garden.decor = keys;
-    d.garden.slots = { flower: {}, tree: {} };
+    d.garden.placed = { flower: keys.slice(), tree: [], grove: [] };
+    d.garden.slots = { flower: {}, tree: {}, grove: {} };
   });
   await sleep(300);
   registry.activate('forest');

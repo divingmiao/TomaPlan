@@ -657,8 +657,10 @@ export default {
       const memo = String(b.memo || '').trim();
       inner.push(el('strong', { class: 'tl-block-title', text: b.text, title: b.text }));
       inner.push(el('span', { class: 'tl-block-meta num', text: minClock(b.start) + '–' + minClock(b.end) }));
+      if (memo) inner.push(el('span', { class: 'tl-block-memo', text: memo, title: memo }));
       return el('button', {
-        class: 'tl-block tl-note tone-' + b.color + (short ? ' is-short' : '') + (memo ? ' has-memo' : ''),
+        class: 'tl-block tl-note tone-' + b.color + (short ? ' is-short' : '')
+          + (memo ? ' has-memo' : '') + (height >= 96 ? ' is-tall' : ''),
         style,
         type: 'button',
         title: b.text + ' · ' + minClock(b.start) + '–' + minClock(b.end) + (memo ? '\n心得：' + memo : ''),

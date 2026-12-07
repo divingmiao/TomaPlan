@@ -2,7 +2,9 @@
 
 > 新会话接手先读这个文件，再读 `开发日志.md`。以磁盘上的代码为准，本文件描述的是"截至写入时的状态"。
 
-- 产品名：**TomaPlan**（曾用名：研途番茄）　内容版本：**2.5.21**（阶段立绘 A/B/C 收尾，已打包 `-130`）
+- 产品名：**TomaPlan**（曾用名：研途番茄）　内容版本：**2.5.22**（时间轴便签备注 + 花园动画稳帧，已打包 `-131`）
+- 时间轴便签（2026-12-07，已随 2.5.22 打包）：`app\modules\calendar\index.js` 的便签分支新增 `.tl-block-memo`，备注 / 心得直接渲染进时间轴块；高度 ≥96px 的便签加 `is-tall` 最多显示 3 行，15 分钟短便签隐藏时间行，改为「标题 + 备注」两行，字号和行高单独收紧，不再被裁切；右上角 `✎` 保留。`app\modules\calendar\view.css` 补齐长 / 短 / 高便签样式。
+- 花园动画（2026-12-07，已随 2.5.22 打包）：删除每株植物常驻的 `will-change: transform` 合成层，摇摆期间不再对 `img` 逐帧计算 `drop-shadow`；暂停、选中、拖拽时仍保留阴影。96 株探针从 `110.9 fps / maxGap 166.7ms` 提升到 `119.8 fps / 16.7ms`，160 株满格 `119.6 fps / 16.7ms`。另修复 `gardenScene.className` 重写会清掉 `is-motion-off` 的问题，暂停后数据刷新或切页回来仍保持停住。
 - 阶段立绘（2026-12-07，已随 2.5.21 打包）：A 已修 20 株共用 `stage02`（共用 20→0）+ 椰子树 `stage03`；B/C 复核剩余 4 株，只轻放大王花 `stage03`（33.12%→39.79%），槲寄生花环、太空树、台湾扶桑判定为“形状变化、非缩小”不改；共改 **22 个文件**；`max_drop >5%` 14→3，剩余 3 株均为高度指标下降、宽度/覆盖面积不降。已进入 `dist\TomaPlan-win32-x64-20261207-130`；详见 `qa\plant-size-audit-20261207\plant-art-size-report.md`。
 - 工程目录：`C:\Users\divin\Doubao\chats\2026-11-08\new-chat-2\forest-focus-v2`
 - 技术栈：Electron 41.7.1 + 原生 ES Module，无构建步骤，无第三方运行时依赖
@@ -13,13 +15,13 @@
 - 便签：Markdown 工具栏新增 `🙂` 表情按钮，点开为二级浮层，复用日历同一套 200 个表情，面板内上下滚动；选中后插入当前光标，Esc / 点外部 / 关闭按钮均可收起；编辑便签弹窗共用同一工具栏。实现集中在 `app\core\emoji.js`、`app\core\markdown.js`、`app\modules\notes\index.js`、`app\modules\notes\view.css`。
 - 代码：`app\modules\stats\index.js`、`app\modules\stats\view.css` 已移除 `statsView` 双 tab 与 `reviewPane`，改为在数据报表底部挂 `reviewHost`；`app\modules\weekly\index.js`、`app\modules\weekly\view.css` 新增 `reviewOnly` 模式，只渲染这一阶段的四块内容，并通过 `getReport / getDelta / getData` 从统计页取当前范围。`summaryOf` 已去掉「比上周 / 下周」等固定周词，月 / 季 / 年用「上期 / 这一阶段」。
 - 白板删除：`removeEdge()` 与 `removeNodes()` 不再弹 `ctx.confirm`，点删线 / 卡片工具条删除 / Delete 键都立即执行，保留 `pushHistory`，可用 `Ctrl+Z` 撤销；toast 按连线、单卡、多卡、分组框区分。整张白板 `deleteBoard()` 仍保留危险操作确认。
-- QA：2.5.21 全量冒烟 **14/14**（170.2 秒，真实存档未改动）；图鉴简介专项 `r132-plant-desc-check` **14/14**（186 株简介非空、唯一、无旧物种残留、蛋糕树累计专注月份），已并入 smoke；`r87-catalog-detail-check` **23/23**；上一版 `r131-whiteboard-delete-check` **17/17**、`r125-whiteboard-obsidian-check` **37/37**、`r126-whiteboard-group-check` **27/27**、`r127-whiteboard-layer-memory-check` **20/20**、`r129-review-merge-check` **20/20**、`r130-notes-emoji-check` **16/16**、`r30-calendar-ddl-check` **28/28**。外部存档指纹守护 exit 2 的原因是本机旧正式版正在运行并自动补存（`qa\README.md` 已记录该已知情况），不是 QA 越界写入。
-- 视觉：`qa\r130-review-month-light.png`、`r130-review-month-dark.png`（周/月范围、并排、同宽）、`r130-notes-emoji-light.png`、`r130-notes-emoji-dark.png`（表情二级面板）已生成并人工查看。
-- 交付状态：当前正式包 `dist\TomaPlan-win32-x64-20261207-130`，构建 **1437 个文件** / `427,843,133 bytes`；启动后生成 147B crashpad `debug.log`，zip 不含；exe 文件版本 `2.5.21.0`；包内 `resources\app\package.json` 为 `2.5.21`，1008 张阶段图，22 张改动素材与源码 SHA-256 全部一致。zip `dist\TomaPlan-2.5.21-win32-x64-20261207-130.zip`，`207,700,504 bytes`（198.1 MB），SHA-256 `A9C70B4EED715EF897075708ACA9D1630CA124728A409DE035201A7259F64B16`；zip 内无 `qa`、无 `debug.log`、无 `.bak`、无 rcedit。桌面快捷方式已指向新包；已关闭旧 `-129` 实例并启动 `-130`，当前 4 个进程均来自 `-130`。
-- 上一版：`dist\TomaPlan-2.5.20-win32-x64-20261207-129.zip`，`206,858,112 bytes`（197.3 MB），SHA-256 `924E8C663149E51A919FDCA2704F3DD03059DBE197F3C80DB7A734D5DA26296F`，保留回滚。
+- QA：2.5.22 全量冒烟 **14/14**（167.1 秒，真实存档未改动）；本轮专项 `r68-memo-dedupe-check` **20/20**、`garden-motion-check` **18/18**、`garden-sway-continuity` **12/12**、`garden-sway-motion-check` 通过；96 株 `119.8 fps / 16.7ms`，160 株 `119.6 fps / 16.7ms`。上一版图鉴简介专项 `r132-plant-desc-check` **14/14**、`r87-catalog-detail-check` **23/23**；白板与统计专项保持通过（`r131-whiteboard-delete-check` 17/17、`r125-whiteboard-obsidian-check` 37/37、`r126-whiteboard-group-check` 27/27、`r127-whiteboard-layer-memory-check` 20/20、`r129-review-merge-check` 20/20、`r130-notes-emoji-check` 16/16、`r30-calendar-ddl-check` 28/28）。
+- 视觉：本轮重拍 `qa\memo-timeline-final.png`（09:30–10:30 长便签标题 + 时间 + 两行备注；13:00–13:15 蓝色短便签「标题 + 备注」未被裁切）、`qa\garden-after.png`（160 株玫瑰满格，摇摆期无轮廓阴影但画面可接受）并人工查看。
+- 交付状态：当前正式包 `dist\TomaPlan-win32-x64-20261207-131`，构建 **1437 个文件** / `427,844,725 bytes`；exe 文件版本 `2.5.22.0`；包内 `resources\app\package.json` 为 `2.5.22`；关键源码（日历 index/css、花园 index/css、changelog）与源码 SHA-256 全部一致。zip `dist\TomaPlan-2.5.22-win32-x64-20261207-131.zip`，`212,149,176 bytes`（202.3 MB），SHA-256 `B686BB66BD24503BA2D354BAF193436FEB7345AAA62765014D1CFAC4B891DCDB`；zip 内无 `qa`、无 `debug.log`、无 `.bak`、无 rcedit。桌面快捷方式已指向 `-131`，并已启动新包。
+- 上一版：`dist\TomaPlan-2.5.21-win32-x64-20261207-130` 与 zip `207,700,504 bytes`（198.1 MB），SHA-256 `A9C70B4EED715EF897075708ACA9D1630CA124728A409DE035201A7259F64B16`，保留回滚。
 - 已确认口径：默认粒度仍为“周”；热力图默认跟随当前半年；阶段回顾不再提供独立范围，完全跟随统计页；分享图不包含每日一句，保留概览、趋势、任务 / 分类、本期种植、文字小结和范围概览。
-- 代码签名：`-130` 仍为 `NotSigned`；本机无代码签名证书与 PFX，个人及附近小范围非商业使用跳过正式签名。若以后商业分发，再购证书、签 exe 并重打 zip。
-- Git：`main` 分支，本版标签 `v2.5.21-130`；`ANDROID_FEASIBILITY_AND_SYNC_20261206.md` 为未跟踪用户文件，未提交。
+- 代码签名：`-131` 仍为 `NotSigned`；本机无代码签名证书与 PFX，个人及附近小范围非商业使用跳过正式签名。若以后商业分发，再购证书、签 exe 并重打 zip。
+- Git：`main` 分支，本版标签 `v2.5.22-131`；`ANDROID_FEASIBILITY_AND_SYNC_20261206.md` 为未跟踪用户文件，未提交。
 - 数据：真实存档 `%APPDATA%\YanTuTomato\data\store.json`；备份保留 14 天；恢复 / 导入 / 清空强制写前快照。
 - 文档：当前状态看本节与 `开发日志.md` 顶部；本轮新 QA 已写入 `qa\README.md` 与 `qa\manifest.json`；旧审计报告保留为历史证据，不参与日常回归。
 - 历史清理（`-127`）：`qa` 从 909.6 MB 降到 101.8 MB（保留 13 张基线截图）；`backup`/`_backup` 从 410.9 MB 降到 9.6 MB。

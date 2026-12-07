@@ -29,8 +29,8 @@
   });
   await sleep(300);
   registry.activate('forest');
-  // 负延迟应当让动画直接进入运行态；这里只留出一次布局和首帧时间。
-  await sleep(400);
+  // 负延迟应当让动画直接进入运行态；留出一帧以上的时间让 Chromium 建立动画时间线。
+  await sleep(900);
 
   const nodes = keys.map((key) => document.querySelector('.garden-plant[data-plant-key="' + key + '"]'));
   check('4 株全部渲染', nodes.every(Boolean), { found: nodes.filter(Boolean).length });
@@ -82,7 +82,7 @@
   store.commit('qa-garden-sway-continuity-tab', (d) => { d.settings.ui.gardenTab = 'tree'; });
   await sleep(350);
   store.commit('qa-garden-sway-continuity-tab-back', (d) => { d.settings.ui.gardenTab = 'flower'; });
-  await sleep(350);
+  await sleep(900);
   const rebuilt = keys.map((key) => document.querySelector('.garden-plant[data-plant-key="' + key + '"]'));
   const rebuiltInfo = rebuilt.map((node) => {
     const a = node && node.getAnimations().find((x) => (x.animationName || '') === 'gardenSway');
