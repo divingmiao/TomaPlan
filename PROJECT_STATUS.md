@@ -2,19 +2,19 @@
 
 > 新会话接手先读这个文件，再读 `开发日志.md`。以磁盘上的代码为准，本文件描述的是"截至写入时的状态"。
 
-- 产品名：**TomaPlan**（曾用名：研途番茄）　内容版本：**2.5.17**
+- 产品名：**TomaPlan**（曾用名：研途番茄）　内容版本：**2.5.18**
 - 工程目录：`C:\Users\divin\Doubao\chats\2026-11-08\new-chat-2\forest-focus-v2`
 - 技术栈：Electron 41.7.1 + 原生 ES Module，无构建步骤，无第三方运行时依赖
 
 ## 当前状态（2026-12-06）
 
-- 阶段：实验白板分组与连线、日历 350%、等待闹钟 / 计数器深色与布局收口完成，出包 `-126`。
-- 本机安装：`dist\TomaPlan-win32-x64-20261206-126`；桌面、开始菜单、`tomaplan://` 和 CLSID 都指向它。
-- 正式交付包：`dist\TomaPlan-2.5.17-win32-x64-20261206-126.zip`，197.3 MB / `206,848,751 bytes`，SHA-256 `610FCC963ED4C2769837DCE1AB5CEEAC35D951ECC2BC494625E40EA9B46D2C32`；安装目录 1436 个文件 / `426,986,812 bytes`；`-125.zip` 保留回滚。
-- QA 基线：`qa\run-smoke.ps1` 12/12 测试全过；冒烟跑测期间用户真实 2 小时专注在 21:12 左右自然结束，真实存档新增 1 条 120 分钟记录，导致外部 SHA-256 闸门 exit 2，已确认是计时器自然完成，不是 QA 写入。专项 `r126-whiteboard-group-check` 27/27、`r126-theme-layout-check` 22/22、`r73-calendar-timeline-zoom-check` 21/21、`r125-tools-check` 30/30、`r125-whiteboard-obsidian-check` 37/37、`pages-check` 13 页通过。
+- 阶段：白板分组连线层级、16px 箭头、分组半透明、计数器与双骰子同高、白板内存与拖动开销收口完成，出包 `-127`。
+- 本机安装：`dist\TomaPlan-win32-x64-20261206-127`；桌面、开始菜单、`tomaplan://` 和 CLSID 都指向它，`-127` 已启动运行。
+- 正式交付包：`dist\TomaPlan-2.5.18-win32-x64-20261206-127.zip`，197.3 MB / `206,849,555 bytes`，SHA-256 `26DFECFF71FC9B43A8A894CB5C5AAB236F15D8CA27CD8798AC040FE18C0BD7E0`；安装目录 1436 个文件 / `426,988,967 bytes`；`-126.zip` 保留回滚。
+- QA 基线：`qa\run-smoke.ps1` 12/12 测试全过；跑测期间真实 `-126` 实例一直在运行，外部 SHA-256 闸门 exit 2，核对后唯一差异是 `settings.ui.lastPage` 从 `forest` 变成 `weather`，没有新增或改动任何专注记录。专项 `r127-whiteboard-layer-memory-check` 20/20、`r126-whiteboard-group-check` 27/27、`r126-theme-layout-check` 23/23、`r125-whiteboard-obsidian-check` 37/37、`r125-tools-check` 30/30、`pages-check` 13 页通过。白板 24 卡 + 2 分组 + 22 边场景 DOM 817 → 817、JS 堆 5.6 MB → 5.6 MB、拖动新增 marker 0、defs 始终 1 个。
 - 清理：`qa` 从 909.6 MB 降到 101.8 MB（保留 13 张基线截图，删除其余历史截图和全部日志）；`backup`/`_backup` 从 410.9 MB 降到 9.6 MB（保留 `backup\plants-art-20261203` 源素材和 `plants-retired`）。
-- 代码签名：`-126` 仍为 `NotSigned`；本机无代码签名证书与 PFX。经确认仅个人及附近小范围非商业使用，正式代码签名跳过；已知限制是别人电脑首次运行可能出现“未知发布者 / SmartScreen”提示，不伪造签名。若以后商业分发，再购证书、签 exe 并重打 zip。
-- Git：`main` 分支，标签 `v2.5.17-126`；更早标签 `v2.5.16-125` 保留。
+- 代码签名：`-127` 仍为 `NotSigned`；本机无代码签名证书与 PFX。经确认仅个人及附近小范围非商业使用，正式代码签名跳过；已知限制是别人电脑首次运行可能出现“未知发布者 / SmartScreen”提示，不伪造签名。若以后商业分发，再购证书、签 exe 并重打 zip。
+- Git：`main` 分支，标签 `v2.5.18-127`；更早标签 `v2.5.17-126` 保留。
 - 数据：真实存档 `%APPDATA%\YanTuTomato\data\store.json`；备份保留 14 天；恢复 / 导入 / 清空强制写前快照。
 - 文档：当前状态看本节与 `开发日志.md` 顶部；旧审计报告保留为历史证据，不参与日常回归。
 

@@ -58,13 +58,13 @@
 /* 计数器：和掷双骰子同一行，放在右列 */
 .tool-counter-card {
   grid-column: auto;
-  align-self: start;
-  min-height: 0;
   background: linear-gradient(160deg, #f5faf2 0%, #fbfdf9 68%);
 }
 .tool-counter-main {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto auto;
   align-items: baseline;
+  align-content: center;
   justify-content: center;
   gap: 6px;
   padding: 0;

@@ -31,6 +31,7 @@
     "r125-whiteboard-obsidian-check.js",
     "r126-whiteboard-group-check.js",
     "r126-theme-layout-check.js",
+    "r127-whiteboard-layer-memory-check.js",
     "r73-calendar-timeline-zoom-check.js"
   ],
   "quarantine": [

@@ -248,7 +248,8 @@ export default {
     let renamingBoardId = '';
     const selectedIds = new Set();
     const historyByBoard = new Map();
-    const HISTORY_MAX = 30;
+    const HISTORY_MAX = 20;
+    const HISTORY_BOARD_MAX = 2;
     const snapValue = (v) => (gridOn ? Math.round(v / SNAP_GRID) * SNAP_GRID : Math.round(v));
 
     // ---------- 保存 ----------
@@ -384,6 +385,12 @@ export default {
       h.undo.push(before);
       if (h.undo.length > HISTORY_MAX) h.undo.shift();
       h.redo.length = 0;
+      // 只在内存里保留最近两张板的撤销栈，切板多了也不会把旧节点快照一直攒着。
+      while (historyByBoard.size > HISTORY_BOARD_MAX) {
+        const victim = Array.from(historyByBoard.keys()).find(id => id !== board.id);
+        if (!victim) break;
+        historyByBoard.delete(victim);
+      }
       paintHistory();
     };
 
@@ -526,9 +533,30 @@ export default {
     const zoomLabel = el('span', { class: 'wb-zoom-label', text: '100%' });
 
     const edgeLayer = svgNode('svg', { class: 'wb-edges', width: '1', height: '1', 'aria-hidden': 'true' });
+    // 箭头 marker 只建一次：拖动节点时每帧重绘连线，不再反复创建 / 丢弃 8 个 defs 节点。
+    const edgeDefs = svgNode('defs');
+    const markerColors = [['wb-arrow', '#3f8f5b'], ...Object.entries(EDGE_COLORS).map(([code, color]) => ['wb-arrow-' + code, color])];
+    for (const [id, color] of markerColors) {
+      const marker = svgNode('marker', {
+        id, viewBox: '0 0 16 16', refX: '14.1', refY: '8',
+        markerWidth: '16', markerHeight: '16', orient: 'auto-start-reverse', markerUnits: 'userSpaceOnUse',
+      });
+      marker.append(svgNode('path', { d: 'M1,1 L14.2,8 L1,15 Z', fill: color }));
+      edgeDefs.append(marker);
+    }
+    edgeLayer.append(edgeDefs);
+    // 分组底框单独一层：组背景在连线下方，卡片在连线上方。
+    // 这样组内卡片之间的线不会被半透明分组底框盖住。
+    const groupLayer = el('div', { class: 'wb-groups' });
     const nodeLayer = el('div', { class: 'wb-nodes' });
-    const world = el('div', { class: 'wb-world' }, [edgeLayer, nodeLayer]);
+    const world = el('div', { class: 'wb-world' }, [groupLayer, edgeLayer, nodeLayer]);
     const edgeVisualByEdge = new Map();
+    const cardElById = (id) => groupLayer.querySelector('[data-node="' + id + '"]')
+      || nodeLayer.querySelector('[data-node="' + id + '"]');
+    const allCardEls = () => [
+      ...groupLayer.querySelectorAll('.wb-node'),
+      ...nodeLayer.querySelectorAll('.wb-node'),
+    ];
     const viewport = el('div', {
       class: 'wb-viewport',
       tabindex: '0',
@@ -827,7 +855,7 @@ export default {
       groupBtn.title = pickedCards.length >= 2
         ? '把选中的 ' + pickedCards.length + ' 张卡片框进一个分组'
         : 'Shift 多选两张以上卡片后可以分组';
-      for (const nodeEl of nodeLayer.querySelectorAll('.wb-node')) {
+      for (const nodeEl of allCardEls()) {
         const on = selectedIds.has(nodeEl.dataset.node);
         nodeEl.classList.toggle('is-selected', on);
         const hint = nodeEl.querySelector('.wb-head-hint');
@@ -847,7 +875,7 @@ export default {
         nodeTools.hidden = true;
         return;
       }
-      const card = nodeLayer.querySelector('[data-node="' + node.id + '"]');
+      const card = cardElById(node.id);
       if (!card) {
         nodeTools.hidden = true;
         return;
@@ -884,14 +912,14 @@ export default {
         renameGroup(node);
         return;
       }
-      const card = nodeLayer.querySelector('[data-node="' + node.id + '"]');
+      const card = cardElById(node.id);
       if (card && card._ff) card._ff.edit();
     });
     nodeToolsDone.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
       const node = selectedNode();
-      const card = node && nodeLayer.querySelector('[data-node="' + node.id + '"]');
+      const card = node && cardElById(node.id);
       if (node && card) syncDone(node, card, !node.done);
     });
     nodeToolsDup.addEventListener('click', (e) => {
@@ -913,13 +941,22 @@ export default {
 
     const paintGroupCounts = () => {
       if (!board) return;
-      for (const card of nodeLayer.querySelectorAll('.wb-node.is-group')) {
+      for (const card of groupLayer.querySelectorAll('.wb-node.is-group')) {
         const node = board.nodes.find(n => n.id === card.dataset.node);
         if (!node) continue;
         const count = groupMembers(node, board.nodes).length;
         const badge = card.querySelector('.wb-group-count');
         if (badge) badge.textContent = count ? count + ' 张' : '空分组';
       }
+    };
+
+    let groupCountsRaf = 0;
+    const scheduleGroupCounts = () => {
+      if (groupCountsRaf || disposed) return;
+      groupCountsRaf = requestAnimationFrame(() => {
+        groupCountsRaf = 0;
+        if (!disposed) paintGroupCounts();
+      });
     };
 
     const updateMeta = () => {
@@ -1027,7 +1064,7 @@ export default {
     const setLinking = (on) => {
       viewport.classList.toggle('is-linking', !!on);
       footHint.textContent = on ? HINT_LINK : HINT_DEFAULT;
-      for (const nodeEl of nodeLayer.querySelectorAll('.wb-node')) {
+      for (const nodeEl of allCardEls()) {
         const isSource = on && nodeEl.dataset.node === connectFrom;
         nodeEl.classList.toggle('is-connecting', isSource);
         const link = nodeEl.querySelector('.wb-link');
@@ -1203,20 +1240,10 @@ export default {
     edgeTools.addEventListener('pointerdown', (e) => e.stopPropagation());
 
     const renderEdges = () => {
-      clear(edgeLayer);
-      edgeVisualByEdge.clear();
-      const defs = svgNode('defs');
-      const markerColors = [['wb-arrow', '#3f8f5b'], ...Object.entries(EDGE_COLORS).map(([code, color]) => ['wb-arrow-' + code, color])];
-      for (const [id, color] of markerColors) {
-        const marker = svgNode('marker', {
-          id, viewBox: '0 0 10 10', refX: '8.6', refY: '5',
-          markerWidth: '11', markerHeight: '11', orient: 'auto-start-reverse', markerUnits: 'userSpaceOnUse',
-        });
-        marker.append(svgNode('path', { d: 'M0.8,0.8 L9.4,5 L0.8,9.2 Z', fill: color }));
-        defs.append(marker);
+      for (const child of Array.from(edgeLayer.children)) {
+        if (child !== edgeDefs) child.remove();
       }
-      edgeLayer.append(defs);
-
+      edgeVisualByEdge.clear();
       if (!board) {
         edgeTools.hidden = true;
         return;
@@ -1355,6 +1382,16 @@ export default {
         }
       }
       placeEdgeTools();
+    };
+
+    // 拖动时把连线重绘压到每帧一次，避免 pointermove 高频创建 / 销毁 SVG 节点。
+    let edgeRaf = 0;
+    const scheduleEdgeRender = () => {
+      if (edgeRaf || disposed) return;
+      edgeRaf = requestAnimationFrame(() => {
+        edgeRaf = 0;
+        if (!disposed) renderEdges();
+      });
     };
 
     const removeEdgeLabel = (edge) => {
@@ -1503,7 +1540,7 @@ export default {
         if (!moving.length) return;
         const before = snapshotBoard();
         moving.forEach(n => {
-          const elCard = nodeLayer.querySelector('[data-node="' + n.id + '"]');
+          const elCard = cardElById(n.id);
           if (elCard) elCard.style.zIndex = String(++zCounter);
         });
         const startX = e.clientX;
@@ -1518,7 +1555,7 @@ export default {
         let dy = 0;
         const pointerId = e.pointerId;
         moving.forEach(n => {
-          const elCard = nodeLayer.querySelector('[data-node="' + n.id + '"]');
+          const elCard = cardElById(n.id);
           if (elCard) elCard.classList.add('is-dragging');
         });
         try { card.setPointerCapture(pointerId); } catch (err) { /* 旧内核忽略 */ }
@@ -1538,13 +1575,13 @@ export default {
             const start = starts.get(n.id);
             n.x = start.x + dx;
             n.y = start.y + dy;
-            const elCard = nodeLayer.querySelector('[data-node="' + n.id + '"]');
+            const elCard = cardElById(n.id);
             if (elCard) {
               elCard.style.left = n.x + 'px';
               elCard.style.top = n.y + 'px';
             }
           }
-          renderEdges();
+          scheduleEdgeRender();
           placeNodeTools();
         };
         const end = (ev) => {
@@ -1553,7 +1590,7 @@ export default {
           card.removeEventListener('pointerup', end);
           card.removeEventListener('pointercancel', end);
           moving.forEach(n => {
-            const elCard = nodeLayer.querySelector('[data-node="' + n.id + '"]');
+            const elCard = cardElById(n.id);
             if (elCard) elCard.classList.remove('is-dragging');
           });
           if (!moved) {
@@ -1571,7 +1608,7 @@ export default {
             persistNow('whiteboard:move');
           }
           for (const n of moving) {
-            const elCard = nodeLayer.querySelector('[data-node="' + n.id + '"]');
+            const elCard = cardElById(n.id);
             if (elCard) {
               elCard.style.left = n.x + 'px';
               elCard.style.top = n.y + 'px';
@@ -1613,7 +1650,7 @@ export default {
           node.h = clamp(gridOn ? Math.round(nh / SNAP_GRID) * SNAP_GRID : nh, NODE_MIN_H, NODE_MAX_H);
           card.style.width = Math.round(node.w) + 'px';
           card.style.height = Math.round(node.h) + 'px';
-          renderEdges();
+          scheduleEdgeRender();
         };
         const end = (ev) => {
           if (ev && ev.pointerId !== pointerId) return;
@@ -1689,7 +1726,7 @@ export default {
           node.h = clamp(gridOn ? Math.round(nh / SNAP_GRID) * SNAP_GRID : nh, GROUP_MIN_H, GROUP_MAX_H);
           card.style.width = Math.round(node.w) + 'px';
           card.style.height = Math.round(node.h) + 'px';
-          paintGroupCounts();
+          scheduleGroupCounts();
         };
         const end = (ev) => {
           if (ev && ev.pointerId !== pointerId) return;
@@ -1783,13 +1820,13 @@ export default {
             const start = starts.get(n.id);
             n.x = start.x + dx;
             n.y = start.y + dy;
-            const elCard = nodeLayer.querySelector('[data-node="' + n.id + '"]');
+            const elCard = cardElById(n.id);
             if (elCard) {
               elCard.style.left = n.x + 'px';
               elCard.style.top = n.y + 'px';
             }
           }
-          renderEdges();
+          scheduleEdgeRender();
           placeNodeTools();
         };
         const end = (ev) => {
@@ -1813,7 +1850,7 @@ export default {
             persistNow('whiteboard:group-move');
           }
           for (const n of moving) {
-            const elCard = nodeLayer.querySelector('[data-node="' + n.id + '"]');
+            const elCard = cardElById(n.id);
             if (elCard) {
               elCard.style.left = n.x + 'px';
               elCard.style.top = n.y + 'px';
@@ -2101,17 +2138,13 @@ export default {
     };
 
     const renderNodes = () => {
+      clear(groupLayer);
       clear(nodeLayer);
       if (connectFrom && !board.nodes.some(n => n.id === connectFrom)) connectFrom = '';
-      const ordered = board.nodes.slice().sort((a, b) => {
-        const ga = a.kind === 'group' ? 0 : 1;
-        const gb = b.kind === 'group' ? 0 : 1;
-        return ga - gb;
-      });
-      for (const node of ordered) {
+      for (const node of board.nodes) {
         const card = node.kind === 'group' ? makeGroupCard(node) : makeNodeCard(node);
         card.classList.toggle('is-dimmed', !filterMatch(node));
-        nodeLayer.append(card);
+        (node.kind === 'group' ? groupLayer : nodeLayer).append(card);
       }
       setLinking(!!connectFrom);
       paintSelection();
@@ -2146,7 +2179,7 @@ export default {
       renderEdges();
       if (options.edit !== false) {
         setTimeout(() => {
-          const card = nodeLayer.querySelector('[data-node="' + node.id + '"]');
+          const card = cardElById(node.id);
           if (card && card._ff) card._ff.edit();
           const input = card && card.querySelector('.wb-text');
           if (input) input.focus();
@@ -2168,7 +2201,7 @@ export default {
 
     const applyFilter = () => {
       if (!board) return;
-      for (const card of nodeLayer.querySelectorAll('.wb-node')) {
+      for (const card of allCardEls()) {
         const node = board.nodes.find(n => n.id === card.dataset.node);
         card.classList.toggle('is-dimmed', !node || !filterMatch(node));
       }
@@ -2922,6 +2955,14 @@ export default {
       if (viewTimer) {
         clearTimeout(viewTimer);
         viewTimer = null;
+      }
+      if (edgeRaf) {
+        cancelAnimationFrame(edgeRaf);
+        edgeRaf = 0;
+      }
+      if (groupCountsRaf) {
+        cancelAnimationFrame(groupCountsRaf);
+        groupCountsRaf = 0;
       }
       // 切页 / 关闭插件前把 420ms 防抖窗口里的文字和视图落盘；先保存再置 disposed
       saveQueryNow(activeId, query);

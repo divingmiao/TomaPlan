@@ -326,6 +326,7 @@ body.wb-focus .wb-viewport {
   overflow: visible;
   pointer-events: none;
 }
+.wb-groups,
 .wb-nodes {
   position: absolute;
   left: 0;
@@ -358,16 +359,24 @@ body.wb-focus .wb-viewport {
 .wb-viewport.is-linking .wb-node:not(.is-connecting):hover { border-color: var(--brand-mid); }
 
 .wb-node.is-group {
-  border: 1.5px dashed color-mix(in srgb, var(--brand-mid) 72%, transparent);
+  border: 1.5px dashed rgba(63, 143, 91, 0.55);
   border-radius: 16px;
-  background: color-mix(in srgb, var(--brand-soft) 22%, transparent);
+  background: rgba(233, 245, 236, 0.55);
   box-shadow: none;
   pointer-events: none;
 }
 .wb-node.is-group.is-selected {
   border-color: var(--brand);
-  background: color-mix(in srgb, var(--brand-soft) 34%, transparent);
+  background: rgba(214, 236, 220, 0.72);
   box-shadow: 0 0 0 2px rgba(63, 143, 91, 0.16);
+}
+html[data-theme="dark"] .wb-node.is-group {
+  border-color: rgba(111, 183, 131, 0.58);
+  background: rgba(29, 48, 37, 0.62);
+}
+html[data-theme="dark"] .wb-node.is-group.is-selected {
+  border-color: var(--brand);
+  background: rgba(35, 61, 46, 0.76);
 }
 .wb-group-head {
   position: absolute;

@@ -90,6 +90,8 @@
       check('counter-same-row', Math.abs(cr.top - dr.top) < 4, [cr.top, dr.top]);
       check('counter-right-of-double', cr.left > dr.left + 40, [dr.left, dr.right, cr.left]);
       check('counter-half-width', cr.width < grid.width * 0.62, [cr.width, grid.width]);
+      check('counter-height-aligned', Math.abs(cr.height - dr.height) < 3,
+        [Math.round(cr.height), Math.round(dr.height)]);
       const num = counter.querySelector('.tool-counter-num');
       const numSize = num && parseFloat(getComputedStyle(num).fontSize);
       check('counter-number-smaller', numSize > 0 && numSize <= 52, numSize);

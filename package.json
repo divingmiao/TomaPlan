@@ -1,7 +1,7 @@
 {
   "name": "tomaplan",
   "productName": "TomaPlan",
-  "version": "2.5.17",
+  "version": "2.5.18",
   "description": "TomaPlan —— 面向日常专注与学习工作的模块化计时软件",
   "main": "main.js",
   "private": true,

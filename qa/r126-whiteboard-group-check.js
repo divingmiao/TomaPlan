@@ -118,8 +118,8 @@
     check('wb-group-created-dom', !!groupCard, !!groupCard);
     check('wb-group-count', !!groupCard && groupCard.querySelector('.wb-group-count').textContent.includes('2'),
       groupCard && groupCard.querySelector('.wb-group-count').textContent);
-    check('wb-group-behind-cards', !!groupCard && page.querySelector('.wb-nodes').firstElementChild === groupCard,
-      page.querySelector('.wb-nodes').firstElementChild && page.querySelector('.wb-nodes').firstElementChild.className);
+    check('wb-group-behind-cards', !!groupCard && page.querySelector('.wb-groups').firstElementChild === groupCard,
+      page.querySelector('.wb-groups').firstElementChild && page.querySelector('.wb-groups').firstElementChild.className);
     check('wb-group-selected', !!groupCard && groupCard.classList.contains('is-selected'), groupCard && groupCard.className);
 
     // 4) 拖分组标题：分组框和两张卡一起移动
