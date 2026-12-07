@@ -5,7 +5,7 @@ import { icon } from '../../core/icons.js';
 import { humanDuration, fmtDay, dateKey } from '../../core/time.js';
 import { PLANTS, plantById } from '../../data/plants.js';
 import { CHALLENGE_BY_ID, CHALLENGE_CONTENT } from '../../data/challenges.js';
-import { challengeCenterOverview, claimTier, beginRewardPlant, startWeeklySequence } from '../../core/challenge-core.js';
+import { challengeCenterOverview, claimTier, claimRankBonus, beginRewardPlant, startWeeklySequence, RANK_BONUS_MINUTES } from '../../core/challenge-core.js';
 import { giftPools, showChallengeGift } from '../../core/daily-gift.js';
 import { FAIRY_RATES, FAIRY_THRESHOLD, drawFairyEvent, fairyEventState, showFairyResult } from '../../core/fairy-event.js';
 
@@ -440,12 +440,28 @@ function rankSection(ctx, item, close, opts) {
   const progress = next ? Math.min(1, rankValue / next.threshold) : 1;
   const season = item.season;
   const inheritance = item.rankInheritance;
-  const inheritanceText = inheritance && inheritance.entryTier && inheritance.entryTier.id !== '0'
-    ? (inheritance.previousTier && inheritance.previousTier.id === inheritance.entryTier.id
-      ? ' · 起始 ' + inheritance.entryTier.id + '（保底）'
+  const inheritanceText = inheritance && inheritance.entryTier
+    ? (inheritance.previousTier && inheritance.previousTier.id === '0'
+      ? ' · 起始 0（上季未入段）'
       : ' · 起始 ' + inheritance.entryTier.id + '（上季 ' + (inheritance.previousTier?.id || '0')
-        + ' 掉 ' + inheritance.dropped + ' 段）')
+        + ' 掉 5 段，最低 0）')
     : '';
+  const bonus = item.rankBonus;
+  const bonusReady = Boolean(bonus && bonus.remaining > 0);
+  const bonusText = !bonus
+    ? ''
+    : bonus.earned > 0
+      ? '已获 ' + bonus.earned + ' 份 · 已领 ' + bonus.claimed + ' 份 · 待领 ' + bonus.remaining + ' 份'
+      : item.value >= bonus.threshold
+        ? '已到段位 VIII，再专注 ' + hoursText(Math.max(0, bonus.nextAt - item.value)) + ' 获得第 1 份'
+        : '本赛季实际专注 ' + humanDuration(item.value) + '，达到 ' + hoursText(bonus.threshold) + ' 后开启';
+  const bonusNextText = bonus && bonus.earned > 0
+    ? (bonus.remaining > 0
+      ? '每再专注 ' + hoursText(bonus.minutesPerGift) + '获得 1 份，无上限'
+      : '下一份还差 ' + hoursText(Math.max(0, bonus.nextAt - item.value)))
+    : (bonus && bonus.earned === 0 && item.value < bonus.threshold && inheritance && inheritance.entryTier?.id !== '0'
+      ? '继承段位不产生加赠；达到后每再专注 ' + hoursText(RANK_BONUS_MINUTES) + '获得 1 份，无上限'
+      : '达到段位 VIII 后，每再专注 ' + hoursText(RANK_BONUS_MINUTES) + '获得 1 份，无上限');
   const steps = item.tiers.map((t) => el('div', {
     class: 'rank-step' + (t.achieved ? ' is-on' : '') + (t.id === currentId ? ' is-current' : '')
       + (t.inherited ? ' is-inherited' : ''),
@@ -492,7 +508,7 @@ function rankSection(ctx, item, close, opts) {
       el('div', { class: 'rank-row-art' }, [rewardNode]),
       el('div', { class: 'rank-meta' }, [
         el('strong', { text: t.name + (t.inherited ? ' · 继承段位' : '') }),
-        el('span', { text: fmtThreshold(t) + ' · ' + rewardText(t) + (t.protection ? ' · 保底保护' : '')
+        el('span', { text: fmtThreshold(t) + ' · ' + rewardText(t)
           + (deadlineText(t) ? ' · ' + deadlineText(t) : '') }),
       ]),
       el('div', { class: 'rank-state' }, [btn]),
@@ -529,6 +545,20 @@ function rankSection(ctx, item, close, opts) {
         el('span', { class: 'rank-feature-caption', text: featureCaption }),
       ]),
     ]),
+    bonus ? el('div', { class: 'rank-bonus' + (bonusReady ? ' is-ready' : '') }, [
+      el('div', { class: 'rank-bonus-copy' }, [
+        el('span', { class: 'rank-bonus-kicker', text: 'VIII 加赠 · 每 9 小时 1 份每日礼物 · 无上限' }),
+        el('strong', { text: bonusText }),
+        el('span', { text: bonusNextText }),
+      ]),
+      bonusReady ? el('button', {
+        class: 'btn btn-primary btn-sm rank-bonus-btn',
+        type: 'button',
+        'data-rank-bonus': item.periodKey,
+        text: '领取一份',
+        title: '打开 1 份段位 VIII 加赠的每日礼物；不占每日礼物次数',
+      }) : null,
+    ]) : null,
     el('div', { class: 'rank-steps' }, steps),
     el('div', { class: 'rank-list' }, rows),
   ]);
@@ -682,6 +712,50 @@ export function openGiftQueue(ctx, itemId, opts = {}) {
     }
   };
   step(total);
+}
+
+/**
+ * 段位 VIII 加赠：直接打开 1 份每日礼物，不进入 pending 队列，因此没有 30 份上限。
+ * 礼物真正提交成功时，在同一笔存档里把该赛季的已领份数 +1；礼物池为空或弹窗忙时不消耗。
+ */
+function openRankBonusGift(ctx, periodKey, opts = {}) {
+  if (!ctx || !ctx.registry || ctx.registry.activeId !== 'forest') return;
+  const item = challengeCenterOverview(ctx.data, Date.now()).find((x) => x.id === 'rank');
+  const bonus = item && item.rankBonus;
+  if (!bonus || bonus.remaining <= 0) {
+    ctx.toast('这一份加赠已经领过了，继续专注 9 小时会再有 1 份', 2800);
+    setTimeout(() => openChallengeCenterDialog(ctx, opts), 40);
+    return;
+  }
+  let committed = null;
+  const res = showChallengeGift({
+    store: ctx.store,
+    registry: ctx.registry,
+    seed: 'rank-bonus:' + periodKey + ':' + Date.now(),
+    kicker: '段位 VIII 加赠 · 第 ' + (bonus.claimed + 1) + ' 份',
+    onCommit: (d) => {
+      const claim = claimRankBonus(d, periodKey, Date.now());
+      if (!claim.ok) throw new Error(claim.reason || 'rank-bonus-claim-failed');
+      committed = claim;
+    },
+    onClose: () => {
+      if (typeof opts.onRefresh === 'function') opts.onRefresh();
+      setTimeout(() => openChallengeCenterDialog(ctx, opts), 120);
+    },
+  });
+  if (res.shown) return;
+  const messages = {
+    'no-pool': '礼物池还没有当季已解锁植物，先去种一棵再来',
+    'dialog-busy': '先把当前弹窗关掉，再打开礼物',
+    'commit-failed': '加赠份数没有记上，稍后再试',
+    'commit-error': '加赠份数没有记上，稍后再试',
+  };
+  ctx.toast(messages[res.reason] || '礼物暂时打不开，稍后再试', 2800);
+  if (committed) {
+    // 极端情况下礼物已记账但弹窗渲染失败：植物已到账，这里只负责刷新页面。
+    if (typeof opts.onRefresh === 'function') opts.onRefresh();
+  }
+  setTimeout(() => openChallengeCenterDialog(ctx, opts), 40);
 }
 
 /**
@@ -860,6 +934,12 @@ export function openChallengeCenterDialog(ctx, opts = {}) {
     const claimBtn = node.closest('[data-rank-claim]');
     if (claimBtn) {
       claimFeedback(ctx, 'rank', claimBtn.getAttribute('data-rank-claim'), close, opts);
+      return;
+    }
+    const bonusBtn = node.closest('[data-rank-bonus]');
+    if (bonusBtn) {
+      close();
+      setTimeout(() => openRankBonusGift(ctx, bonusBtn.getAttribute('data-rank-bonus'), opts), 40);
       return;
     }
     const plantBtn = node.closest('[data-reward-plant]');

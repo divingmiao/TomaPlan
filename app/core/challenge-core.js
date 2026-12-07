@@ -7,6 +7,9 @@ import { dateKey } from './time.js';
 
 const DAY_MS = 86400000;
 const MAX_PENDING = 30;
+// 段位 VIII 之后每再专注 9 小时，额外获得 1 份每日礼物；只按本赛季实际专注计算，无上限。
+export const RANK_BONUS_MINUTES = 9 * 60;
+const RANK_BONUS_TIER_ID = 'VIII';
 
 function startOfWeek(ts) {
   const d = new Date(ts);
@@ -64,7 +67,7 @@ function rankTierAt(tiers, value) {
 }
 
 /**
- * 赛季继承：按上赛季最终段位掉 3 段，最低段位 I；段位 0 / 新玩家不参与继承。
+ * 赛季继承：按上赛季最终段位统一下调 5 个段位等级，最低段位 0；段位 0 / 新玩家不参与继承。
  * 返回当前赛季的起始档位与上赛季信息，供 UI 与档位判定共用。
  */
 export function rankSeasonInheritance(data, season, now = Date.now()) {
@@ -74,7 +77,7 @@ export function rankSeasonInheritance(data, season, now = Date.now()) {
   const previousValue = focusMinutesBetween(data, prev.start, prev.end);
   const previousTier = rankTierAt(prev.tiers, previousValue);
   const previousIndex = prev.tiers.findIndex((t) => t.id === previousTier?.id);
-  const entryIndex = previousIndex > 0 ? Math.max(1, previousIndex - 3) : 0;
+  const entryIndex = Math.max(0, previousIndex - 5);
   const entryTier = season.tiers[entryIndex] || season.tiers[0];
   return {
     entryTier,
@@ -389,7 +392,7 @@ export function evaluateChallenge(defOrId, data, now = Date.now()) {
   const season = def.period === 'season' ? currentRankSeason(now) : null;
   const tiers = def.period === 'season' ? (season ? season.tiers : []) : def.tiers;
   const expired = def.period === 'season' ? Boolean(season && now > win.end) : false;
-  // 段位赛：新赛季从上季最终段位掉 3 段继承。继承段位视为已达成，但本赛季实际专注仍单独展示。
+  // 段位赛：新赛季从上季最终段位统一下调 5 段继承。继承段位视为已达成，但本赛季实际专注仍单独展示。
   const rankInheritance = def.metric.kind === 'rank-minutes' ? rankSeasonInheritance(data, season, now) : null;
   const inheritedValue = rankInheritance && rankInheritance.entryTier
     ? Number(rankInheritance.entryTier.threshold) || 0
@@ -437,6 +440,26 @@ export function evaluateChallenge(defOrId, data, now = Date.now()) {
   });
   const nextTier = rows.find((t) => t.threshold > rankValue) || null;
   const currentTier = rows.slice().reverse().find((t) => t.achieved) || rows[0] || null;
+  // VIII 加赠：只看本赛季实际专注，不把继承段位算成礼物；每超过 VIII 门槛 9 小时 1 份。
+  // 领取数量单独记在 challenges.rankBonus[赛季 key]，不占 pending 队列，因此没有 30 份上限。
+  const bonusTier = rows.find((t) => t.id === RANK_BONUS_TIER_ID) || null;
+  const bonusThreshold = bonusTier ? Number(bonusTier.threshold) || 0 : 0;
+  const bonusEarned = bonusTier && metric.value >= bonusThreshold
+    ? Math.floor((metric.value - bonusThreshold) / RANK_BONUS_MINUTES)
+    : 0;
+  const rankBonusClaimed = Math.max(0, Math.floor(Number(
+    challengeState.rankBonus && challengeState.rankBonus[periodKey],
+  ) || 0));
+  const rankBonus = bonusTier ? {
+    tierId: RANK_BONUS_TIER_ID,
+    threshold: bonusThreshold,
+    minutesPerGift: RANK_BONUS_MINUTES,
+    earned: bonusEarned,
+    claimed: Math.min(rankBonusClaimed, bonusEarned),
+    remaining: Math.max(0, bonusEarned - rankBonusClaimed),
+    // 下一份还需要多少分钟；已到 VIII 时从最后一个 9 小时段继续算
+    nextAt: bonusThreshold + (bonusEarned + 1) * RANK_BONUS_MINUTES,
+  } : null;
   return {
     id: def.id,
     name: def.name,
@@ -448,6 +471,7 @@ export function evaluateChallenge(defOrId, data, now = Date.now()) {
     value: metric.value,
     rankValue,
     rankInheritance,
+    rankBonus,
     currentTier,
     metric: { ...def.metric, ...metric },
     tiers: rows,
@@ -562,6 +586,25 @@ export function claimTier(data, challengeId, tierId, now = Date.now()) {
   };
   c.records[tier.key] = record;
   return { ok: true, tier, recordKey: tier.key, queued };
+}
+
+/** 领取 VIII 加赠的一份礼物：只记账，不写 pending；调用方确认礼物已经真正打开后再调用。 */
+export function claimRankBonus(data, periodKey, now = Date.now()) {
+  const overview = evaluateChallenge('rank', data, now);
+  if (!overview || !overview.rankBonus) return { ok: false, reason: 'no-rank' };
+  if (overview.periodKey !== periodKey) return { ok: false, reason: 'season-changed' };
+  const bonus = overview.rankBonus;
+  if (bonus.remaining <= 0) return { ok: false, reason: 'nothing-left', rankBonus: bonus };
+  const c = ensureChallengeState(data);
+  if (!c.rankBonus || typeof c.rankBonus !== 'object') c.rankBonus = {};
+  const nextClaimed = bonus.claimed + 1;
+  c.rankBonus[periodKey] = nextClaimed;
+  return {
+    ok: true,
+    claimed: nextClaimed,
+    remaining: Math.max(0, bonus.earned - nextClaimed),
+    rankBonus: { ...bonus, claimed: nextClaimed, remaining: Math.max(0, bonus.earned - nextClaimed) },
+  };
 }
 
 /** 取出队首奖励；传 kind='plant' 时只取植物，不会把礼物挪走 */

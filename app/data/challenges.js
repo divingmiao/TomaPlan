@@ -17,7 +17,7 @@ const RANK_NAMES = Object.freeze({
 });
 
 // 门槛按小时配置，这里统一换成分钟：0 / 45 / 90 / 135 / 180 / 225 / 270 / 337.5 / 405 小时。
-// 只有段位 I 有保底保护（不会掉出新手区），段位 0 和 II 以上都没有保护。
+// 段位不再设保底保护：换季统一下调 5 个段位等级，最低回到段位 0。
 const RANK_THRESHOLDS = Object.freeze({
   '0': 0,
   I: 2700,
@@ -96,7 +96,6 @@ function rankTiers(seasonId) {
     // 段位门槛按小时展示（337.5 这种半小时门槛要原样显示成 337.5 小时）
     display: 'hours',
     reward: id === '0' ? null : rewards[id],
-    protection: id === 'I',
   })));
 }
 
@@ -313,8 +312,8 @@ export const CHALLENGE_BY_ID = new Map(CHALLENGE_DEFINITIONS.map((def) => [def.i
 // 挑战内容说明：卡面用 summary 一行说清目标，详情页用 content 展开统计口径与玩法。
 export const CHALLENGE_CONTENT = Object.freeze({
   rank: Object.freeze({
-    summary: '按赛季累计专注分钟晋级；换季从上季最终段位掉 3 段继承，最低段位 I。',
-    content: '只统计当前赛季内的有效专注分钟；达到门槛后回到挑战中心领取对应档位奖励。新赛季开始时，按上赛季最终段位下调 3 段作为起始段位，最低段位 I；段位 0 和新玩家不参与继承。继承段位视为已达成，可领取对应档位奖励，再继续向上累计。段位 I 有保底保护，不会掉出新手区。',
+    summary: '按赛季累计专注分钟晋级；换季统一下调 5 个段位等级，最低段位 0；达到 VIII 后每再专注 9 小时加 1 份每日礼物，无上限。',
+    content: '只统计当前赛季内的有效专注分钟；达到门槛后回到挑战中心领取对应档位奖励。新赛季开始时，按上赛季最终段位统一下调 5 个段位等级，最低回到段位 0；段位 0 和新玩家不参与继承。例如上季 VIII → 本季 III、上季 V → 本季 0。继承段位视为已达成，可领取对应档位奖励，再继续向上累计。达到段位 VIII 后，本赛季每再累计 9 小时专注，就额外获得 1 份每日礼物，不占每日礼物次数，也没有份数上限。',
   }),
   'seven-petals': Object.freeze({
     summary: '每周完成一种颜色的专注目标，连续 7 周集齐花瓣。',

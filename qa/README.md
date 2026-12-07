@@ -18,6 +18,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\qa\run-smoke.ps1
 | smoke | 每次改动必跑的核心回归 | `manifest.json` 的 `smoke`，由 `run-smoke.ps1` 执行 |
 | special | 按改动范围单独跑，不进入日常冒烟 | `manifest.json` 的 `special`，用 `run-eval.ps1` 单跑 |
 | quarantine | 已知过期或依赖旧结构，不作为验收依据 | `manifest.json` 的 `quarantine` |
+| audits | 只读审计脚本，输出静态统计，不替代交互回归 | `manifest.json` 的 `audits`，如 `r86-challenge-plant-audit.js` |
 | unclassified | 尚未归类的历史脚本，默认不进入日常回归 | `inventory.csv` |
 
 ## 规则
@@ -37,9 +38,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\qa\run-smoke.ps1
 - `fixtures/smoke-store.json`：冒烟基线存档，2 个任务 / 3 个倒数日，不含真实用户数据。
 - `_archive/`：131 个历史脚本，保留可追溯，不参与回归。
 
-当前 `qa` 根目录保留全部现行脚本，`_archive` 131 个文件。最近一次完整冒烟 14/14 测试全过，约 184.6 秒；用户本机有真实专注在计时时，外部存档 SHA-256 闸门会因应用每 15 秒自动补存而 exit 2，此时需先确认变化仅来自计时字段，不能当作 QA 写入了真实存档。
+当前 `qa` 根目录保留全部现行脚本，`_archive` 131 个文件。最近一次完整冒烟 14/14 测试全过，约 168.8 秒；用户本机有真实专注在计时时，外部存档 SHA-256 闸门会因应用每 15 秒自动补存而 exit 2，此时需先确认变化仅来自计时字段，不能当作 QA 写入了真实存档。
 
-2026-12-07 专项（2.5.23 挑战规则 + 段位继承）：`r72-challenge-rules-check.js` **17/17**（朝朝暮暮六档阈值 31/62/93/124/155/186 与奖励序列 5 礼 / 糖果树 / 8 礼 / 布谷鸟钟 / 12 礼 / Lumine；赛季 C VI 为圣代树 + 5 礼、B VI 仍为 12 礼 + 5 礼；夜猫子 18:00 起算，18:30 计入、16:30 不计入；上季 VIII 410h → 本季 V / 掉 3 段 / 继承档位可领；上季 II → I；无历史 → 0；UI hero 与继承行文案）；复跑 `r69-challenge-catalog-check.js` **22/22**、`r67-challenge-order-check.js` **7/7**、`challenge-center-check.js` `ok:true`（14 类 / 13 卡 / 9 段位行）；`r86-challenge-plant-audit.js` 58 项奖励植物全部为特殊类。视觉 `r72-challenge-rank-inherit.png`、`r72-streak-six.png`、`r72-streak-six-bottom.png`。三个挑战脚本已进 special。
+2026-12-07 专项（2.5.24 段位掉 5 段 + VIII 加赠 + 小屏修复）：`r72-challenge-rules-check.js` **31/31**（取消 `protection`；上季 VIII 410h → 本季 III / 掉 5 段，V → 0、II → 0、新玩家 0 → 0；405h 加赠 0 份、414h 1 份、495h 10 份；10000 份归一化保留；继承段位不产生加赠；UI hero「上季 VIII 掉 5 段，最低 0」、无「保底保护」、VIII 加赠栏与按钮）。新增 `r77-rank-bonus-gift-check.js` **8/8**（414h 领取后 `rankBonus['2026-D']=1`、图鉴 +1、pending 不变、关闭礼物后中心显示待领 0）、`r77b-rank-bonus-empty-check.js` **8/8**（固定抽空盒仍记账、图鉴不变）、`r78-small-hero-check.js` **6/6**（980×660 hero 底边不超出场景、页面可滚动、花园植物在场景内）、`r79-rank-bonus-dark-check.js` **5/5**（深色 `.rank-bonus` 渐变、标题色 `rgb(241, 215, 158)`、按钮可见）。复跑 `r69` **22/22**、`r67` **7/7**、`challenge-center-check` `ok:true`。`r78-hero-metrics.js` 是尺寸测量诊断脚本，不进验收。`manifest.json` 的 `special` 已收 `r77` / `r77b` / `r78-small-hero-check` / `r79`，并新增 `audits: ["r86-challenge-plant-audit.js"]`；`r86` 用 `node .\qa\r86-challenge-plant-audit.js .\app` 运行，结果为 58 项奖励植物 / 58 个唯一植物 / 非特殊 0。视觉 `r72-challenge-rank-inherit-2524.png`、`r79-rank-bonus-dark.png`、`r78-small-before-980.png`、`r78-small-after-980.png`、`r78-large-after-1387.png`、`r78-small-garden-980.png`。
+
+2026-12-07 专项（2.5.23 挑战规则 + 段位继承）：`r72-challenge-rules-check.js` **17/17**（朝朝暮暮六档阈值 31/62/93/124/155/186 与奖励序列 5 礼 / 糖果树 / 8 礼 / 布谷鸟钟 / 12 礼 / Lumine；赛季 C VI 为圣代树 + 5 礼、B VI 仍为 12 礼 + 5 礼；夜猫子 18:00 起算，18:30 计入、16:30 不计入；上季 VIII 410h → 本季 V / 掉 3 段 / 继承档位可领；上季 II → I；无历史 → 0；UI hero 与继承行文案）；复跑 `r69-challenge-catalog-check.js` **22/22**、`r67-challenge-order-check.js` **7/7**、`challenge-center-check.js` `ok:true`（14 类 / 13 卡 / 9 段位行）；`r86-challenge-plant-audit.js` 58 项奖励植物全部为特殊类。视觉 `r72-streak-six.png`、`r72-streak-six-bottom.png`（旧 `r72-challenge-rank-inherit.png` 已由 2.5.24 新规则截图覆盖）。三个挑战脚本已进 special。
 
 2026-12-07 专项（2.5.22 时间轴便签 + 花园动画）：`r68-memo-dedupe-check.js` **20/20**（长便签的 `.tl-block-memo` 必须出现在时间轴块内并包含备注；15 分钟短便签必须带 `is-short`、备注可见、块内内容不被裁切）；`garden-sway-continuity.js` **12/12**（两株植物摇摆动画时间线连续、400ms 采样位置变化）；`garden-sway-motion-check.js` 验证去掉 `will-change` 后 `currentTime` 仍从 1099.9ms 推进到 1999.9ms；`garden-motion-check.js` **18/18**（新增断言「暂停后数据刷新仍保持暂停、节点不重建」——此前 `gardenScene.className` 重写会清掉 `is-motion-off`，该断言能复现）。96 株帧率探针 `119.8 fps / maxGap 16.7ms`，160 株 `119.6 fps / 16.7ms`；四个脚本均已进 special。
 

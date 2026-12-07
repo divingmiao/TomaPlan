@@ -303,7 +303,7 @@ export function maybeShowDailyGift({ store, registry, qa = false, force = false,
  * 每调用一次就是“打开一份”；礼物池没有当季已解锁植物时返回 no-pool，调用方不要消耗这份奖励。
  */
 export function showChallengeGift({
-  store, registry, rand = Math.random, seed = '', kicker = '挑战礼物', onClose = null,
+  store, registry, rand = Math.random, seed = '', kicker = '挑战礼物', onClose = null, onCommit = null,
 } = {}) {
   if (!store) return { shown: false, reason: 'no-store' };
   const host = document.getElementById('dialog-host');
@@ -323,6 +323,9 @@ export function showChallengeGift({
   try {
     ok = store.commit('garden:challenge-gift', (d) => {
       if (!d.garden) d.garden = {};
+      // 段位 VIII 加赠要在同一笔提交里记账，避免礼物已弹出但份数没扣掉。
+      // 空礼物盒也要记账：打开即消耗一份，不能因为没抽到植物就白送一次。
+      if (typeof onCommit === 'function') onCommit(d);
       if (!result.plant) return;
       let hit = (d.garden.collection || []).find(x => x && x.speciesId === result.plant.id);
       if (!hit) {

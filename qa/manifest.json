@@ -5,6 +5,7 @@
   "policy": {
     "smoke": "每次改动后必须跑；脚本必须能独立 seed 数据，或由 fixtures/smoke-store.json 兜底。",
     "special": "按改动范围单独跑，不进入日常冒烟。",
+    "audits": "Node 侧静态审计，直接用 node 运行，不走 run-eval.ps1。",
     "quarantine": "已知过期或依赖旧页面结构，不再作为验收依据。",
     "unclassified": "qa 目录下未列入本文件的脚本默认不进入日常回归，需要时单独运行。"
   },
@@ -29,6 +30,10 @@
     "r129-review-merge-check.js",
     "r130-notes-emoji-check.js",
     "r72-challenge-rules-check.js",
+    "r77-rank-bonus-gift-check.js",
+    "r77b-rank-bonus-empty-check.js",
+    "r78-small-hero-check.js",
+    "r79-rank-bonus-dark-check.js",
     "r69-challenge-catalog-check.js",
     "r67-challenge-order-check.js",
     "r128-stats-empty-check.js",
@@ -51,5 +56,8 @@
   "quarantine": [
     "theme-check.js",
     "whiteboard-check.js"
+  ],
+  "audits": [
+    "r86-challenge-plant-audit.js"
   ]
 }

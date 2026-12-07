@@ -165,6 +165,8 @@ export function defaultData() {
       challenges: {
         records: {},
         pending: [],
+        // 段位 VIII 加赠的已领份数：{ '2026-D': 3 }；不占 pending，因此不设 30 份上限
+        rankBonus: {},
         bestStreak: 0,
         bestStreakAt: 0,
       },
@@ -784,6 +786,17 @@ function normalizeGarden(raw) {
     });
   }
 
+  // 段位 VIII 加赠账本：按赛季 key 记录已领份数；旧存档没有这个字段时保持空对象。
+  const rankBonus = {};
+  const rawRankBonus = challengeSrc.rankBonus && typeof challengeSrc.rankBonus === 'object'
+    ? challengeSrc.rankBonus : {};
+  for (const [key, value] of Object.entries(rawRankBonus).slice(-20)) {
+    if (typeof key !== 'string' || !/^\d{4}-[A-D]$/.test(key)) continue;
+    // 加赠份数没有上限，只受 JS 安全整数约束；不能沿用礼包队列的 99/9999 上限。
+    const count = Math.round(num(value, 0, 0, Number.MAX_SAFE_INTEGER));
+    if (count > 0) rankBonus[key] = count;
+  }
+
   const giftSrc = g.gift && typeof g.gift === 'object' ? g.gift : {};
   const lastKind = ['none', 'flower', 'tree', 'empty'].includes(giftSrc.lastKind) ? giftSrc.lastKind : 'none';
   const gift = {
@@ -811,6 +824,7 @@ function normalizeGarden(raw) {
     challenges: {
       records,
       pending,
+      rankBonus,
       bestStreak: Math.round(num(challengeSrc.bestStreak, 0, 0, 4000)),
       bestStreakAt: num(challengeSrc.bestStreakAt, 0, 0, 4e12),
     },

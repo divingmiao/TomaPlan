@@ -637,6 +637,17 @@ html[data-theme="dark"] .rank-step.is-current .rank-step-label { color: #f1c877;
 html[data-theme="dark"] .challenge-rank-foot { color: #c7a971; }
 html[data-theme="dark"] .challenge-rank-card .rank-progress { background: rgba(184, 220, 196, 0.10); }
 html[data-theme="dark"] .challenge-rank-card .rank-progress i { background: linear-gradient(90deg, #f1d38d, #d7ab58 55%, #b98b39); }
+html[data-theme="dark"] .rank-bonus {
+  background: linear-gradient(100deg, rgba(72, 55, 29, 0.62), rgba(28, 40, 32, 0.55) 70%);
+  border-color: rgba(214, 173, 96, 0.20);
+}
+html[data-theme="dark"] .rank-bonus.is-ready {
+  border-color: rgba(224, 176, 90, 0.34);
+  box-shadow: inset 3px 0 0 rgba(220, 183, 101, 0.55);
+}
+html[data-theme="dark"] .rank-bonus-kicker { color: #d8b36a; }
+html[data-theme="dark"] .rank-bonus-copy strong { color: #f1d79e; }
+html[data-theme="dark"] .rank-bonus-copy span:last-child { color: #b9a77f; }
 html[data-theme="dark"] .rank-row {
   background: #1b2820;
   border-color: rgba(184, 220, 196, 0.10);
