@@ -21,10 +21,10 @@
     { "script": "r65-plant-check.js", "name": "植物生长", "timeout": 60 },
     { "script": "r19-guide-check.js", "name": "新手引导", "timeout": 60 },
     { "script": "_r19-stats-merge-check.js", "name": "统计合并", "timeout": 90 },
+    { "script": "r132-plant-desc-check.js", "name": "植物简介一致性", "timeout": 60 },
     { "script": "pages-check.js", "name": "13 页面挂载", "timeout": 90 }
   ],
   "special": [
-    "r132-plant-desc-check.js",
     "r131-whiteboard-delete-check.js",
     "r129-review-merge-check.js",
     "r130-notes-emoji-check.js",
