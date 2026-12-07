@@ -159,14 +159,15 @@
     check('wb-edge-color-active', colors[1].classList.contains('is-on'), colors[1].className);
 
     // 4) 公式：行内 + 块级都应被 KaTeX 渲染
-    const ec = center(idea);
-    fire(idea, 'pointerdown', { clientX: ec.x, clientY: ec.y });
-    fire(idea, 'pointerup', { clientX: ec.x, clientY: ec.y });
+    const ideaNow = page.querySelectorAll('.wb-node')[0];
+    const ec = center(ideaNow);
+    fire(ideaNow, 'pointerdown', { clientX: ec.x, clientY: ec.y });
+    fire(ideaNow, 'pointerup', { clientX: ec.x, clientY: ec.y });
     await sleep(200);
     tools.querySelector('.wb-node-tool').click();
     await sleep(250);
-    const ta = idea.querySelector('textarea');
-    check('wb-edit-opened', !!ta && idea.classList.contains('is-editing'), ta && idea.className);
+    const ta = ideaNow.querySelector('textarea');
+    check('wb-edit-opened', !!ta && ideaNow.classList.contains('is-editing'), ta && ideaNow.className);
     if (ta) {
       ta.value = '质能方程 $E=mc^2$ 写在这里。\n\n$$\\int_0^1 x^2\\,dx=\\frac{1}{3}$$';
       ta.dispatchEvent(new Event('input', { bubbles: true }));
@@ -175,15 +176,17 @@
     await sleep(250);
     tools.querySelector('.wb-node-tool').click();
     await sleep(900);
-    const md = idea.querySelector('.wb-md');
+    const md = ideaNow.querySelector('.wb-md');
     const katexCount = md ? md.querySelectorAll('.katex').length : 0;
     check('wb-katex-rendered', katexCount >= 2, katexCount);
     check('wb-katex-block', !!md && !!md.querySelector('.katex-display'), md && md.innerHTML.slice(0, 180));
     check('wb-katex-saved', boardData()[0].nodes[0].text.includes('E=mc^2'), boardData()[0].nodes[0].text);
 
     // 5) 左键空白拖拽框选：两张卡都框住，多选时单卡上栏隐藏
-    const ir = idea.getBoundingClientRect();
-    const sr = step.getBoundingClientRect();
+    const ideaFresh = page.querySelectorAll('.wb-node')[0];
+    const stepFresh = page.querySelectorAll('.wb-node')[1];
+    const ir = ideaFresh.getBoundingClientRect();
+    const sr = stepFresh.getBoundingClientRect();
     const sx = Math.max(vRect.left + 4, Math.min(ir.left, sr.left) - 24);
     const sy = Math.max(vRect.top + 4, Math.min(ir.top, sr.top) - 24);
     const ex = Math.min(vRect.right - 4, Math.max(ir.right, sr.right) + 12);

@@ -39,6 +39,7 @@ function md(key) {
 
 /** 本周（或某周）的区间文案 */
 function rangeText(report) {
+  if (report.startKey === report.endKey) return md(report.startKey);
   return md(report.startKey) + ' – ' + md(report.endKey);
 }
 
@@ -226,14 +227,14 @@ export function drawShareCard(report, opts = {}) {
   ctx.fillStyle = BRAND;
   ctx.fill();
   txt(ctx, 'TomaPlan', LEFT + 44, headY, { size: 30, weight: 700, color: INK });
-  txt(ctx, '专注阶段回顾', LEFT + 218, headY, { size: 23, color: INK3 });
+  txt(ctx, opts.title || '专注阶段回顾', LEFT + 218, headY, { size: 23, color: INK3 });
   const badge = clipText(ctx, opts.badge || report.rangeLabel || '阶段回顾', 146, 22, 700);
   fillRR(ctx, RIGHT - 176, headY - 44, 176, 50, 25, BRAND_LIGHT);
   txt(ctx, badge, RIGHT - 88, headY - 10, { size: 22, weight: 700, color: BRAND, align: 'center' });
 
   // 范围
   const rangeY = 208;
-  txt(ctx, rangeText(report), LEFT, rangeY, { size: 44, weight: 700, color: INK });
+  txt(ctx, clipText(ctx, opts.rangeText || report.rangeLabel || rangeText(report), LEFT_W, 40, 700), LEFT, rangeY, { size: 44, weight: 700, color: INK });
   txt(ctx, opts.subtitle || '一段时间 · 专注回顾', LEFT, rangeY + 38, { size: 21, color: INK3 });
   if (opts.compareText) txt(ctx, opts.compareText, RIGHT, rangeY + 38, { size: 21, color: INK3, align: 'right' });
 
@@ -414,6 +415,14 @@ export function drawShareCard(report, opts = {}) {
         txt(ctx, clipText(ctx, (row.mood ? row.mood + ' ' : '') + (row.note || ''), RIGHT_W - 62, 18), RIGHT_X + 58, base, { size: 18, color: INK2 });
       });
     }
+  } else if (opts.reviewOnly) {
+    const spanDays = (report.keys || report.days || []).length;
+    const boxY = Math.max(rightY, 850);
+    fillRR(ctx, RIGHT_X, boxY, RIGHT_W, 112, 18, '#f5faf3');
+    txt(ctx, '范围概览', RIGHT_X + 22, boxY + 30, { size: 18, weight: 700, color: INK2 });
+    txt(ctx, '共 ' + spanDays + ' 天 · 有记录 ' + report.activeDays + ' 天', RIGHT_X + 22, boxY + 58, { size: 18, color: INK });
+    txt(ctx, '日均 ' + (report.avgMin ? humanDurationShort(report.avgMin) : '—')
+      + ' · 目标 ' + (report.goalDays ? report.goalMetDays + '/' + report.goalDays + ' 天' : '—'), RIGHT_X + 22, boxY + 86, { size: 17, color: INK2 });
   }
 
   // 底部
@@ -431,19 +440,34 @@ export function drawShareCard(report, opts = {}) {
 }
 
 /** 一句话小结（周报正文与分享图共用） */
+function closingText(report, delta, isWeek) {
+  let tail = weeklyClosing(report, delta);
+  if (!isWeek) {
+    tail = String(tail || '')
+      .replace(/这一周/g, '这一阶段')
+      .replace(/下一周/g, '接下来')
+      .replace(/这周/g, '这段')
+      .replace(/上周/g, '上期');
+  }
+  return tail;
+}
+
 function summaryOf(report, delta) {
-  const word = wordOf(report);
-  if (!report.minutes) return word + '还没有专注记录。' + weeklyClosing(report, delta);
+  const isWeek = !report.rangeLabel;
+  const lead = isWeek ? wordOf(report) : '这一阶段';
+  const prevWord = isWeek ? '上周' : '上期';
+  const span = Array.isArray(report.keys) ? report.keys.length : 7;
+  if (!report.minutes) return lead + '还没有专注记录。' + closingText(report, delta, isWeek);
   const top = report.tasks[0];
-  const bits = [word + '专注 ' + humanDuration(report.minutes) + '，完成 ' + report.pomodoros + ' 个番茄'];
+  const bits = [lead + '专注 ' + humanDuration(report.minutes) + '，完成 ' + report.pomodoros + ' 个番茄'];
   if (top) bits.push('主要时间给了「' + top.title + '」');
   if (delta && delta.deltaPct != null) {
-    bits.push(delta.deltaPct >= 0 ? '比上周多 ' + delta.deltaPct + '%' : '比上周少 ' + Math.abs(delta.deltaPct) + '%');
+    bits.push(delta.deltaPct >= 0 ? '比' + prevWord + '多 ' + delta.deltaPct + '%' : '比' + prevWord + '少 ' + Math.abs(delta.deltaPct) + '%');
   }
-  if (report.activeDays < 5) bits.push('只有 ' + report.activeDays + ' 天开工，下周试着把节奏铺开一点');
+  if (report.activeDays < Math.min(5, span)) bits.push('开工 ' + report.activeDays + ' 天，节奏还有空间');
   else bits.push('节奏挺稳，保持住');
   if (report.goalDays) bits.push('每日目标达成 ' + report.goalMetDays + '/' + report.goalDays + ' 天');
-  const tail = weeklyClosing(report, delta);
+  const tail = closingText(report, delta, isWeek);
   return bits.join('，') + '。' + (tail ? ' ' + tail : '');
 }
 
@@ -457,6 +481,7 @@ export default {
 
   mount(root, ctx, opts = {}) {
     const embedded = !!(opts && opts.embedded);
+    const reviewOnly = !!opts.reviewOnly;
     let offset = Number(ctx.ui.get('weeklyOffset', 0)) || 0;
     if (!Number.isInteger(offset) || offset < 0 || offset >= WEEK_RANGE_COUNT) offset = 0;
     let rangeMode = String(ctx.ui.get('weeklyRange', '') || '');
@@ -465,6 +490,7 @@ export default {
     let customEnd = String(ctx.ui.get('weeklyCustomEnd', '') || '');
     // 分享图内容开关：只影响这次打开弹层时的预览，不改周报正文。
     let shareSections = Object.assign({}, SHARE_SECTIONS);
+    if (reviewOnly) shareSections = Object.assign({}, shareSections, { diary: false });
     if (!validDateKey(customStart) || !validDateKey(customEnd) || dayDiff(customStart, customEnd) < 0 || dayDiff(customStart, customEnd) > MAX_RANGE_DAYS) {
       customStart = monthStartKey();
       customEnd = dateKey();
@@ -495,7 +521,7 @@ export default {
       return weekReport(ctx.data, offset);
     }
 
-    const rangeSelect = el('select', { class: 'select wk-range', dataset: { ref: 'range' }, title: '选择要看的周' }, [
+    const rangeSelect = reviewOnly ? null : el('select', { class: 'select wk-range', dataset: { ref: 'range' }, title: '选择要看的周' }, [
       ...Array.from({ length: WEEK_RANGE_COUNT }, (_, i) => {
         const rep = weekReport(ctx.data, i);
         return el('option', { value: String(i), text: (i === 0 ? '本周' : i === 1 ? '上周' : '前 ' + i + ' 周') + ' · ' + rangeText(rep) });
@@ -504,29 +530,38 @@ export default {
       el('option', { value: 'range:month', text: '本月 · ' + rangeText(monthReport()) }),
       el('option', { value: 'range:custom', text: '自定义范围' }),
     ]);
-    const headActs = el('div', { class: 'head-acts' }, [
-      rangeSelect,
-      el('button', { class: 'btn btn-primary', dataset: { act: 'share' } }, [
-        el('span', { html: icon('share') }), el('span', { text: '分享图' }),
-      ]),
+    const shareBtn = el('button', { class: 'btn btn-primary', dataset: { act: 'share' } }, [
+      el('span', { html: icon('share') }), el('span', { text: '分享图' }),
     ]);
-    const pageHead = embedded
-      ? el('div', { class: 'wk-embed-bar' }, [
-        el('span', { class: 'wk-embed-hint', text: '选一段时间，回看专注、植物和每日记录。' }),
-        headActs,
-      ])
-      : el('header', { class: 'page-head page-head-row' }, [
-        el('div', {}, [
-          el('h1', { text: '阶段回顾' }),
-          el('p', { text: '把一段时间里的专注、植物和每日一句收在一起。' }),
+    const headActs = reviewOnly ? null : el('div', { class: 'head-acts' }, [
+      rangeSelect,
+      shareBtn,
+    ]);
+    const pageHead = reviewOnly
+      ? el('div', { class: 'wk-review-head' }, [
+        el('div', { class: 'wk-review-heading' }, [
+          el('h3', { class: 'wk-review-title', text: '这一阶段' }),
+          el('span', { class: 'wk-review-range', 'data-ref': 'reviewRange' }),
         ]),
-        headActs,
-      ]);
+        shareBtn,
+      ])
+      : embedded
+        ? el('div', { class: 'wk-embed-bar' }, [
+          el('span', { class: 'wk-embed-hint', text: '选一段时间，回看专注、植物和每日记录。' }),
+          headActs,
+        ])
+        : el('header', { class: 'page-head page-head-row' }, [
+          el('div', {}, [
+            el('h1', { text: '阶段回顾' }),
+            el('p', { text: '把一段时间里的专注、植物和每日一句收在一起。' }),
+          ]),
+          headActs,
+        ]);
 
-    root.append(el('div', { class: 'page weekly-page' + (embedded ? ' is-embedded' : '') }, [
+    root.append(el('div', { class: (embedded ? '' : 'page ') + 'weekly-page' + (embedded ? ' is-embedded' : '') + (reviewOnly ? ' is-review-only' : '') }, [
       pageHead,
 
-      el('div', { class: 'wk-custom', 'data-ref': 'custom', hidden: true }, [
+      el('div', { class: 'wk-custom', 'data-ref': 'custom', hidden: reviewOnly }, [
         el('span', { class: 'wk-custom-label', text: '自定义范围' }),
         el('input', { class: 'wk-date', type: 'date', 'data-ref': 'customStart', title: '开始日期' }),
         el('span', { class: 'wk-custom-sep', text: '到' }),
@@ -615,12 +650,13 @@ export default {
       diary: root.querySelector('[data-ref="diary"]'),
       diaryTotal: root.querySelector('[data-ref="diaryTotal"]'),
       range: root.querySelector('[data-ref="range"]'),
+      reviewRange: root.querySelector('[data-ref="reviewRange"]'),
       custom: root.querySelector('[data-ref="custom"]'),
       customStart: root.querySelector('[data-ref="customStart"]'),
       customEnd: root.querySelector('[data-ref="customEnd"]'),
     };
 
-    refs.range.addEventListener('change', () => {
+    if (refs.range) refs.range.addEventListener('change', () => {
       const value = refs.range.value;
       if (value.startsWith('range:')) {
         rangeMode = value.slice(6);
@@ -671,6 +707,10 @@ export default {
     }
 
     function current() {
+      if (reviewOnly && typeof opts.getReport === 'function') {
+        const rep = opts.getReport();
+        if (rep) return rep;
+      }
       const rep = storedReport();
       if (rep) return rep;
       return weekReport(ctx.data, offset);
@@ -678,15 +718,27 @@ export default {
 
     function render() {
       const report = current();
-      const delta = !rangeMode && offset === 0 ? weekDelta(ctx.data) : null;
+      if (!report) return;
+      const delta = reviewOnly
+        ? (typeof opts.getDelta === 'function' ? opts.getDelta() : null)
+        : (!rangeMode && offset === 0 ? weekDelta(ctx.data) : null);
 
-      refs.range.value = rangeMode ? 'range:' + rangeMode : String(offset);
-      refs.custom.hidden = rangeMode !== 'custom';
+      if (refs.range) refs.range.value = rangeMode ? 'range:' + rangeMode : String(offset);
+      refs.custom.hidden = reviewOnly || rangeMode !== 'custom';
       refs.customStart.value = customStart;
       refs.customEnd.value = customEnd;
       refs.customStart.max = dateKey();
       refs.customEnd.max = dateKey();
       refs.rangeLabel.textContent = rangeText(report);
+      if (refs.reviewRange) refs.reviewRange.textContent = report.rangeLabel || rangeText(report);
+
+      if (reviewOnly) {
+        renderPlants(report);
+        renderLast(report);
+        renderDiary(report);
+        refs.summary.textContent = summaryOf(report, delta);
+        return;
+      }
 
       renderHero(report, delta);
       renderBars(report);
@@ -717,7 +769,7 @@ export default {
       const rows = weekDiary(report);
       refs.diaryTotal.textContent = rows.length ? rows.length + ' 天' : '';
       if (!rows.length) {
-        refs.diary.append(el('p', { class: 'wk-side-hint', text: wordOf(report) + '还没写每日一句，去日历页点日期就能补' }));
+        refs.diary.append(el('p', { class: 'wk-side-hint', text: (reviewOnly ? '这一阶段' : wordOf(report)) + '还没写每日一句，去日历页点日期就能补' }));
         return;
       }
       for (const row of rows) {
@@ -732,8 +784,9 @@ export default {
     /** 这周的记录条目：把右栏剩下的空白填上，也方便"这段是什么时候做的" */
     function renderLast(report) {
       clear(refs.last);
+      const source = reviewOnly && typeof opts.getData === 'function' ? opts.getData() : ctx.data;
       const list = [];
-      for (const s of ctx.data.sessions) {
+      for (const s of source.sessions) {
         if (s.kind !== 'focus') continue;
         const k = dateKey(s.start);
         if (k >= report.startKey && k <= report.endKey) list.push(s);
@@ -742,12 +795,13 @@ export default {
       refs.lastTotal.textContent = list.length ? '共 ' + list.length + ' 段' : '';
 
       if (!list.length) {
-        refs.last.append(el('p', { class: 'wk-side-hint', text: wordOf(report) + '还没有记录，开始第一个番茄吧' }));
+        refs.last.append(el('p', { class: 'wk-side-hint', text: (reviewOnly ? '这一阶段' : wordOf(report)) + '还没有记录，开始第一个番茄吧' }));
         return;
       }
-      const taskById = new Map((Array.isArray(ctx.data.tasks) ? ctx.data.tasks : []).map(t => [t.id, t]));
+      const taskById = new Map((Array.isArray(source.tasks) ? source.tasks : []).map(t => [t.id, t]));
       const DOW = ['日', '一', '二', '三', '四', '五', '六'];
-      for (const s of list.slice(0, 8)) {
+      const rows = reviewOnly ? list : list.slice(0, 8);
+      for (const s of rows) {
         const d = new Date(s.start);
         const task = s.taskId ? taskById.get(s.taskId) : null;
         const title = (task && task.title) || s.taskTitle || '未指定任务';
@@ -758,8 +812,8 @@ export default {
           el('span', { class: 'wk-last-min num', text: s.min + '′' }),
         ]));
       }
-      if (list.length > 8) refs.last.append(el('p', { class: 'wk-last-more', text: '还有 ' + (list.length - 8) + ' 段' }));
-      if (list.length <= 4) {
+      if (!reviewOnly && list.length > 8) refs.last.append(el('p', { class: 'wk-last-more', text: '还有 ' + (list.length - 8) + ' 段' }));
+      if (!reviewOnly && list.length <= 4) {
         refs.last.append(el('p', { class: 'wk-fill-hint', text: '之后每完成一段专注，这里会自动多一行。' }));
       }
     }
@@ -899,14 +953,15 @@ export default {
         refs.plantTotal.textContent = '';
         refs.plants.append(el('p', {
           class: 'wk-side-hint',
-          text: wordOf(report) + '还没收获植物，专注养大一株就会出现在这里',
+          text: (reviewOnly ? '这一阶段' : wordOf(report)) + '还没收获植物，专注养大一株就会出现在这里',
         }));
         return;
       }
       refs.plantTotal.textContent = report.plantExact
         ? '共 ' + report.plantCount + ' 株 · ' + report.plantKinds + ' 种'
         : '收获过 ' + report.plantKinds + ' 种';
-      for (const p of plants.slice(0, 6)) {
+      const rows = reviewOnly ? plants : plants.slice(0, 6);
+      for (const p of rows) {
         const sub = p.legacy ? '收获过' : (p.isNew ? '本期新发现 · ×' + p.count : '×' + p.count);
         refs.plants.append(el('div', {
           class: 'wk-plant-item' + (p.isNew ? ' is-new' : ''),
@@ -921,9 +976,11 @@ export default {
           ]),
         ]));
       }
-      if (plants.length > 6) {
+      if (!reviewOnly && plants.length > 6) {
         refs.plantMore.hidden = false;
         refs.plantMore.textContent = '还有 ' + (plants.length - 6) + ' 种没列出';
+      } else {
+        refs.plantMore.hidden = true;
       }
     }
 
@@ -931,7 +988,9 @@ export default {
     function openShare() {
       if (closeSharePreview) closeSharePreview();
       const report = current();
-      const delta = !rangeMode && offset === 0 ? weekDelta(ctx.data) : null;
+      const delta = reviewOnly
+        ? (typeof opts.getDelta === 'function' ? opts.getDelta() : null)
+        : (!rangeMode && offset === 0 ? weekDelta(ctx.data) : null);
       const dateText = new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: 'numeric', day: 'numeric' });
       const preview = el('canvas', { class: 'share-canvas' });
       preview.width = CARD_W;
@@ -947,12 +1006,15 @@ export default {
           if (seq !== paintSeq) return;
           canvas = drawShareCard(report, {
             badge: report.rangeLabel || '阶段回顾',
-            subtitle: report.rangeLabel ? '一段时间 · 专注回顾' : '一周一段 · 专注回顾',
+            subtitle: reviewOnly ? '专注统计 · 一段时间' : (report.rangeLabel ? '一段时间 · 专注回顾' : '一周一段 · 专注回顾'),
+            title: reviewOnly ? '专注统计' : '专注阶段回顾',
             summary: summaryOf(report, delta),
-            compareText: delta && delta.deltaPct != null ? '比上周 ' + (delta.deltaPct >= 0 ? '+' : '') + delta.deltaPct + '%' : '',
+            summaryTitle: reviewOnly ? '这一阶段的一句话' : '这一周的一句话',
+            compareText: delta && delta.deltaPct != null ? '比' + (reviewOnly ? '上期' : '上周') + ' ' + (delta.deltaPct >= 0 ? '+' : '') + delta.deltaPct + '%' : '',
             dateText,
             diary: weekDiary(report),
             sections: shareSections,
+            reviewOnly,
             plantImages,
           });
           preview.getContext('2d').drawImage(canvas, 0, 0);
@@ -968,7 +1030,7 @@ export default {
         ['tags', '分类投入'],
         ['summary', '文字小结'],
         ['diary', '每日一句'],
-      ];
+      ].filter(([key]) => !(reviewOnly && key === 'diary'));
       const optionNodes = optionDefs.map(([key, label]) => el('label', { class: 'share-opt' }, [
         el('input', { type: 'checkbox', dataset: { share: key }, checked: !!shareSections[key] }),
         el('span', { text: label }),
@@ -1032,7 +1094,7 @@ export default {
             }
             const r = await window.ff.savePng({
               dataUrl,
-              name: 'TomaPlan阶段回顾-' + report.startKey + '至' + report.endKey + '.png',
+              name: 'TomaPlan' + (reviewOnly ? '专注统计-' : '阶段回顾-') + report.startKey + '至' + report.endKey + '.png',
             });
             if (r && r.ok) {
               toast('已保存：' + r.filePath);
@@ -1071,11 +1133,12 @@ export default {
     }
 
     // 给自动化测试用的只读句柄
-    ctx.on('data', render);
+    if (!reviewOnly) ctx.on('data', render);
     render();
     if (window.__ff) {
       window.__ff.weeklyDebug = { report: current, text: reportText, draw: drawShareCard };
     }
+    return { refresh: render, current, openShare };
   },
 
   unmount() {

@@ -65,6 +65,55 @@
 .weekly-page.is-embedded .wk-last { grid-area: last; }
 .weekly-page.is-embedded .weekly-side > .card { min-width: 0; }
 
+/* 统计页底部：只保留这一阶段的回顾内容，不再重复统计页已有图表 */
+.weekly-page.is-review-only { display: block; }
+.wk-review-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 14px 0 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.wk-review-heading { display: flex; align-items: baseline; gap: 10px; min-width: 0; flex-wrap: wrap; }
+.wk-review-title { margin: 0; font-size: 17px; color: var(--text); }
+.wk-review-range { font-size: 11.5px; color: var(--text-3); }
+.weekly-page.is-review-only .weekly-main { display: none; }
+.weekly-page.is-review-only .weekly-grid { grid-template-columns: 1fr; }
+.weekly-page.is-review-only .weekly-side {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas:
+    "plants diary"
+    "note last";
+  gap: var(--gap);
+  align-items: stretch;
+}
+.weekly-page.is-review-only .wk-tags-card { display: none; }
+.weekly-page.is-review-only .wk-plants { grid-area: plants; align-self: start; }
+.weekly-page.is-review-only .wk-diary { grid-area: diary; }
+.weekly-page.is-review-only .wk-note { grid-area: note; align-self: start; }
+.weekly-page.is-review-only .wk-last { grid-area: last; }
+.weekly-page.is-review-only .weekly-side > .card { min-width: 0; }
+.weekly-page.is-review-only .wk-plant-grid { max-height: 292px; overflow: auto; padding-right: 4px; }
+.weekly-page.is-review-only .wk-diary-list { max-height: 292px; overflow: auto; padding-right: 4px; }
+.weekly-page.is-review-only .wk-last-list { max-height: 340px; overflow: auto; padding-right: 4px; }
+.weekly-page.is-review-only .wk-diary-note {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+@media (max-width: 980px) {
+  .wk-review-head .btn { width: 100%; }
+  .weekly-page.is-review-only .weekly-side {
+    grid-template-columns: 1fr;
+    grid-template-areas: "plants" "diary" "note" "last";
+  }
+}
+
 @media (max-width: 980px) {
   .wk-embed-bar .head-acts { width: 100%; }
   .weekly-page.is-embedded .weekly-side {

@@ -119,6 +119,12 @@ export function defaultData() {
         weeklyCustomStart: '',
         weeklyCustomEnd: '',
         statsView: 'data',
+        // 全局统计范围：日 / 周 / 月 / 季 / 年，以及当前范围的锚点日期
+        statsScope: 'week',
+        statsAnchor: '',
+        // 热力图独立回看：年份 + 上半年/下半年；0 / 空 = 跟随当前年份与当前半年
+        statsHeatYear: 0,
+        statsHeatHalf: '',
         statsBarDays: 7,
         statsHeatWeeks: 26,
         statsDonutRange: 'month',
@@ -333,6 +339,15 @@ function normalizeSettings(raw) {
       statsView: str(u.lastPage, 40) === 'weekly'
         ? 'review'
         : (['data', 'review'].includes(u.statsView) ? u.statsView : base.ui.statsView),
+      statsScope: ['day', 'week', 'month', 'quarter', 'year'].includes(u.statsScope)
+        ? u.statsScope : base.ui.statsScope,
+      statsAnchor: calendarDay(u.statsAnchor),
+      statsHeatYear: (() => {
+        const n = Math.round(Number(u.statsHeatYear));
+        const max = new Date().getFullYear();
+        return Number.isInteger(n) && n >= 1971 && n <= max ? n : base.ui.statsHeatYear;
+      })(),
+      statsHeatHalf: ['h1', 'h2'].includes(u.statsHeatHalf) ? u.statsHeatHalf : base.ui.statsHeatHalf,
       statsBarDays: u.statsBarDays === 14 ? 14 : base.ui.statsBarDays,
       statsHeatWeeks: u.statsHeatWeeks === 52 ? 52 : base.ui.statsHeatWeeks,
       statsDonutRange: ['month', 'quarter', 'year'].includes(u.statsDonutRange) ? u.statsDonutRange : base.ui.statsDonutRange,

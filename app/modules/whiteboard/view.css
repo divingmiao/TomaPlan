@@ -325,6 +325,7 @@ body.wb-focus .wb-viewport {
   height: 1px;
   overflow: visible;
   pointer-events: none;
+  z-index: 1;
 }
 .wb-groups,
 .wb-nodes {
@@ -334,6 +335,8 @@ body.wb-focus .wb-viewport {
   width: 0;
   height: 0;
 }
+.wb-groups { z-index: 0; }
+.wb-nodes { z-index: 2; }
 
 .wb-node {
   position: absolute;

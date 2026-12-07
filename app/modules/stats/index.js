@@ -2,21 +2,22 @@
 import { el, clear, svg } from '../../core/dom.js';
 import { icon } from '../../core/icons.js';
 import {
-  dateKey, lastNDays, humanDuration, humanDurationShort, keyToTime,
+  dateKey, keyToTime, addDays, dayDiff, WEEK_CN,
+  humanDuration, humanDurationShort,
 } from '../../core/time.js';
-import {
-  todayStats, weekStats, totalStats, streakDays, minutesByDay, heatLevel,
-  tagStats, taskStats, slotStats, weekKeys,
-} from '../../core/selectors.js';
+import { tagStats, taskStats, slotStats, heatLevel, rangeReport } from '../../core/selectors.js';
 import weeklyView from '../weekly/index.js';
 
-// 热力图粒度：默认近半年（格子更大更好认），可切到近一年
-const HEAT_RANGES = {
-  26: '最近半年',
-  52: '最近一年',
+const SCOPES = ['day', 'week', 'month', 'quarter', 'year'];
+const SCOPE_META = {
+  day: { label: '日', unit: '天', step: 1 },
+  week: { label: '周', unit: '周', step: 7 },
+  month: { label: '月', unit: '月', step: 1 },
+  quarter: { label: '季', unit: '季', step: 3 },
+  year: { label: '年', unit: '年', step: 1 },
 };
 
-// 热力图五档：和 heatLevel 的 1–5 档一一对应，图例写这一档的下限。
+// 热力图图例：和 heatLevel 的 1–5 档一一对应。
 const HEAT_LEGEND = [
   { lv: 1, text: '1h', tip: '达到 1 小时（不足 1 小时也归入此档）' },
   { lv: 2, text: '2h', tip: '达到 2 小时' },
@@ -25,8 +26,7 @@ const HEAT_LEGEND = [
   { lv: 5, text: '6h', tip: '达到 6 小时（6 小时以上同色）' },
 ];
 
-// 连续色阶的锚点用原来的五档绿色：0 分钟保持中性底，1 分钟起进入第一档绿，
-// 之后在五档之间连续插值，不再只剩五个硬切颜色，也不会出现大块近白格。
+// 连续色阶锚点沿用已经验收过的五档绿色；0 分钟保持中性底。
 const HEAT_STOPS_LIGHT = ['#d8eed8', '#a8d8a9', '#6cb77c', '#357a4e', '#1f5534'];
 const HEAT_STOPS_DARK = ['#2d4a35', '#3f704b', '#559764', '#74bd84', '#9edbae'];
 const HEAT_ZERO = { light: '#eef3ec', dark: '#233128' };
@@ -57,11 +57,148 @@ function heatColor(minutes, dark) {
   return mixHex(stops[i], stops[i + 1], t - i - 1);
 }
 
-
-// 分类环图配色（最多 7 段，多出来的合并成「其他」）
 const DONUT_COLORS = ['#357a4e', '#7cc78f', '#b9d98a', '#e4cd8b', '#d99b8f', '#9aa9c9', '#c9d6c4'];
-const DONUT_RANGE_LABEL = { today: '今日', month: '本月', quarter: '本季', year: '今年' };
 
+function validKey(key) {
+  return typeof key === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(key) && Number.isFinite(keyToTime(key));
+}
+
+function startOfWeekTs(ts) {
+  const d = new Date(ts);
+  d.setHours(0, 0, 0, 0);
+  const dow = (d.getDay() + 6) % 7;
+  d.setDate(d.getDate() - dow);
+  return d.getTime();
+}
+
+function startOfPeriodTs(scope, ts) {
+  const d = new Date(ts);
+  d.setHours(0, 0, 0, 0);
+  if (scope === 'day') return d.getTime();
+  if (scope === 'week') return startOfWeekTs(d.getTime());
+  if (scope === 'month') return new Date(d.getFullYear(), d.getMonth(), 1).getTime();
+  if (scope === 'quarter') return new Date(d.getFullYear(), Math.floor(d.getMonth() / 3) * 3, 1).getTime();
+  return new Date(d.getFullYear(), 0, 1).getTime();
+}
+
+function nextPeriodStart(scope, start) {
+  const d = new Date(start);
+  if (scope === 'day') return addDays(start, 1);
+  if (scope === 'week') return addDays(start, 7);
+  if (scope === 'month') return new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime();
+  if (scope === 'quarter') return new Date(d.getFullYear(), Math.floor(d.getMonth() / 3) * 3 + 3, 1).getTime();
+  return new Date(d.getFullYear() + 1, 0, 1).getTime();
+}
+
+function periodOf(scope, anchorKey) {
+  const start = startOfPeriodTs(scope, keyToTime(anchorKey));
+  const end = nextPeriodStart(scope, start) - 1;
+  const now = Date.now();
+  const current = now >= start && now <= end;
+  const word = {
+    day: current ? '今日' : '当日',
+    week: current ? '本周' : '当周',
+    month: current ? '本月' : '当月',
+    quarter: current ? '本季' : '当季',
+    year: current ? '今年' : '当年',
+  }[scope];
+  return { start, end, current, word, label: periodLabel(scope, start, end) };
+}
+
+function fmtDayShort(ts) {
+  const d = new Date(ts);
+  return d.getMonth() + 1 + '月' + d.getDate() + '日';
+}
+
+function periodLabel(scope, start, end) {
+  const s = new Date(start);
+  const e = new Date(end);
+  if (scope === 'day') {
+    return s.getFullYear() + '年' + (s.getMonth() + 1) + '月' + s.getDate() + '日 · 周' + WEEK_CN[s.getDay()];
+  }
+  if (scope === 'week') {
+    const head = s.getFullYear() + '年';
+    if (s.getFullYear() === e.getFullYear() && s.getMonth() === e.getMonth()) {
+      return head + (s.getMonth() + 1) + '月' + s.getDate() + '日 – ' + e.getDate() + '日';
+    }
+    if (s.getFullYear() === e.getFullYear()) {
+      return head + (s.getMonth() + 1) + '月' + s.getDate() + '日 – ' + (e.getMonth() + 1) + '月' + e.getDate() + '日';
+    }
+    return s.getFullYear() + '年' + (s.getMonth() + 1) + '月' + s.getDate() + '日 – '
+      + e.getFullYear() + '年' + (e.getMonth() + 1) + '月' + e.getDate() + '日';
+  }
+  if (scope === 'month') return s.getFullYear() + '年' + (s.getMonth() + 1) + '月';
+  if (scope === 'quarter') {
+    return s.getFullYear() + '年 第' + (Math.floor(s.getMonth() / 3) + 1) + '季度 · '
+      + (s.getMonth() + 1) + '–' + (e.getMonth() + 1) + '月';
+  }
+  return s.getFullYear() + '年';
+}
+
+function previousRange(scope, range, now) {
+  const prevEndAnchor = dateKey(addDays(range.start, -1));
+  const prev = periodOf(scope, prevEndAnchor);
+  const elapsed = Math.max(0, Math.min(range.end, now) - range.start);
+  return {
+    start: prev.start,
+    end: range.current ? Math.min(prev.end, prev.start + elapsed) : prev.end,
+    label: prev.label,
+  };
+}
+
+function summarize(data, start, end) {
+  let minutes = 0;
+  let completed = 0;
+  let aborted = 0;
+  const days = new Set();
+  for (const s of data.sessions || []) {
+    if (s.kind !== 'focus') continue;
+    if (s.start < start || s.start > end) continue;
+    minutes += s.min || 0;
+    if (s.completed) completed++;
+    else aborted++;
+    days.add(dateKey(s.start));
+  }
+  const totalSessions = completed + aborted;
+  return {
+    minutes,
+    completed,
+    aborted,
+    totalSessions,
+    activeDays: days.size,
+    rate: totalSessions ? Math.round((completed / totalSessions) * 100) : 0,
+  };
+}
+
+function deltaOf(cur, prev, type, current, hasCur, hasPrev) {
+  if (!hasCur && !hasPrev) return { text: '—', tone: '' };
+  if (!hasPrev) return { text: '上期无记录', tone: 'up' };
+  const diff = cur - prev;
+  const sign = diff > 0 ? '+' : diff < 0 ? '-' : '';
+  const abs = Math.abs(diff);
+  let text = '';
+  if (type === 'min') text = sign + humanDurationShort(abs);
+  else if (type === 'count') text = sign + abs + ' 个';
+  else if (type === 'rate') text = sign + Math.round(abs) + ' 个百分点';
+  else text = sign + abs + ' 天';
+  if (!diff) text = '持平';
+  return {
+    text: (current ? '较上期同期 ' : '较上期 ') + text,
+    tone: diff > 0 ? 'up' : diff < 0 ? 'down' : '',
+  };
+}
+
+function buildYears(data, selected) {
+  const years = new Set();
+  const nowYear = new Date().getFullYear();
+  for (let y = nowYear; y >= nowYear - 4; y--) years.add(y);
+  for (const s of data.sessions || []) {
+    if (s.kind !== 'focus' || !Number.isFinite(s.start)) continue;
+    years.add(new Date(s.start).getFullYear());
+  }
+  if (selected) years.add(selected);
+  return Array.from(years).filter(y => y > 1970).sort((a, b) => b - a);
+}
 
 export default {
   id: 'stats',
@@ -72,78 +209,80 @@ export default {
   styles: ['./modules/stats/view.css', './modules/weekly/view.css'],
 
   mount(root, ctx) {
-    let barDays = Number(ctx.ui.get('statsBarDays', 7)) === 14 ? 14 : 7;
-    let heatWeeks = Number(ctx.ui.get('statsHeatWeeks', 26)) === 52 ? 52 : 26;
-    let donutRange = ['today', 'month', 'quarter', 'year'].includes(ctx.ui.get('statsDonutRange', 'month'))
-      ? ctx.ui.get('statsDonutRange', 'month') : 'month';
+    const todayKey = dateKey();
+    const todayTs = keyToTime(todayKey);
+    let scope = SCOPES.includes(ctx.ui.get('statsScope', 'week')) ? ctx.ui.get('statsScope', 'week') : 'week';
+    let anchor = validKey(ctx.ui.get('statsAnchor', '')) ? ctx.ui.get('statsAnchor', '') : todayKey;
+    if (!validKey(anchor) || keyToTime(anchor) > todayTs) anchor = todayKey;
+
     let donutGroup = ['tag', 'task'].includes(ctx.ui.get('statsDonutGroup', 'tag'))
       ? ctx.ui.get('statsDonutGroup', 'tag') : 'tag';
-    let slotRange = ['today', 'week'].includes(ctx.ui.get('statsSlotRange', 'week'))
-      ? ctx.ui.get('statsSlotRange', 'week') : 'week';
-    let distRange = ['all', 'week', 'month', 'quarter', 'year'].includes(ctx.ui.get('statsDistRange', 'all'))
-      ? ctx.ui.get('statsDistRange', 'all') : 'all';
-    let statsView = ['data', 'review'].includes(ctx.ui.get('statsView', 'data'))
-      ? ctx.ui.get('statsView', 'data') : 'data';
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentHalf = now.getMonth() < 6 ? 'h1' : 'h2';
+    let heatYear = Number(ctx.ui.get('statsHeatYear', 0)) || new Date(keyToTime(anchor)).getFullYear();
+    if (!Number.isFinite(heatYear) || heatYear < 1971) heatYear = currentYear;
+    if (heatYear > currentYear) heatYear = currentYear;
+    let heatHalf = ['h1', 'h2'].includes(ctx.ui.get('statsHeatHalf', ''))
+      ? ctx.ui.get('statsHeatHalf', '') : currentHalf;
     let tagFilter = String(ctx.ui.get('statsTagFilter', '') || '').slice(0, 12);
     let taskFilter = String(ctx.ui.get('statsTaskFilter', '') || '').slice(0, 120);
+    let filterOpen = !!(tagFilter || taskFilter);
     const NONE = '__none__';
 
     const page = el('div', { class: 'page stats-page' });
     const dataPane = el('div', { class: 'stats-pane stats-data-pane', 'data-ref': 'dataPane' });
-    const reviewPane = el('div', { class: 'stats-pane stats-review-pane', 'data-ref': 'reviewPane', hidden: true });
     root.append(page);
+
+    const filterCard = el('div', { class: 'stats-filter card', 'data-ref': 'filterCard', hidden: !filterOpen }, [
+      el('span', { class: 'stats-filter-label', text: '筛选' }),
+      el('select', { class: 'select stats-filter-select', 'data-ref': 'filterTag', title: '按标签筛选统计' }),
+      el('select', { class: 'select stats-filter-select stats-filter-task', 'data-ref': 'filterTask', title: '按任务筛选统计' }),
+      el('button', {
+        class: 'btn btn-ghost btn-sm stats-filter-clear',
+        'data-ref': 'filterClear',
+        text: '清除',
+        title: '恢复全部记录',
+      }),
+      el('span', { class: 'stats-filter-hint', 'data-ref': 'filterHint' }),
+    ]);
+
     page.append(
-      el('header', { class: 'page-head page-head-row' }, [
+      el('header', { class: 'page-head page-head-row stats-head' }, [
         el('div', {}, [
           el('h1', { text: '统计' }),
-          el('p', { text: '日常看数据，阶段看回顾。' }),
+          el('p', { text: '先看全年节奏，再按日 / 周 / 月 / 季 / 年向下看。' }),
         ]),
-        el('div', { class: 'seg stats-view-tabs', 'data-ref': 'viewTabs' }, [
-          el('button', { dataset: { view: 'data' }, text: '数据统计' }),
-          el('button', { dataset: { view: 'review' }, text: '阶段回顾' }),
+        el('div', { class: 'stats-head-tools' }, [
+          el('button', {
+            class: 'btn btn-ghost btn-sm stats-filter-toggle',
+            'data-ref': 'filterToggle',
+            title: '按标签或任务筛选',
+          }, [
+            el('span', { text: '筛选' }),
+            el('span', { class: 'stats-filter-count', 'data-ref': 'filterCount' }),
+          ]),
+          el('button', {
+            class: 'btn btn-ghost btn-sm stats-review-jump',
+            'data-ref': 'reviewJump',
+            text: '阶段回顾 ↓',
+            title: '跳到这一阶段的回顾',
+          }),
         ]),
       ]),
       dataPane,
-      reviewPane,
     );
+
     dataPane.append(
-      el('div', { class: 'stats-filter card' }, [
-        el('span', { class: 'stats-filter-label', text: '筛选' }),
-        el('select', { class: 'select stats-filter-select', 'data-ref': 'filterTag', title: '按标签筛选统计' }),
-        el('select', { class: 'select stats-filter-select stats-filter-task', 'data-ref': 'filterTask', title: '按任务筛选统计' }),
-        el('button', {
-          class: 'btn btn-ghost btn-sm stats-filter-clear',
-          'data-ref': 'filterClear',
-          text: '清除筛选',
-          title: '恢复全部记录',
-        }),
-        el('span', { class: 'stats-filter-hint', 'data-ref': 'filterHint' }),
-      ]),
+      filterCard,
 
-      el('div', { class: 'stat-cards' }, [
-        statCard('today', '今日专注', '分钟', icon('clock')),
-        statCard('week', '本周专注', '分钟', icon('calendar')),
-        statCard('count', '完成番茄', '个', icon('target')),
-        statCard('streak', '连续专注', '天', icon('spark')),
-      ]),
-
-      el('div', { class: 'card card-pad chart-card' }, [
-        el('div', { class: 'card-head' }, [
-          el('h3', { class: 'card-title' }, [el('span', { html: icon('chart') }), el('span', { text: '每日专注时长' })]),
-          el('div', { class: 'seg', 'data-ref': 'range' }, [
-            el('button', { dataset: { d: '7' }, text: '近 7 天' }),
-            el('button', { dataset: { d: '14' }, text: '近 14 天' }),
-          ]),
-        ]),
-        el('div', { class: 'bars', 'data-ref': 'bars' }),
-      ]),
-
-      el('div', { class: 'card card-pad heat-card' }, [
-        el('div', { class: 'card-head' }, [
+      el('div', { class: 'card card-pad heat-card stats-heat-card' }, [
+        el('div', { class: 'card-head heat-head' }, [
           el('h3', { class: 'card-title' }, [el('span', { html: icon('calendar') }), el('span', { text: '专注热力图' })]),
-          el('div', { class: 'seg', 'data-ref': 'heatRange' }, [
-            el('button', { dataset: { w: '26' }, text: '近半年' }),
-            el('button', { dataset: { w: '52' }, text: '近一年' }),
+          el('select', { class: 'select stats-year-select', 'data-ref': 'heatYear', title: '查看某一年上半年 / 下半年的热力图' }),
+          el('div', { class: 'seg seg-sm stats-heat-half', 'data-ref': 'heatHalf' }, [
+            el('button', { dataset: { half: 'h1' }, text: '上半年' }),
+            el('button', { dataset: { half: 'h2' }, text: '下半年' }),
           ]),
           el('span', { class: 'card-sub', 'data-ref': 'heatSum', text: '' }),
         ]),
@@ -158,7 +297,46 @@ export default {
           el('span', { class: 'heat-legend-note', text: '少' }),
           el('i', { class: 'heat-legend-bar', title: '颜色越深，专注时间越长' }),
           el('span', { class: 'heat-legend-note', text: '多' }),
+          el('span', { class: 'heat-legend-hint', text: '点格子可下钻到当天' }),
         ]),
+      ]),
+
+      el('div', { class: 'stats-scope card' }, [
+        el('div', { class: 'seg stats-scope-seg', 'data-ref': 'scopeSeg' }, [
+          el('button', { dataset: { sc: 'day' }, text: '日' }),
+          el('button', { dataset: { sc: 'week' }, text: '周' }),
+          el('button', { dataset: { sc: 'month' }, text: '月' }),
+          el('button', { dataset: { sc: 'quarter' }, text: '季' }),
+          el('button', { dataset: { sc: 'year' }, text: '年' }),
+        ]),
+        el('div', { class: 'stats-period-nav' }, [
+          el('button', { class: 'stats-period-btn', 'data-ref': 'periodPrev', title: '上一段', text: '‹' }),
+          el('strong', { class: 'stats-period-label', 'data-ref': 'periodLabel', text: '' }),
+          el('button', { class: 'stats-period-btn', 'data-ref': 'periodNext', title: '下一段', text: '›' }),
+          el('button', { class: 'btn btn-ghost btn-sm stats-today-btn', 'data-ref': 'todayBtn', text: '回到今天' }),
+        ]),
+        el('span', { class: 'stats-scope-note', text: '下方数据都跟随这个范围' }),
+      ]),
+
+      el('div', { class: 'stat-cards stats-kpis' }, [
+        kpiCard('kpiMin', '专注时长', '分钟', icon('clock')),
+        kpiCard('kpiCount', '完成番茄', '个', icon('target')),
+        kpiCard('kpiRate', '完成率', '%', icon('check')),
+        kpiCard('kpiDays', '有记录天数', '天', icon('calendar')),
+      ]),
+
+      el('div', { class: 'stats-insight', 'data-ref': 'insight' }, [
+        el('span', { class: 'stats-insight-ico', html: icon('spark') }),
+        el('span', { class: 'stats-insight-text', 'data-ref': 'insightText', text: '' }),
+      ]),
+
+      el('div', { class: 'card card-pad chart-card trend-card' }, [
+        el('div', { class: 'card-head' }, [
+          el('h3', { class: 'card-title' }, [el('span', { html: icon('chart') }), el('span', { text: '专注趋势' })]),
+          el('span', { class: 'card-sub stats-trend-unit', 'data-ref': 'trendUnit', text: '' }),
+          el('span', { class: 'card-sub stats-trend-meta', 'data-ref': 'trendMeta', text: '' }),
+        ]),
+        el('div', { class: 'bars stats-bars', 'data-ref': 'bars' }),
       ]),
 
       el('div', { class: 'stats-duo' }, [
@@ -168,12 +346,6 @@ export default {
             el('div', { class: 'seg seg-sm', 'data-ref': 'donutGroup' }, [
               el('button', { dataset: { gp: 'tag' }, text: '按标签' }),
               el('button', { dataset: { gp: 'task' }, text: '按任务' }),
-            ]),
-            el('div', { class: 'seg', 'data-ref': 'donutRange' }, [
-              el('button', { dataset: { rg: 'today' }, text: '今日' }),
-              el('button', { dataset: { rg: 'month' }, text: '本月' }),
-              el('button', { dataset: { rg: 'quarter' }, text: '本季' }),
-              el('button', { dataset: { rg: 'year' }, text: '今年' }),
             ]),
           ]),
           el('div', { class: 'donut-wrap' }, [
@@ -185,10 +357,7 @@ export default {
         el('div', { class: 'card card-pad slot-card' }, [
           el('div', { class: 'card-head' }, [
             el('h3', { class: 'card-title' }, [el('span', { html: icon('clock') }), el('span', { text: '时段分布' })]),
-            el('div', { class: 'seg', 'data-ref': 'slotRange' }, [
-              el('button', { dataset: { rg: 'today' }, text: '今天' }),
-              el('button', { dataset: { rg: 'week' }, text: '本周' }),
-            ]),
+            el('span', { class: 'card-sub', 'data-ref': 'slotSub', text: '' }),
           ]),
           el('div', { class: 'slot-list', 'data-ref': 'slots' }),
           el('p', { class: 'slot-insight', 'data-ref': 'slotInsight', text: '' }),
@@ -198,53 +367,70 @@ export default {
       el('div', { class: 'card card-pad dist-card' }, [
         el('div', { class: 'card-head' }, [
           el('h3', { class: 'card-title' }, [el('span', { html: icon('target') }), el('span', { text: '任务时间分布' })]),
-          el('div', { class: 'seg', 'data-ref': 'distRange' }, [
-            el('button', { dataset: { rg: 'all' }, text: '全部', title: '全部时间' }),
-            el('button', { dataset: { rg: 'week' }, text: '本周', title: '本周' }),
-            el('button', { dataset: { rg: 'month' }, text: '本月', title: '本月' }),
-            el('button', { dataset: { rg: 'quarter' }, text: '本季度', title: '本季度' }),
-            el('button', { dataset: { rg: 'year' }, text: '本年', title: '本年' }),
-          ]),
-          el('span', { class: 'card-sub', 'data-ref': 'total', text: '' }),
+          el('span', { class: 'card-sub', 'data-ref': 'distTotal', text: '' }),
         ]),
         el('div', { class: 'dist-list', 'data-ref': 'dist' }),
       ]),
+
+      el('div', { class: 'card card-pad year-compare-card', 'data-ref': 'yearCompare', hidden: true }, [
+        el('div', { class: 'card-head' }, [
+          el('h3', { class: 'card-title' }, [el('span', { html: icon('calendar') }), el('span', { text: '历年对比' })]),
+          el('span', { class: 'card-sub', text: '近 5 年 · 点年份切换' }),
+        ]),
+        el('div', { class: 'year-compare-list', 'data-ref': 'yearList' }),
+      ]),
+
+      el('div', { class: 'stats-review-host', 'data-ref': 'reviewHost' }),
     );
 
     const refs = {
-      viewTabs: root.querySelector('[data-ref="viewTabs"]'),
       dataPane,
-      reviewPane,
+      filterCard,
+      filterToggle: root.querySelector('[data-ref="filterToggle"]'),
+      reviewJump: root.querySelector('[data-ref="reviewJump"]'),
+      reviewHost: root.querySelector('[data-ref="reviewHost"]'),
+      filterCount: root.querySelector('[data-ref="filterCount"]'),
       filterTag: root.querySelector('[data-ref="filterTag"]'),
       filterTask: root.querySelector('[data-ref="filterTask"]'),
       filterClear: root.querySelector('[data-ref="filterClear"]'),
       filterHint: root.querySelector('[data-ref="filterHint"]'),
-      today: root.querySelector('[data-ref="today"]'),
-      week: root.querySelector('[data-ref="week"]'),
-      count: root.querySelector('[data-ref="count"]'),
-      streak: root.querySelector('[data-ref="streak"]'),
-      range: root.querySelector('[data-ref="range"]'),
-      bars: root.querySelector('[data-ref="bars"]'),
-      heat: root.querySelector('[data-ref="heat"]'),
+      heatYear: root.querySelector('[data-ref="heatYear"]'),
+      heatHalf: root.querySelector('[data-ref="heatHalf"]'),
       heatDays: root.querySelector('[data-ref="heatDays"]'),
       heatMonths: root.querySelector('[data-ref="heatMonths"]'),
+      heat: root.querySelector('[data-ref="heat"]'),
       heatSum: root.querySelector('[data-ref="heatSum"]'),
-      heatRange: root.querySelector('[data-ref="heatRange"]'),
-      dist: root.querySelector('[data-ref="dist"]'),
-      total: root.querySelector('[data-ref="total"]'),
-      distRange: root.querySelector('[data-ref="distRange"]'),
-      donutRange: root.querySelector('[data-ref="donutRange"]'),
+      scopeSeg: root.querySelector('[data-ref="scopeSeg"]'),
+      periodPrev: root.querySelector('[data-ref="periodPrev"]'),
+      periodNext: root.querySelector('[data-ref="periodNext"]'),
+      periodLabel: root.querySelector('[data-ref="periodLabel"]'),
+      todayBtn: root.querySelector('[data-ref="todayBtn"]'),
+      kpiMin: root.querySelector('[data-ref="kpiMin"]'),
+      kpiMinSub: root.querySelector('[data-ref="kpiMinSub"]'),
+      kpiCount: root.querySelector('[data-ref="kpiCount"]'),
+      kpiCountSub: root.querySelector('[data-ref="kpiCountSub"]'),
+      kpiRate: root.querySelector('[data-ref="kpiRate"]'),
+      kpiRateSub: root.querySelector('[data-ref="kpiRateSub"]'),
+      kpiDays: root.querySelector('[data-ref="kpiDays"]'),
+      kpiDaysSub: root.querySelector('[data-ref="kpiDaysSub"]'),
+      kpiLabels: Array.from(root.querySelectorAll('[data-ref="kpiLabel"]')),
+      insightText: root.querySelector('[data-ref="insightText"]'),
+      bars: root.querySelector('[data-ref="bars"]'),
+      trendUnit: root.querySelector('[data-ref="trendUnit"]'),
+      trendMeta: root.querySelector('[data-ref="trendMeta"]'),
       donutGroup: root.querySelector('[data-ref="donutGroup"]'),
       donutTitle: root.querySelector('[data-ref="donutTitle"]'),
       donutRing: root.querySelector('[data-ref="donutRing"]'),
       donutLegend: root.querySelector('[data-ref="donutLegend"]'),
-      slotRange: root.querySelector('[data-ref="slotRange"]'),
+      slotSub: root.querySelector('[data-ref="slotSub"]'),
       slots: root.querySelector('[data-ref="slots"]'),
       slotInsight: root.querySelector('[data-ref="slotInsight"]'),
+      distTotal: root.querySelector('[data-ref="distTotal"]'),
+      dist: root.querySelector('[data-ref="dist"]'),
+      yearCompare: root.querySelector('[data-ref="yearCompare"]'),
+      yearList: root.querySelector('[data-ref="yearList"]'),
     };
 
-    // 统计页重绘只换局部内容，但浏览器偶发会重新挑滚动锚点；
-    // 所有分段/筛选操作都把原 scrollTop 锁回去，避免用户点一下页面就自己动。
     const scrollHost = root.closest('#page-host');
     function keepScroll(fn) {
       if (!scrollHost) { fn(); return; }
@@ -256,98 +442,135 @@ export default {
       });
     }
 
-    // 统计与阶段回顾共用一个导航页：数据看图表，回顾看一段时间的人和植物。
-    // 回顾视图按需挂载，没切过去时不重复算一遍报告。
-    let reviewMounted = false;
-    function ensureReview() {
-      if (reviewMounted) return;
-      reviewMounted = true;
-      weeklyView.mount(reviewPane, ctx, { embedded: true });
-    }
-    function syncView(top) {
-      const review = statsView === 'review';
-      refs.dataPane.hidden = review;
-      refs.reviewPane.hidden = !review;
-      for (const b of refs.viewTabs.children) b.classList.toggle('is-active', b.dataset.view === statsView);
-      if (review) ensureReview();
-      if (top && scrollHost) {
-        scrollHost.scrollTop = 0;
-        requestAnimationFrame(() => { if (scrollHost.isConnected) scrollHost.scrollTop = 0; });
-      }
-    }
-    refs.viewTabs.addEventListener('click', (e) => {
-      const btn = e.target instanceof Element ? e.target.closest('button[data-view]') : null;
-      if (!btn) return;
-      const next = btn.dataset.view === 'review' ? 'review' : 'data';
-      if (next === statsView) return;
-      statsView = next;
-      ctx.ui.set({ statsView });
-      syncView(true);
+    let reviewCtl = null;
+    let reviewReport = null;
+    let reviewDelta = null;
+
+    refs.reviewJump.addEventListener('click', () => {
+      if (refs.reviewHost) refs.reviewHost.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
 
-    // 点击分段按钮时不把焦点交给按钮：按钮若刚好贴着滚动容器上沿，
-    // 浏览器会为了显示焦点自动把页面往下顶几像素，造成“点一下页面就动”的错觉。
-    // 键盘 Tab 仍可正常聚焦，鼠标点击的 click 事件也不受影响。
     for (const seg of root.querySelectorAll('.seg')) {
       seg.addEventListener('mousedown', (e) => {
         if (e.target instanceof Element && e.target.closest('button')) e.preventDefault();
       });
     }
 
-    refs.donutRange.addEventListener('click', (e) => {
-      const btn = e.target instanceof Element ? e.target.closest('button[data-rg]') : null;
+    function commitScope(nextScope, nextAnchor) {
+      const s = SCOPES.includes(nextScope) ? nextScope : 'week';
+      let a = validKey(nextAnchor) ? nextAnchor : todayKey;
+      if (keyToTime(a) > todayTs) a = todayKey;
+      if (s === scope && a === anchor) return;
+      scope = s;
+      anchor = a;
+      const patch = { statsScope: scope, statsAnchor: anchor };
+      if (s === 'year') {
+        const y = new Date(keyToTime(a)).getFullYear();
+        if (y !== heatYear) {
+          heatYear = y;
+          patch.statsHeatYear = heatYear;
+        }
+      }
+      keepScroll(() => ctx.ui.set(patch));
+    }
+
+    refs.scopeSeg.addEventListener('click', (e) => {
+      const btn = e.target instanceof Element ? e.target.closest('button[data-sc]') : null;
       if (!btn) return;
-      donutRange = btn.dataset.rg;
-      keepScroll(() => ctx.ui.set({ statsDonutRange: donutRange }));
+      commitScope(btn.dataset.sc, anchor);
+    });
+
+    refs.periodPrev.addEventListener('click', () => {
+      const range = periodOf(scope, anchor);
+      commitScope(scope, dateKey(addDays(range.start, -1)));
+    });
+
+    refs.periodNext.addEventListener('click', () => {
+      const range = periodOf(scope, anchor);
+      const nextStart = nextPeriodStart(scope, range.start);
+      if (nextStart > Date.now()) return;
+      commitScope(scope, dateKey(nextStart));
+    });
+
+    refs.todayBtn.addEventListener('click', () => {
+      const y = new Date().getFullYear();
+      const half = new Date().getMonth() < 6 ? 'h1' : 'h2';
+      if (heatYear !== y || heatHalf !== half) {
+        heatYear = y;
+        heatHalf = half;
+        ctx.ui.set({ statsHeatYear: heatYear, statsHeatHalf: heatHalf });
+      }
+      commitScope(scope, todayKey);
+    });
+
+    refs.heatYear.addEventListener('change', () => {
+      const y = Number(refs.heatYear.value);
+      if (!Number.isFinite(y) || y === heatYear) return;
+      heatYear = y;
+      keepScroll(() => {
+        ctx.ui.set({ statsHeatYear: heatYear });
+        render();
+      });
+    });
+
+    refs.heatHalf.addEventListener('click', (e) => {
+      const btn = e.target instanceof Element ? e.target.closest('button[data-half]') : null;
+      if (!btn || btn.dataset.half === heatHalf) return;
+      heatHalf = btn.dataset.half;
+      keepScroll(() => {
+        ctx.ui.set({ statsHeatHalf: heatHalf });
+        render();
+      });
+    });
+
+    refs.heat.addEventListener('click', (e) => {
+      const cell = e.target instanceof Element ? e.target.closest('.heat-cell[data-key]') : null;
+      if (!cell || cell.classList.contains('is-future')) return;
+      commitScope('day', cell.dataset.key);
     });
 
     refs.donutGroup.addEventListener('click', (e) => {
       const btn = e.target instanceof Element ? e.target.closest('button[data-gp]') : null;
-      if (!btn) return;
+      if (!btn || btn.dataset.gp === donutGroup) return;
       donutGroup = btn.dataset.gp;
       keepScroll(() => ctx.ui.set({ statsDonutGroup: donutGroup }));
     });
 
-    refs.slotRange.addEventListener('click', (e) => {
-      const btn = e.target instanceof Element ? e.target.closest('button[data-rg]') : null;
-      if (!btn) return;
-      slotRange = btn.dataset.rg;
-      keepScroll(() => ctx.ui.set({ statsSlotRange: slotRange }));
+    refs.yearList.addEventListener('click', (e) => {
+      const row = e.target instanceof Element ? e.target.closest('[data-year]') : null;
+      if (!row) return;
+      commitScope('year', row.dataset.year + '-01-01');
     });
 
-    refs.distRange.addEventListener('click', (e) => {
-      const btn = e.target instanceof Element ? e.target.closest('button[data-rg]') : null;
-      if (!btn) return;
-      distRange = btn.dataset.rg;
-      keepScroll(() => ctx.ui.set({ statsDistRange: distRange }));
-    });
+    function applyFilterVisibility() {
+      refs.filterCard.hidden = !filterOpen;
+      const n = (tagFilter ? 1 : 0) + (taskFilter ? 1 : 0);
+      refs.filterCount.textContent = n ? String(n) : '';
+      refs.filterToggle.classList.toggle('is-on', filterOpen || n > 0);
+      refs.filterToggle.setAttribute('aria-expanded', filterOpen ? 'true' : 'false');
+    }
 
-    refs.heatRange.addEventListener('click', (e) => {
-      const btn = e.target instanceof Element ? e.target.closest('button[data-w]') : null;
-      if (!btn) return;
-      heatWeeks = Number(btn.dataset.w);
-      keepScroll(() => ctx.ui.set({ statsHeatWeeks: heatWeeks }));
-    });
-
-    refs.range.addEventListener('click', (e) => {
-      const btn = e.target instanceof Element ? e.target.closest('button[data-d]') : null;
-      if (!btn) return;
-      barDays = Number(btn.dataset.d);
-      keepScroll(() => ctx.ui.set({ statsBarDays: barDays }));
+    refs.filterToggle.addEventListener('click', () => {
+      filterOpen = !filterOpen;
+      applyFilterVisibility();
     });
 
     refs.filterTag.addEventListener('change', () => {
       tagFilter = refs.filterTag.value || '';
+      filterOpen = true;
       keepScroll(() => {
         ctx.ui.set({ statsTagFilter: tagFilter });
+        applyFilterVisibility();
         render();
       });
     });
 
     refs.filterTask.addEventListener('change', () => {
       taskFilter = refs.filterTask.value || '';
+      filterOpen = true;
       keepScroll(() => {
         ctx.ui.set({ statsTaskFilter: taskFilter });
+        applyFilterVisibility();
         render();
       });
     });
@@ -358,6 +581,7 @@ export default {
       taskFilter = '';
       keepScroll(() => {
         ctx.ui.set({ statsTagFilter: '', statsTaskFilter: '' });
+        applyFilterVisibility();
         render();
       });
     });
@@ -373,7 +597,6 @@ export default {
       return s.tag || (task && task.tag) || '未指定';
     }
 
-    /** 只过滤专注段；休息段不参与统计，保留不影响任何数字 */
     function filteredData(data) {
       if (!tagFilter && !taskFilter) return data;
       const taskById = new Map((data.tasks || []).map(t => [t.id, t]));
@@ -399,7 +622,6 @@ export default {
     function fillFilterOptions(data) {
       const tagRows = tagStats(data, 0).tags;
       const taskRows = taskStats(data, 0).tasks;
-
       const tags = tagRows.map(x => x.tag).filter(x => x !== '未指定');
       const tasks = taskRows.map(x => x.task).filter(x => x !== '未指定任务');
 
@@ -425,151 +647,331 @@ export default {
       if (tagFilter) bits.push('标签：' + (tagFilter === NONE ? '未指定' : tagFilter));
       if (taskFilter) bits.push('任务：' + (taskFilter === NONE ? '未指定' : taskFilter));
       refs.filterHint.textContent = bits.length
-        ? '当前只统计 ' + bits.join(' · ') + ' 的专注记录'
-        : '按标签或任务看整页数据；只影响统计页，不改动记录';
+        ? '只统计 ' + bits.join(' · ') + ' 的专注记录'
+        : '只影响统计页，不改动记录';
       refs.filterClear.disabled = !bits.length;
       refs.filterTask.classList.toggle('is-active', !!taskFilter);
       refs.filterTag.classList.toggle('is-active', !!tagFilter);
     }
 
+    function fillYearOptions(data) {
+      const selected = heatYear;
+      const years = buildYears(data, selected);
+      clear(refs.heatYear);
+      for (const y of years) refs.heatYear.append(option(String(y), y + ' 年'));
+      if (!years.includes(selected)) refs.heatYear.append(option(String(selected), selected + ' 年'));
+      refs.heatYear.value = String(selected);
+    }
+
+    function mountReview() {
+      if (reviewCtl) return;
+      reviewCtl = weeklyView.mount(refs.reviewHost, ctx, {
+        embedded: true,
+        reviewOnly: true,
+        getReport: () => reviewReport,
+        getDelta: () => reviewDelta,
+        getData: () => filteredData(ctx.data),
+      });
+    }
+
     function render() {
       fillFilterOptions(ctx.data);
+      applyFilterVisibility();
       const data = filteredData(ctx.data);
-      const t = todayStats(data);
-      const w = weekStats(data);
-      const all = totalStats(data);
+      const range = periodOf(scope, anchor);
+      const prev = previousRange(scope, range, Date.now());
+      const cur = summarize(data, range.start, range.end);
+      const before = summarize(data, prev.start, prev.end);
 
-      refs.today.textContent = String(t.minutes);
-      refs.week.textContent = String(w.minutes);
-      refs.count.textContent = String(all.count);
-      refs.streak.textContent = String(streakDays(data));
+      fillYearOptions(ctx.data);
+      renderHeat(data, range);
+      renderPeriod(range);
+      renderKpis(cur, before, range);
+      renderInsight(data, cur, before, range);
+      renderTrend(data, range);
+      renderDonut(data, range);
+      renderSlots(data, range);
+      renderDist(data, range);
+      renderYearCompare(data, range);
 
-      for (const b of refs.range.children) b.classList.toggle('is-active', Number(b.dataset.d) === barDays);
-
-      renderBars(data);
-      renderHeat(data);
-      renderDonut(data);
-      renderSlots(data);
-      renderDist(data);
+      reviewReport = rangeReport(data, dateKey(range.start), dateKey(range.end), {
+        kind: scope,
+        label: range.label,
+      });
+      reviewDelta = {
+        deltaPct: before.minutes ? Math.round(((cur.minutes - before.minutes) / before.minutes) * 100) : null,
+        prevMinutes: before.minutes,
+      };
+      if (!reviewCtl) mountReview();
+      else reviewCtl.refresh();
     }
 
-    function renderBars(data) {
-      const { keys, map } = minutesByDay(data, dateKey(), barDays);
-      const values = keys.map(k => map.get(k) || 0);
-      const max = Math.max(60, ...values);
+    function renderHeat(data, range) {
+      const year = heatYear;
+      const halfLabel = heatHalf === 'h1' ? '上半年' : '下半年';
+      const first = keyToTime(year + (heatHalf === 'h1' ? '-01-01' : '-07-01'));
+      const last = keyToTime(year + (heatHalf === 'h1' ? '-06-30' : '-12-31'));
+      const gridStart = startOfWeekTs(first);
+      const gridEnd = addDays(startOfWeekTs(last), 6);
+      const cols = Math.floor(dayDiff(dateKey(gridStart), dateKey(gridEnd)) / 7) + 1;
 
-      clear(refs.bars);
-      const total = values.reduce((a, b) => a + b, 0);
-      for (let i = 0; i < keys.length; i++) {
-        const min = values[i];
-        const h = Math.max(min ? 4 : 2, Math.round((min / max) * 100));
-        const isToday = keys[i] === dateKey();
-        refs.bars.append(el('div', { class: 'bar-col' + (isToday ? ' is-today' : ''), title: keys[i] + '：' + humanDuration(min) }, [
-          el('span', { class: 'bar-value', text: min ? humanDurationShort(min) : '' }),
-          el('div', { class: 'bar-track' }, [
-            el('div', { class: 'bar-fill' + (min ? '' : ' is-empty'), style: 'height:' + h + '%' }),
-          ]),
-          el('span', { class: 'bar-label', text: barDays <= 7 ? '周' + ['日', '一', '二', '三', '四', '五', '六'][new Date(keys[i].replace(/-/g, '/')).getDay()] : keys[i].slice(5).replace('-', '/') }),
-        ]));
+      for (const b of refs.heatHalf.children) {
+        const active = b.dataset.half === heatHalf;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', active ? 'true' : 'false');
       }
-      if (!total) {
-        refs.bars.append(el('span', { class: 'bars-hint', text: '这 ' + barDays + ' 天还没有专注记录' }));
-      }
-    }
-
-    function renderHeat(data) {
-      const todayKey = dateKey();
-      const heatLabel = HEAT_RANGES[heatWeeks] || HEAT_RANGES[26];
-      const totalDays = heatWeeks * 7;
-      const keys = lastNDays(totalDays, todayKey);
-
-      // 对齐周一起始：算出起始日期需要前补几天
-      const firstDow = new Date(keys[0].replace(/-/g, '/')).getDay(); // 0=周日
-      const lead = (firstDow + 6) % 7; // 周日->6，周一->0
-      const padded = [];
-      for (let i = 0; i < lead; i++) padded.push(null);
-      for (const k of keys) padded.push(k);
 
       const map = new Map();
-      for (const s of data.sessions) {
-        if (s.kind !== 'focus') continue;
+      for (const s of data.sessions || []) {
+        if (s.kind !== 'focus' || !Number.isFinite(s.start)) continue;
         const k = dateKey(s.start);
-        map.set(k, (map.get(k) || 0) + s.min);
+        map.set(k, (map.get(k) || 0) + (s.min || 0));
       }
 
       clear(refs.heat);
       clear(refs.heatDays);
       clear(refs.heatMonths);
-      // 每列一周，7 行（周一→周日），由 CSS 的 grid-auto-flow: column 完成排布
-      const cols = Math.ceil(padded.length / 7);
 
-      // 左侧星期标签（只在周一/三/五/日写字，避免挤）
       const DOW_LABEL = ['一', '', '三', '', '五', '', '日'];
       DOW_LABEL.forEach((t, i) => {
         refs.heatDays.append(el('span', { class: 'heat-day' + (i === 0 || i === 6 ? ' is-edge' : ''), text: t }));
       });
 
-      // 顶部月份标签：每列取第一个有日期的格子，月份变了且间距够才写字
+      const columns = [];
       let lastMonth = '';
       let lastLabelCol = -9;
       for (let c = 0; c < cols; c++) {
+        const keys = [];
         let label = '';
         for (let r = 0; r < 7; r++) {
-          const k = padded[c * 7 + r];
-          if (!k) continue;
-          const m = String(Number(k.slice(5, 7)));
+          const ts = addDays(gridStart, c * 7 + r);
+          const k = dateKey(ts);
+          keys.push(ts >= first && ts <= last ? k : '');
+        }
+        const firstKey = keys.find(Boolean);
+        if (firstKey) {
+          const m = String(Number(firstKey.slice(5, 7)));
           if (m !== lastMonth) {
             lastMonth = m;
             if (c - lastLabelCol >= 3) { label = m + '月'; lastLabelCol = c; }
           }
-          break;
         }
-        refs.heatMonths.append(el('span', { class: 'heat-month', text: label }));
+        columns.push({ keys, label });
       }
 
-      for (let i = 0; i < cols * 7; i++) {
-        const k = padded[i];
-        if (!k) {
-          refs.heat.append(el('i', { class: 'heat-cell is-blank' }));
-          continue;
-        }
-        const min = map.get(k) || 0;
-        const lv = heatLevel(min);
-        const lvText = lv ? ' · 达到 ' + HEAT_LEGEND[lv - 1].text + ' 档' : '';
-        const cell = el('i', {
-          class: 'heat-cell' + (k === todayKey ? ' is-today' : ''),
-          title: k + '：' + humanDuration(min) + lvText,
+      columns.forEach(col => {
+        refs.heatMonths.append(el('span', { class: 'heat-month', text: col.label }));
+      });
+
+      const scopeStart = dateKey(range.start);
+      const scopeEnd = dateKey(range.end);
+      const highlightScope = scope !== 'year';
+
+      columns.forEach(col => {
+        col.keys.forEach(k => {
+          if (!k) {
+            refs.heat.append(el('i', { class: 'heat-cell is-blank' }));
+            return;
+          }
+          const min = map.get(k) || 0;
+          const lv = heatLevel(min);
+          const lvText = lv ? ' · 达到 ' + HEAT_LEGEND[lv - 1].text + ' 档' : '';
+          const inScope = highlightScope && k >= scopeStart && k <= scopeEnd;
+          const cell = el('i', {
+            class: 'heat-cell'
+              + (k === todayKey ? ' is-today' : '')
+              + (k > todayKey ? ' is-future' : '')
+              + (inScope ? ' is-scope' : '')
+              + (scope === 'day' && k === anchor ? ' is-selected' : ''),
+            dataset: { key: k },
+            title: k + '：' + humanDuration(min) + lvText,
+          });
+          cell.style.setProperty('--heat-light', heatColor(min, false));
+          cell.style.setProperty('--heat-dark', heatColor(min, true));
+          refs.heat.append(cell);
         });
-        cell.style.setProperty('--heat-light', heatColor(min, false));
-        cell.style.setProperty('--heat-dark', heatColor(min, true));
-        refs.heat.append(cell);
+      });
+
+      let activeDays = 0;
+      let sumMin = 0;
+      const firstKey = dateKey(first);
+      const lastKey = dateKey(last);
+      for (const [k, min] of map) {
+        if (k < firstKey || k > lastKey || !min) continue;
+        activeDays++;
+        sumMin += min;
+      }
+      refs.heatSum.textContent = activeDays
+        ? year + ' 年 · ' + halfLabel + ' · ' + activeDays + ' 天有记录 · 共 ' + humanDuration(sumMin)
+        : year + ' 年 · ' + halfLabel + ' · 还没有记录';
+    }
+
+    function renderPeriod(range) {
+      for (const b of refs.scopeSeg.children) b.classList.toggle('is-active', b.dataset.sc === scope);
+      refs.periodLabel.textContent = range.label;
+      const nextStart = nextPeriodStart(scope, range.start);
+      refs.periodNext.disabled = nextStart > Date.now();
+      refs.todayBtn.hidden = range.current;
+    }
+
+    function renderKpis(cur, before, range) {
+      const labels = [range.word + '专注', '完成番茄', '完成率', '有记录天数'];
+      refs.kpiLabels.forEach((node, i) => { node.textContent = labels[i]; });
+      refs.kpiMin.textContent = String(cur.minutes);
+      refs.kpiCount.textContent = String(cur.completed);
+      refs.kpiRate.textContent = cur.totalSessions ? String(cur.rate) : '—';
+      refs.kpiDays.textContent = String(cur.activeDays);
+
+      setKpiSub(refs.kpiMinSub, deltaOf(cur.minutes, before.minutes, 'min', range.current, cur.totalSessions > 0, before.totalSessions > 0));
+      setKpiSub(refs.kpiCountSub, deltaOf(cur.completed, before.completed, 'count', range.current, cur.totalSessions > 0, before.totalSessions > 0));
+      setKpiSub(refs.kpiRateSub, deltaOf(cur.rate, before.rate, 'rate', range.current, cur.totalSessions > 0, before.totalSessions > 0));
+      setKpiSub(refs.kpiDaysSub, deltaOf(cur.activeDays, before.activeDays, 'days', range.current, cur.totalSessions > 0, before.totalSessions > 0));
+    }
+
+    function setKpiSub(node, delta) {
+      node.textContent = delta.text;
+      node.classList.toggle('is-up', delta.tone === 'up');
+      node.classList.toggle('is-down', delta.tone === 'down');
+    }
+
+    function renderInsight(data, cur, before, range) {
+      if (!cur.totalSessions) {
+        refs.insightText.textContent = range.word + '还没有专注记录，完成第一个番茄后这里会给出阶段结论。';
+        return;
+      }
+      const top = taskStats(data, range.start, range.end).tasks
+        .find(x => x.task && x.task !== '未指定任务');
+      const parts = [range.word + '专注 ' + humanDuration(cur.minutes) + '，完成 ' + cur.completed + ' 个番茄'];
+      if (top) parts.push('最多时间给了「' + top.task + '」');
+      const d = cur.minutes - before.minutes;
+      if (before.totalSessions && d) {
+        parts.push((range.current ? '较上期同期' : '较上期') + (d > 0 ? '多 ' : '少 ') + humanDuration(Math.abs(d)));
+      } else if (before.totalSessions) {
+        parts.push((range.current ? '较上期同期' : '较上期') + '持平');
+      } else {
+        parts.push('上期没有记录');
+      }
+      refs.insightText.textContent = parts.join('；') + '。';
+    }
+
+    function bucketList(scope, range) {
+      const out = [];
+      if (scope === 'day') {
+        for (let h = 0; h < 24; h++) {
+          out.push({
+            from: range.start + h * 3600000,
+            to: range.start + (h + 1) * 3600000 - 1,
+            label: h % 3 === 0 ? String(h) : '',
+            name: h + ':00–' + (h + 1) + ':00',
+          });
+        }
+        return out;
+      }
+      if (scope === 'week') {
+        for (let i = 0; i < 7; i++) {
+          const from = addDays(range.start, i);
+          out.push({ from, to: addDays(from, 1) - 1, label: '周' + WEEK_CN[(i + 1) % 7], name: dateKey(from) });
+        }
+        return out;
+      }
+      if (scope === 'month') {
+        let from = range.start;
+        let d = 1;
+        const lastDate = new Date(range.end).getDate();
+        while (from <= range.end) {
+          const to = Math.min(range.end, addDays(from, 1) - 1);
+          out.push({ from, to, label: d === 1 || d % 5 === 0 || d === lastDate ? String(d) : '', name: d + ' 日' });
+          from = addDays(from, 1);
+          d++;
+        }
+        return out;
+      }
+      if (scope === 'quarter') {
+        let from = range.start;
+        let i = 0;
+        while (from <= range.end) {
+          const to = Math.min(range.end, addDays(from, 7) - 1);
+          const fd = new Date(from);
+          out.push({
+            from,
+            to,
+            label: i % 2 === 0 ? (fd.getMonth() + 1) + '/' + fd.getDate() : '',
+            name: fmtDayShort(from) + '–' + fmtDayShort(to),
+          });
+          from = addDays(from, 7);
+          i++;
+        }
+        return out;
+      }
+      const y = new Date(range.start).getFullYear();
+      for (let m = 0; m < 12; m++) {
+        const from = new Date(y, m, 1).getTime();
+        const to = new Date(y, m + 1, 1).getTime() - 1;
+        out.push({ from, to, label: (m + 1) + '月', name: (m + 1) + '月' });
+      }
+      return out;
+    }
+
+    function renderTrend(data, range) {
+      const buckets = bucketList(scope, range);
+      const values = buckets.map(b => {
+        let min = 0;
+        let count = 0;
+        for (const s of data.sessions || []) {
+          if (s.kind !== 'focus' || !Number.isFinite(s.start)) continue;
+          if (s.start < b.from || s.start > b.to) continue;
+          min += s.min || 0;
+          if (s.completed) count++;
+        }
+        return { ...b, min, count };
+      });
+
+      const max = Math.max(60, ...values.map(x => x.min));
+      const total = values.reduce((a, x) => a + x.min, 0);
+      const activeBuckets = values.filter(x => x.min > 0);
+      const peak = activeBuckets.length
+        ? activeBuckets.reduce((a, b) => (b.min > a.min ? b : a))
+        : null;
+      const showValues = values.length <= 14;
+
+      const unitText = {
+        day: '按小时',
+        week: '按天',
+        month: '按天',
+        quarter: '按周',
+        year: '按月',
+      }[scope];
+      refs.trendUnit.textContent = unitText;
+
+      if (!total) {
+        refs.trendMeta.textContent = range.word + '还没有记录';
+      } else if (scope === 'day') {
+        refs.trendMeta.textContent = '共 ' + humanDuration(total) + (peak ? ' · 峰值 ' + peak.name : '');
+      } else {
+        const avg = Math.round(total / Math.max(1, activeBuckets.length));
+        refs.trendMeta.textContent = '共 ' + humanDuration(total) + ' · 活跃段日均 ' + humanDurationShort(avg);
       }
 
-      const activeDays = keys.filter(k => (map.get(k) || 0) > 0).length;
-      const sumMin = keys.reduce((a, k) => a + (map.get(k) || 0), 0);
-      refs.heatSum.textContent = activeDays
-        ? heatLabel + ' · ' + activeDays + ' 天有记录 · 共 ' + humanDuration(sumMin)
-        : heatLabel + ' · 还没有记录';
-      for (const b of refs.heatRange.children) b.classList.toggle('is-active', Number(b.dataset.w) === heatWeeks);
+      clear(refs.bars);
+      const now = Date.now();
+      values.forEach((b, i) => {
+        const h = Math.max(b.min ? 4 : 2, Math.round((b.min / max) * 100));
+        const isNow = now >= b.from && now <= b.to;
+        refs.bars.append(el('div', { class: 'bar-col trend-col' + (isNow ? ' is-today' : ''), title: b.name + '：' + humanDuration(b.min) + (b.count ? ' · ' + b.count + ' 个番茄' : '') }, [
+          el('span', { class: 'bar-value trend-value', text: showValues && b.min ? humanDurationShort(b.min) : '' }),
+          el('div', { class: 'bar-track trend-track' }, [
+            el('div', { class: 'bar-fill trend-fill' + (b.min ? '' : ' is-empty'), style: 'height:' + h + '%' }),
+          ]),
+          el('span', { class: 'bar-label trend-label', text: b.label }),
+        ]));
+      });
+
+      if (!total) {
+        refs.bars.append(el('span', { class: 'bars-hint', text: range.word + '还没有专注记录' }));
+      }
     }
 
-    // ---------- 分类占比：按任务标签把时间分块 ----------
-    function rangeStart(kind) {
-      const d = new Date();
-      if (kind === 'today') return keyToTime(dateKey());
-      if (kind === 'week') return keyToTime(weekKeys()[0]);
-      if (kind === 'month') return new Date(d.getFullYear(), d.getMonth(), 1).getTime();
-      if (kind === 'quarter') return new Date(d.getFullYear(), Math.floor(d.getMonth() / 3) * 3, 1).getTime();
-      return new Date(d.getFullYear(), 0, 1).getTime();
-    }
-
-    // 「今日」按自然日收口，手动补记的晚些时段也算进来，和日历里同一天的口径一致
-    function rangeEnd(kind) {
-      return kind === 'today' ? keyToTime(dateKey()) + 86400000 - 1 : Date.now();
-    }
-
-    function renderDonut(data) {
-      for (const b of refs.donutRange.children) b.classList.toggle('is-active', b.dataset.rg === donutRange);
+    function renderDonut(data, range) {
       for (const b of refs.donutGroup.children) b.classList.toggle('is-active', b.dataset.gp === donutGroup);
       if (refs.donutTitle && refs.donutTitle.lastElementChild) {
         refs.donutTitle.lastElementChild.textContent = donutGroup === 'task' ? '任务占比' : '分类占比';
@@ -577,10 +979,8 @@ export default {
       clear(refs.donutRing);
       clear(refs.donutLegend);
 
-      const from = rangeStart(donutRange);
-      const to = rangeEnd(donutRange);
-      const byTag = tagStats(data, from, to);
-      const byTask = donutGroup === 'task' ? taskStats(data, from, to) : null;
+      const byTag = tagStats(data, range.start, range.end);
+      const byTask = donutGroup === 'task' ? taskStats(data, range.start, range.end) : null;
       const total = byTask ? byTask.total : byTag.total;
       const rows = byTask
         ? byTask.tasks.map(t => ({ name: t.task, min: t.min }))
@@ -589,13 +989,12 @@ export default {
       if (!total) {
         refs.donutRing.append(el('div', { class: 'donut-empty' }, [
           el('span', { html: icon('chart') }),
-          el('strong', { text: '这段时间还没有记录' }),
+          el('strong', { text: range.word + '还没有记录' }),
           el('span', { text: donutGroup === 'task' ? '做一次专注并选上任务，这里会按任务分块' : '做一次专注，这里会按任务标签分块' }),
         ]));
         return;
       }
 
-      // 最多画 6 段，剩下的合并成「其他」，避免图例挤成一片
       const parts = rows.slice(0, 6);
       const restMin = rows.slice(6).reduce((a, t) => a + t.min, 0);
       if (restMin) parts.push({ name: '其他', min: restMin });
@@ -614,7 +1013,7 @@ export default {
       refs.donutRing.append(svg(markup, { viewBox: '0 0 100 100', class: 'donut-svg' }));
       refs.donutRing.append(el('div', { class: 'donut-center' }, [
         el('strong', { class: 'num', text: humanDurationShort(total) }),
-        el('span', { text: DONUT_RANGE_LABEL[donutRange] + '专注' }),
+        el('span', { text: range.word + '专注' }),
       ]));
 
       parts.forEach((p, i) => {
@@ -628,12 +1027,9 @@ export default {
       });
     }
 
-    // ---------- 时段分布：上午 / 下午 / 晚上 / 深夜 ----------
-    function renderSlots(data) {
-      for (const b of refs.slotRange.children) b.classList.toggle('is-active', b.dataset.rg === slotRange);
-      const from = slotRange === 'today' ? keyToTime(dateKey()) : keyToTime(weekKeys()[0]);
-      const { slots, total, peak } = slotStats(data, from, Date.now());
-
+    function renderSlots(data, range) {
+      refs.slotSub.textContent = range.word;
+      const { slots, total, peak } = slotStats(data, range.start, range.end);
       clear(refs.slots);
       const max = Math.max(1, ...slots.map(s => s.min));
       slots.forEach(s => {
@@ -651,81 +1047,95 @@ export default {
       });
 
       if (!total) {
-        refs.slotInsight.textContent = (slotRange === 'today' ? '今天' : '本周') + '还没有专注记录，开一个番茄就能看到时段分布';
+        refs.slotInsight.textContent = range.word + '还没有专注记录，开一个番茄就能看到时段分布';
       } else {
-        refs.slotInsight.textContent = (slotRange === 'today' ? '今天' : '本周') + '最常在「' + peak.label
+        refs.slotInsight.textContent = range.word + '最常在「' + peak.label
           + '」专注：' + humanDuration(peak.min) + '，占 ' + Math.round((peak.min / total) * 100) + '%';
       }
     }
 
-
-    function renderDist(data) {
-      for (const b of refs.distRange.children) b.classList.toggle('is-active', b.dataset.rg === distRange);
-      const from = distRange === 'all' ? 0 : rangeStart(distRange);
-      const byTitle = new Map();
-      const taskById = new Map((Array.isArray(data.tasks) ? data.tasks : []).map(t => [t.id, t]));
-      for (const s of data.sessions) {
-        if (s.kind !== 'focus') continue;
-        if (s.start < from) continue;
-        let label = s.taskTitle || '';
-        if (s.taskId) {
-          const task = taskById.get(s.taskId);
-          label = task ? task.title : (s.taskTitle || '已删除的任务');
-        }
-        if (!label) label = '未指定任务';
-        byTitle.set(label, (byTitle.get(label) || 0) + s.min);
-      }
-
-      const list = Array.from(byTitle.entries())
-        .map(([title, min]) => ({ title, min }))
-        .sort((a, b) => b.min - a.min)
-        .slice(0, 6);
+    function renderDist(data, range) {
+      const result = taskStats(data, range.start, range.end);
+      const list = result.tasks.slice(0, 6);
+      const total = result.total;
+      refs.distTotal.textContent = total ? range.word + '累计 ' + humanDuration(total) : '';
 
       clear(refs.dist);
-      const total = Array.from(byTitle.values()).reduce((a, n) => a + n, 0);
-      const rangeLabel = { all: '', week: '本周', month: '本月', quarter: '本季度', year: '本年' }[distRange];
-      refs.total.textContent = total ? rangeLabel + '累计 ' + humanDuration(total) : '';
-
       if (!list.length) {
         refs.dist.append(el('div', { class: 'empty' }, [
           el('span', { html: icon('target') }),
-          el('strong', { text: rangeLabel ? rangeLabel + '还没有专注记录' : '还没有专注记录' }),
+          el('strong', { text: range.word + '还没有专注记录' }),
           el('span', { text: '完成第一个番茄后，这里会显示时间花在了哪些任务上' }),
         ]));
         return;
       }
 
-      const max = Math.max(...list.map(x => x.min), 1);
+      const max = Math.max(1, ...list.map(x => x.min));
       for (const item of list) {
+        const pct = total ? Math.round((item.min / total) * 100) : 0;
         refs.dist.append(el('div', { class: 'dist-row' }, [
-          el('span', { class: 'dist-name', text: item.title, title: item.title }),
+          el('span', { class: 'dist-name', text: item.task, title: item.task }),
           el('div', { class: 'dist-track' }, [
             el('div', { class: 'dist-fill', style: 'width:' + Math.max(4, Math.round((item.min / max) * 100)) + '%' }),
           ]),
+          el('span', { class: 'dist-pct num', text: pct + '%' }),
           el('span', { class: 'dist-val num', text: humanDurationShort(item.min) }),
         ]));
       }
     }
 
+    function renderYearCompare(data, range) {
+      const isYear = scope === 'year';
+      refs.yearCompare.hidden = !isYear;
+      if (!isYear) return;
+
+      const selected = new Date(range.start).getFullYear();
+      const years = [];
+      for (let y = selected; y >= selected - 4; y--) years.push(y);
+      const rows = years.map(y => {
+        const s = summarize(data, new Date(y, 0, 1).getTime(), new Date(y, 11, 31, 23, 59, 59, 999).getTime());
+        return { year: y, ...s };
+      });
+      const max = Math.max(60, ...rows.map(r => r.minutes));
+
+      clear(refs.yearList);
+      for (const r of rows) {
+        const row = el('div', {
+          class: 'year-compare-row' + (r.year === selected ? ' is-active' : ''),
+          dataset: { year: String(r.year) },
+          title: '查看 ' + r.year + ' 年',
+        }, [
+          el('span', { class: 'year-compare-year', text: r.year + ' 年' }),
+          el('div', { class: 'year-compare-track' }, [
+            el('div', { class: 'year-compare-fill' + (r.minutes ? '' : ' is-empty'), style: 'width:' + Math.max(r.minutes ? 5 : 1, Math.round((r.minutes / max) * 100)) + '%' }),
+          ]),
+          el('span', { class: 'year-compare-val num', text: r.minutes ? humanDurationShort(r.minutes) : '—' }),
+          el('span', { class: 'year-compare-count', text: r.completed ? r.completed + ' 个' : '' }),
+        ]);
+        refs.yearList.append(row);
+      }
+    }
+
     ctx.on('data', render);
     render();
-    syncView(false);
     return () => {
-      if (!reviewMounted) return;
+      if (!reviewCtl) return;
       try { weeklyView.unmount(); } catch (e) { /* 忽略分享层收尾失败 */ }
+      reviewCtl = null;
     };
   },
 };
 
-function statCard(refName, label, unit, ico) {
+function kpiCard(valueRef, label, unit, ico) {
   return el('div', { class: 'card stat-card' }, [
     el('div', { class: 'stat-ico', html: ico }),
     el('div', { class: 'stat-body' }, [
       el('div', { class: 'stat-num' }, [
-        el('strong', { class: 'num', dataset: { ref: refName }, text: '0' }),
+        el('strong', { class: 'num', dataset: { ref: valueRef }, text: '0' }),
         el('span', { class: 'stat-unit', text: unit }),
       ]),
-      el('span', { class: 'stat-label', text: label }),
+      el('span', { class: 'stat-label', dataset: { ref: 'kpiLabel' }, text: label }),
+      el('span', { class: 'stat-sub', dataset: { ref: valueRef + 'Sub' }, text: '' }),
     ]),
   ]);
 }

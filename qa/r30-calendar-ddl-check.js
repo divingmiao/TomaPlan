@@ -114,8 +114,11 @@
     // 5) 翻到 10 月，确认国庆节文字出现
     const octBtn = document.querySelector('.cal-month[data-m="9"]');
     if (octBtn) octBtn.click();
-    await sleep(180);
-    const octCell = document.querySelector('.cal-cell[data-day="2026-10-01"]');
+    const octCell = await waitFor(() => {
+      const cell = document.querySelector('.cal-cell[data-day="2026-10-01"]');
+      const fest = cell && cell.querySelector('.cal-festival');
+      return fest && fest.textContent.includes('国庆节') ? cell : null;
+    }, 2000);
     const octFest = octCell ? ((octCell.querySelector('.cal-festival') || {}).textContent || '') : '';
     check('calendar-festival-render', octFest.includes('国庆节'), octFest);
     const todayBtn = document.querySelector('[data-ref="calToday"]');

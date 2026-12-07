@@ -28,7 +28,7 @@
     out.legendText = (legend.textContent || '').replace(/\s+/g, '');
     out.legendGradient = bar ? getComputedStyle(bar).backgroundImage : '';
     out.legendOk = out.legendBar && out.legendChips === 0
-      && out.legendText === '少多'
+      && /^少多/.test(out.legendText)
       && /linear-gradient/.test(out.legendGradient);
 
     const base = JSON.parse(JSON.stringify(store.get()));

@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "updated": "2026-12-06",
-  "targetSeconds": 180,
+  "updated": "2026-12-07",
+  "targetSeconds": 200,
   "policy": {
     "smoke": "每次改动后必须跑；脚本必须能独立 seed 数据，或由 fixtures/smoke-store.json 兜底。",
     "special": "按改动范围单独跑，不进入日常冒烟。",
@@ -15,6 +15,7 @@
     { "script": "r74-page-lifecycle-check.js", "name": "页面生命周期", "timeout": 90 },
     { "script": "r21-nav-badge-check.js", "name": "导航红黄点", "timeout": 60 },
     { "script": "stats-r59-heat-check.js", "name": "热力图渐变", "timeout": 60 },
+    { "script": "r128-stats-layout-check.js", "name": "统计页信息架构", "timeout": 90 },
     { "script": "r30-calendar-ddl-check.js", "name": "日历倒数日", "timeout": 60 },
     { "script": "r90-focus-check.js", "name": "专注主流程", "timeout": 120 },
     { "script": "r65-plant-check.js", "name": "植物生长", "timeout": 60 },
@@ -23,6 +24,11 @@
     { "script": "pages-check.js", "name": "13 页面挂载", "timeout": 90 }
   ],
   "special": [
+    "r131-whiteboard-delete-check.js",
+    "r129-review-merge-check.js",
+    "r130-notes-emoji-check.js",
+    "r128-stats-empty-check.js",
+    "r128-delta-edge-check.js",
     "stats-dist-range-check.js",
     "r99-modules-cycle-check.js",
     "r75-release-gate.ps1",

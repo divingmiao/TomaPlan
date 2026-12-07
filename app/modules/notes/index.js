@@ -86,7 +86,7 @@ export default {
         el('div', { class: 'card card-pad note-help-card' }, [
           el('h3', { class: 'card-title' }, [el('span', { html: icon('info') }), el('span', { text: '怎么用更顺手' })]),
           el('ul', { class: 'note-help' }, [
-            el('li', { text: '支持 Markdown：工具栏可加粗、高亮、标题、对齐和插图' }),
+            el('li', { text: '支持 Markdown：工具栏可加粗、高亮、标题、对齐、插图和表情' }),
             el('li', { text: '序号回车会自动续号；空序号再回车就退出列表' }),
             el('li', { text: 'Ctrl + Enter 直接存，不用离开键盘' }),
             el('li', { text: '读完一段顺手记一句，比事后回忆可靠' }),

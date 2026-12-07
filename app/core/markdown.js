@@ -1,5 +1,6 @@
 // 便签 Markdown：只支持便签需要的轻量语法，所有文本先转义再拼 HTML，禁止直接插入用户 HTML。
-// 支持：H1-H3、有序 / 无序列表、高亮 ==文字==、加粗、斜体、删除线、下划线、图片、链接、:::left/center/right 对齐块。
+// 支持：H1-H3、有序 / 无序列表、高亮 ==文字==、加粗、斜体、删除线、下划线、图片、链接、表情、:::left/center/right 对齐块。
+import { openEmojiPicker } from './emoji.js';
 
 function escapeHtml(value) {
   return String(value == null ? '' : value)
@@ -207,6 +208,21 @@ function insertWrap(textarea, before, after, placeholder) {
   emitInput(textarea);
 }
 
+function insertPlain(textarea, text, onError) {
+  const start = textarea.selectionStart;
+  const end = textarea.selectionEnd;
+  const max = Number(textarea.maxLength);
+  if (max > 0 && textarea.value.length - (end - start) + text.length > max) {
+    if (onError) onError('便签最多 ' + max + ' 字，表情放不下，请先删减正文');
+    return;
+  }
+  textarea.setRangeText(text, start, end, 'end');
+  const caret = start + text.length;
+  textarea.setSelectionRange(caret, caret);
+  textarea.focus();
+  emitInput(textarea);
+}
+
 async function insertImage(textarea, onError) {
   const pick = window.ff && typeof window.ff.pickNoteImage === 'function'
     ? window.ff.pickNoteImage
@@ -327,6 +343,7 @@ const BUTTONS = [
   { key: 'right', label: '右', title: '右对齐（:::right 区块）', kind: 'align', dir: 'right' },
   { key: 'center', label: '中', title: '居中（:::center 区块）', kind: 'align', dir: 'center' },
   { key: 'image', label: '图', title: '插入图片（从本地选择）', kind: 'image' },
+  { key: 'emoji', label: '🙂', title: '插入表情（上下滚动选择）', kind: 'emoji' },
   { key: 'h1', label: 'H1', title: '一级标题', kind: 'heading', level: 1 },
   { key: 'h2', label: 'H2', title: '二级标题', kind: 'heading', level: 2 },
   { key: 'h3', label: 'H3', title: '三级标题', kind: 'heading', level: 3 },
@@ -353,6 +370,10 @@ export function createMarkdownToolbar(textarea, options = {}) {
       else if (spec.kind === 'list') insertList(textarea);
       else if (spec.kind === 'align') insertAlign(textarea, spec.dir);
       else if (spec.kind === 'image') insertImage(textarea, onError);
+      else if (spec.kind === 'emoji') openEmojiPicker({
+        anchor: button,
+        onPick: (mood) => insertPlain(textarea, mood, onError),
+      });
     });
     host.append(button);
   }

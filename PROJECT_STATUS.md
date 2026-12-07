@@ -2,21 +2,27 @@
 
 > 新会话接手先读这个文件，再读 `开发日志.md`。以磁盘上的代码为准，本文件描述的是"截至写入时的状态"。
 
-- 产品名：**TomaPlan**（曾用名：研途番茄）　内容版本：**2.5.18**
+- 产品名：**TomaPlan**（曾用名：研途番茄）　内容版本：**2.5.19**（实验白板删除即时执行 + 阶段回顾同宽并排 + 便签表情面板，已打包 `-128`）
 - 工程目录：`C:\Users\divin\Doubao\chats\2026-11-08\new-chat-2\forest-focus-v2`
 - 技术栈：Electron 41.7.1 + 原生 ES Module，无构建步骤，无第三方运行时依赖
 
-## 当前状态（2026-12-06）
+## 当前状态（2026-12-07）
 
-- 阶段：白板分组连线层级、16px 箭头、分组半透明、计数器与双骰子同高、白板内存与拖动开销收口完成，出包 `-127`。
-- 本机安装：`dist\TomaPlan-win32-x64-20261206-127`；桌面、开始菜单、`tomaplan://` 和 CLSID 都指向它，`-127` 已启动运行。
-- 正式交付包：`dist\TomaPlan-2.5.18-win32-x64-20261206-127.zip`，197.3 MB / `206,849,555 bytes`，SHA-256 `26DFECFF71FC9B43A8A894CB5C5AAB236F15D8CA27CD8798AC040FE18C0BD7E0`；安装目录 1436 个文件 / `426,988,967 bytes`；`-126.zip` 保留回滚。
-- QA 基线：`qa\run-smoke.ps1` 12/12 测试全过；跑测期间真实 `-126` 实例一直在运行，外部 SHA-256 闸门 exit 2，核对后唯一差异是 `settings.ui.lastPage` 从 `forest` 变成 `weather`，没有新增或改动任何专注记录。专项 `r127-whiteboard-layer-memory-check` 20/20、`r126-whiteboard-group-check` 27/27、`r126-theme-layout-check` 23/23、`r125-whiteboard-obsidian-check` 37/37、`r125-tools-check` 30/30、`pages-check` 13 页通过。白板 24 卡 + 2 分组 + 22 边场景 DOM 817 → 817、JS 堆 5.6 MB → 5.6 MB、拖动新增 marker 0、defs 始终 1 个。
-- 清理：`qa` 从 909.6 MB 降到 101.8 MB（保留 13 张基线截图，删除其余历史截图和全部日志）；`backup`/`_backup` 从 410.9 MB 降到 9.6 MB（保留 `backup\plants-art-20261203` 源素材和 `plants-retired`）。
-- 代码签名：`-127` 仍为 `NotSigned`；本机无代码签名证书与 PFX。经确认仅个人及附近小范围非商业使用，正式代码签名跳过；已知限制是别人电脑首次运行可能出现“未知发布者 / SmartScreen”提示，不伪造签名。若以后商业分发，再购证书、签 exe 并重打 zip。
-- Git：`main` 分支，标签 `v2.5.18-127`；更早标签 `v2.5.17-126` 保留。
+- 阶段：**统计页已合并「阶段回顾」，成为一张连续报表**。页头不再有「数据统计 / 阶段回顾」双 tab，只保留「阶段回顾 ↓」锚点；底部「这一阶段」复用同一份 `rangeReport`，本期种植、每日一句、一句话小结、记录明细全部跟随全局 `日 / 周 / 月 / 季 / 年` 范围，不再有自己的周选择器。每日一句按当前范围过滤，正常页面全部展示并在卡片内滚动；本期种植、记录明细同样全部展示 + 卡片内滚动。分享图改为当前统计范围口径，标题「专注统计」，默认不带每日一句，右侧补「范围概览」。阶段回顾去掉嵌套 `.page`，与上方统计卡片同宽；一句话小结与记录明细改为左右并排。
+- 便签：Markdown 工具栏新增 `🙂` 表情按钮，点开为二级浮层，复用日历同一套 200 个表情，面板内上下滚动；选中后插入当前光标，Esc / 点外部 / 关闭按钮均可收起；编辑便签弹窗共用同一工具栏。实现集中在 `app\core\emoji.js`、`app\core\markdown.js`、`app\modules\notes\index.js`、`app\modules\notes\view.css`。
+- 代码：`app\modules\stats\index.js`、`app\modules\stats\view.css` 已移除 `statsView` 双 tab 与 `reviewPane`，改为在数据报表底部挂 `reviewHost`；`app\modules\weekly\index.js`、`app\modules\weekly\view.css` 新增 `reviewOnly` 模式，只渲染这一阶段的四块内容，并通过 `getReport / getDelta / getData` 从统计页取当前范围。`summaryOf` 已去掉「比上周 / 下周」等固定周词，月 / 季 / 年用「上期 / 这一阶段」。
+- 白板删除：`removeEdge()` 与 `removeNodes()` 不再弹 `ctx.confirm`，点删线 / 卡片工具条删除 / Delete 键都立即执行，保留 `pushHistory`，可用 `Ctrl+Z` 撤销；toast 按连线、单卡、多卡、分组框区分。整张白板 `deleteBoard()` 仍保留危险操作确认。
+- QA：`r131-whiteboard-delete-check` **17/17**（无确认框、即时消失、关联线同删、Ctrl+Z 恢复、整板删除仍有确认）；`r125-whiteboard-obsidian-check` **37/37**、`r126-whiteboard-group-check` **27/27**、`r127-whiteboard-layer-memory-check` **20/20**、`r129-review-merge-check` **20/20**、`r130-notes-emoji-check` **16/16**、`r30-calendar-ddl-check` **28/28**。全量冒烟 **13/13 测试全过**；外部存档指纹守护 exit 2 的原因是本机 `-127` 正式版正在运行并自动补存（`qa\README.md` 已记录该已知情况），不是 QA 越界写入。
+- 视觉：`qa\r130-review-month-light.png`、`r130-review-month-dark.png`（周/月范围、并排、同宽）、`r130-notes-emoji-light.png`、`r130-notes-emoji-dark.png`（表情二级面板）已生成并人工查看。
+- 交付状态：当前正式包 `dist\TomaPlan-win32-x64-20261207-128`，**1437 个文件** / `427,023,012 bytes`；exe 文件版本 `2.5.19.0`；包内 `resources\app\package.json` 为 `2.5.19`，白板 `index.js` SHA-256 与源码一致。zip `dist\TomaPlan-2.5.19-win32-x64-20261207-128.zip`，`206,857,542 bytes`（197.3 MB），SHA-256 `539F2B6227E32C689F0D55FB98FCAE1341085D7EA602DBFD38AE02491750319D`；zip 内无 `qa`、无 `debug.log`、无 `.bak`、无 rcedit。桌面快捷方式已指向新包；`-127` 仍在运行，关闭后从新快捷方式启动即可切换。
+- 上一版：`dist\TomaPlan-2.5.18-win32-x64-20261206-127.zip`，`206,849,555 bytes`，SHA-256 `26DFECFF71FC9B43A8A894CB5C5AAB236F15D8CA27CD8798AC040FE18C0BD7E0`，保留回滚。
+- 已确认口径：默认粒度仍为“周”；热力图默认跟随当前半年；阶段回顾不再提供独立范围，完全跟随统计页；分享图不包含每日一句，保留概览、趋势、任务 / 分类、本期种植、文字小结和范围概览。
+- 代码签名：`-128` 仍为 `NotSigned`；本机无代码签名证书与 PFX，个人及附近小范围非商业使用跳过正式签名。若以后商业分发，再购证书、签 exe 并重打 zip。
+- Git：`main` 分支，本版标签 `v2.5.19-128`；`ANDROID_FEASIBILITY_AND_SYNC_20261206.md` 为未跟踪用户文件，未提交。
 - 数据：真实存档 `%APPDATA%\YanTuTomato\data\store.json`；备份保留 14 天；恢复 / 导入 / 清空强制写前快照。
-- 文档：当前状态看本节与 `开发日志.md` 顶部；旧审计报告保留为历史证据，不参与日常回归。
+- 文档：当前状态看本节与 `开发日志.md` 顶部；本轮新 QA 已写入 `qa\README.md` 与 `qa\manifest.json`；旧审计报告保留为历史证据，不参与日常回归。
+- 历史清理（`-127`）：`qa` 从 909.6 MB 降到 101.8 MB（保留 13 张基线截图）；`backup`/`_backup` 从 410.9 MB 降到 9.6 MB。
+- 历史 QA 基线（`-127`）：`qa\run-smoke.ps1` 12/12；专项 `r127-whiteboard-layer-memory-check` 20/20、`r126-whiteboard-group-check` 27/27、`r126-theme-layout-check` 23/23、`r125-whiteboard-obsidian-check` 37/37、`r125-tools-check` 30/30、`pages-check` 13 页通过。
 
 > 下面这段“历史现状”截至 2026-12-03，保留备查；具体版本演进见文末历史包记录。
 
@@ -700,6 +706,3 @@ QA：应用 39 个 ESM JS + `main.js` / `preload.js` `BAD=0`；`r35-four-fixes-c
 **2026-11-16 21:00 校准到 2032 + 2030 春节修正，`-37` 包**：按香港天文台 2028–2032 公农历表逐项复核，2024–2032 九年 216 个节气全部一致；2028–2032 的 61 个农历月首全部一致；2028 闰五月、2031 闰三月标记正确。复核发现 `Intl.DateTimeFormat('zh-CN-u-ca-chinese')` 在 2030 年春节月首跨 UTC 零点时早一天：官方为 2030-02-03 正月初一，原应用读成 2030-02-02 正月初一。`app/core/lunar.js` 新增 `LUNAR_2030_FIX_START='2030-02-02'`、`LUNAR_2030_FIX_END='2030-03-03'` 与 `correctLunar2030()`：02-02 腊月三十 / 除夕、02-03 正月初一 / 春节、02-04 正月初二、03-03 正月廿九，03-04 二月初一保持；2030-06-21 五月廿一不变。`qa/r36-calendar-check.js` 扩展到 52 项（9 年 216 节气、5 组农历月首、19 个农历样本、2 个节气/农历联动、17 个现有月历 UI 项），开发态与 `-37` 包内均 52/52、`errors:[]`；开发态 `r35-four-fixes` 29/29、`r30-calendar-ddl` 28/28、`season-solar` 41/41，包内 `r35-four-fixes` 29/29；十二页页签回归开发态与包内均 12/12、`errors:[]`（pages-check 启动等待由 300ms 加固到 1800ms）。包 `dist\TomaPlan-win32-x64-20261116-37`，清理 QA 后 `367,616,708 bytes`（350.6 MB），exe `223,173,120 bytes`；ProductName `TomaPlan`、FileDescription `TomaPlan · 专注计时`、FileVersion / ProductVersion `2.0.0.0`、CompanyName `TomaPlan`；桌面 / 开始菜单快捷方式、`tomaplan://` 协议、`LocalServer32` 均指向 `-37\TomaPlan.exe`；快捷方式 AUMID `com.tomaplan.app`、Toast CLSID `{6C6F7A52-2E31-4C88-9D5B-7A1E3F9B2D40}` 已回读；包内 `qa` / `debug.log` 已清理；42 个 JS 文件 SHA-256 与源码全部一致。边界：2033–2100 未逐年对照官方表，`Intl` 农历 UTC 切月问题只在 2030 实测并做针对性校正，节气仍为 Meeus 低精度算法；原生文件框人工点选、打包版全屏 / Esc GUI、等待闹钟最小化真实计时仍未 GUI 验收。
 
 **2026-12-03 23:xx 按《植物时间.xlsx》重排（`-85` 包）**：23 株 `days/growMin` 重算并落盘（灌木丛 1 天/120、猫尾柳 2/210、雪松 3/360、花树 2/300、树屋 3/410、柠檬树 2/300、三胞胎 3/360、中华竹 4/660、仙树 5/1080，特殊树木统一 4/720）；仙子 9 株改 `season:'special'`、`type:'tree'`、990 分钟/5 天，`SEASONS` 去掉 fairy（图鉴 6 tab、特殊 65 株）。挑战：A·VI 蓝花楹精灵、B·V 天竺葵精灵、图鉴回 50/100/150、夜猫子 I 木制玩具国、钱多多 II 中华竹、中秋 15/30 发月饼树/云月树、圣诞 12/20/30 发冬日香料/巧克力雪境/霜愿树、月幸运 II 姜饼乐园；新增 `four-oaks`「收集四色橡树」（`period:'once'`、`catalog-subset`、4 种、`special_紫橡树`），`metricFor()`/`valueText()`/`periodText()`/色带图标同步。`drawSeed()` 的 1% 池收窄到 7 株 TinyTAN；图鉴卡片副标题补「X 天 / Y 分钟」、详情加 `.detail-grow`「种植时间 · 需累计 Y 分钟专注，X 天内长成」，特殊植物全部有「挑战 / 仙子」标签。另用 `qa\r89-sync-challenge-labels.mjs` 校正 10 株静态 `challenge` 字段（焰花、冰晶雪花草、圣诞树、雪花灌木、冬日星光去旧档位；紫橡树/木制玩具国/姜饼乐园/蓝花楹/天竺葵改新来源）。QA：`r89-table-check` 31/31、`r87-catalog-detail-check` 23/23，均 `ok:true`；截图 `qa\r89-special-grid.png`、`qa\r89-detail-purple-oak.png`、`qa\r89-center-four-oaks.png` 已看。包 `dist\TomaPlan-win32-x64-20261203-85`：1348 文件、`404,340,669 bytes`（385.6 MB），7 个改动文件与包内 SHA-256 全一致，包内无 `qa`；打包版启动 smoke 通过（未在包内跑 FF_EVAL）。README / CHANGELOG 2.0.1 / 开发日志已同步。边界：蓝花楹落 A·VI、1% 池只留 7 株、`days` 按区间重算为判断项；`-80` 被运行中实例占用仍未清。
-
-
-

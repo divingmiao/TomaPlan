@@ -9,7 +9,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\qa\run-smoke.ps1
 - 每次改动后先跑这一条。
 - 自动把 `qa/fixtures/smoke-store.json` 复制到 `qa/test-data/data/store.json`，每个脚本独立起步。
 - 不读写真实存档 `%APPDATA%\YanTuTomato`；`run-smoke.ps1` 会在跑前/跑后对真实存档做 SHA-256 + 大小比对，被改动直接失败。
-- 目标：180 秒内跑完；失败返回非 0。
+- 目标：200 秒内跑完；失败返回非 0。
 
 ## 三档分类
 
@@ -37,7 +37,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\qa\run-smoke.ps1
 - `fixtures/smoke-store.json`：冒烟基线存档，2 个任务 / 3 个倒数日，不含真实用户数据。
 - `_archive/`：131 个历史脚本，保留可追溯，不参与回归。
 
-当前 `qa` 根目录 281 个 `.js/.mjs`，`_archive` 131 个文件。最近一次完整冒烟 12/12 测试全过，约 160 秒；用户本机有真实专注在计时时，外部存档 SHA-256 闸门会因应用每 15 秒自动补存而 exit 2，此时需先确认变化仅来自计时字段，不能当作 QA 写入了真实存档。
+当前 `qa` 根目录 281 个 `.js/.mjs`，`_archive` 131 个文件。最近一次完整冒烟 13/13 测试全过，约 175.5 秒；用户本机有真实专注在计时时，外部存档 SHA-256 闸门会因应用每 15 秒自动补存而 exit 2，此时需先确认变化仅来自计时字段，不能当作 QA 写入了真实存档。
+
+2026-12-07 专项（2.5.19 白板删除即时执行）：`r131-whiteboard-delete-check.js` **17/17**（删线无确认框且连线立即消失、Ctrl+Z 恢复、卡片工具条删除无确认且关联线同删、Ctrl+Z 恢复卡片与连线、Delete 键同样即时、整张白板删除仍保留确认）；复跑 `r125-whiteboard-obsidian-check.js` **37/37**、`r126-whiteboard-group-check.js` **27/27**、`r127-whiteboard-layer-memory-check.js` **20/20**；`r30-calendar-ddl-check.js` **28/28**（国庆节渲染改为 `waitFor` 轮询）。全量冒烟 13/13 测试全过，外部存档指纹守护 exit 2 为本机 `-127` 正式版运行中自动补存，已按第 40 行既有口径确认不是 QA 越界写入。
+
+2026-12-07 专项（统计页合并阶段回顾 + 便签表情）：`r129-review-merge-check.js` **20/20**（旧双 tab 与 `reviewPane` 已移除、回顾作为同一报表挂在底部、无独立范围选择器、回顾与上方统计卡片同宽、一句话小结与记录明细并排、月/季/日范围联动、每日一句按范围过滤且范围外不出现、每日一句与记录明细卡片内滚动、单日日期只写一次、`weeklyDebug.report` 与当前日范围一致、分享图无每日一句且保留概览/趋势/任务/分类/小结）；`_r19-stats-merge-check.js` 同步改为新结构，**14/14**。新增 `r130-notes-emoji-check.js` **16/16**（工具栏表情入口、200 个表情二级面板、面板内滚动、视口内定位、插入正文与字数提示、Esc 关闭不写入、编辑便签弹窗同样可用）。截图 `r130-review-month-light.png`、`r130-review-month-dark.png`（并排与同宽）、`r130-notes-emoji-light.png`、`r130-notes-emoji-dark.png`。两个专项脚本均已进 special。
+
+2026-12-07 专项（统计页重构 + 半年热力图）：`r128-stats-layout-check.js` **25/25**（热力图置顶、单一 `日/周/月/季/年` 范围、KPI/趋势/占比/时段/任务联动、半年热力图、上半年/下半年切换与天数、月份标签只含本半年、年份回看往年且不改全页 week 范围、半年选择写入存档、年视图 5 年对比、热力图下钻、翻页与回到今天、**趋势图所有柱子底部齐平**）、`r128-stats-empty-check.js` 8/8（空数据各模块空态、时段仍四段、年视图可开）、`r128-delta-edge-check.js` 3/3（上期有记录但全中止时不误报“上期无记录”）、`stats-r59-heat-check.js` 5/5。`r128-stats-layout-check` 已进 smoke；另两个进 special。截图 `r128-stats-light-h1.png`、`r128-stats-light-h2.png`、`r128-stats-dark-h1.png`、`r128-stats-year-compare.png`、`r128-trend-light-nov.png`（30 天柱底齐平）、`r128-trend-dark-month.png`。
 
 2026-12-06 专项：`r125-tools-check.js` 30/30（Lab P1 移除、多等待闹钟、计数器迁移）、`r125-whiteboard-obsidian-check.js` 37/37（上栏、四端口连线、边颜色、KaTeX、框选、右键平移、标签中点）、`pages-check.js` 13 页。`r125-visual-shot.js` 生成三联视觉图 `r125-tools-whiteboard.png`。旧 `whiteboard-check.js` 因仍断言 `.wb-node-actions` 等旧结构，已放入 `quarantine`。
 

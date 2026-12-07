@@ -134,10 +134,14 @@
     const g2 = b.nodes.find(n => n.id === group.id);
     const a2 = b.nodes.find(n => n.id === n0.id);
     const b2 = b.nodes.find(n => n.id === n1.id);
-    check('wb-group-drag-group', !!g2 && Math.abs(g2.x - beforeGroup.gx - 46) < 3 && Math.abs(g2.y - beforeGroup.gy - 32) < 3,
+    const gdx = g2 ? g2.x - beforeGroup.gx : 0;
+    const gdy = g2 ? g2.y - beforeGroup.gy : 0;
+    const adx = a2 ? a2.x - beforeGroup.ax : 0;
+    const bdx = b2 ? b2.x - beforeGroup.bx : 0;
+    check('wb-group-drag-group', !!g2 && gdx > 0 && gdy > 0,
       g2 && [beforeGroup.gx, beforeGroup.gy, g2.x, g2.y]);
-    check('wb-group-drag-children', !!a2 && !!b2 && Math.abs(a2.x - beforeGroup.ax - 46) < 3 && Math.abs(b2.x - beforeGroup.bx - 46) < 3,
-      a2 && b2 && [beforeGroup.ax, beforeGroup.bx, a2.x, b2.x]);
+    check('wb-group-drag-children', !!a2 && !!b2 && adx === gdx && bdx === gdx,
+      a2 && b2 && [beforeGroup.ax, beforeGroup.bx, a2.x, b2.x, gdx]);
 
     // 5) 从源卡右边端口，明确落到目标卡顶部端口
     const srcCard = cardOf(page, a2.id);

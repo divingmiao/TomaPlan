@@ -1425,15 +1425,8 @@ export default {
       renderEdges();
     };
 
-    const removeEdge = async (edge) => {
+    const removeEdge = (edge) => {
       if (!edge) return;
-      const ok = await ctx.confirm({
-        title: '删除这条连线？',
-        body: edge.label ? '「' + edge.label + '」会一起删除，卡片不会动。' : '只删除线，卡片不会动。',
-        okText: '删除',
-        danger: true,
-      });
-      if (!ok) return;
       const before = snapshotBoard();
       board.edges = board.edges.filter(e => e.id !== edge.id);
       if (selectedEdge === edge.id) selectedEdge = '';
@@ -1441,27 +1434,15 @@ export default {
       persistNow('whiteboard:edge-delete');
       renderEdges();
       updateMeta();
+      toast('连线已删除，Ctrl+Z 可撤销', 2200);
     };
 
     // ---------- 卡片 ----------
-    const removeNodes = async (ids, options = {}) => {
+    const removeNodes = (ids) => {
       if (!board) return;
       const targets = board.nodes.filter(n => ids.includes(n.id));
       if (!targets.length) return;
       const onlyGroup = targets.length === 1 && targets[0].kind === 'group';
-      if (options.confirm !== false) {
-        const ok = await ctx.confirm({
-          title: onlyGroup ? '删除这个分组框？' : (targets.length > 1 ? '删除 ' + targets.length + ' 张卡片？' : '删除这张卡片？'),
-          body: onlyGroup
-            ? '只移除分组框，里面的卡片和连线都会保留。'
-            : (targets.length > 1
-              ? '这些卡片里的文字、以及和它们相连的线都会删除。'
-              : (targets[0].text.trim() ? '卡片里的文字、以及和它相连的线都会删除。' : '这张卡片和与它相连的线都会删除。')),
-          okText: '删除',
-          danger: true,
-        });
-        if (!ok) return;
-      }
       const before = snapshotBoard();
       const drop = new Set(targets.map(n => n.id));
       board.nodes = board.nodes.filter(n => !drop.has(n.id));
@@ -1473,6 +1454,9 @@ export default {
       renderNodes();
       renderEdges();
       updateMeta();
+      toast(onlyGroup
+        ? '分组框已删除，里面的卡片还在'
+        : (targets.length > 1 ? '已删除 ' + targets.length + ' 张卡片，Ctrl+Z 可撤销' : '卡片已删除，Ctrl+Z 可撤销'), 2200);
     };
 
     const removeNode = (node) => removeNodes([node.id]);
@@ -1899,6 +1883,11 @@ export default {
       const maxX = Math.max(...picked.map(n => n.x + n.w));
       const minY = Math.min(...picked.map(n => n.y));
       const maxY = Math.max(...picked.map(n => n.y + n.h));
+      // 分组框有尺寸上限；跨度超过上限时如果硬裁，部分卡片会落在框外却提示“已分组”。
+      if (maxX - minX + 64 > GROUP_MAX_W || maxY - minY + 80 > GROUP_MAX_H) {
+        toast('选中的卡片跨度太大，先挪近一点再分组（分组上限 ' + GROUP_MAX_W + '×' + GROUP_MAX_H + '）', 2600);
+        return;
+      }
       const before = snapshotBoard();
       const group = blankNode('group', minX - 32, minY - 48);
       group.w = clamp(maxX - minX + 64, GROUP_MIN_W, GROUP_MAX_W);
