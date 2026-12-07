@@ -24,6 +24,7 @@
     { "script": "pages-check.js", "name": "13 页面挂载", "timeout": 90 }
   ],
   "special": [
+    "r132-plant-desc-check.js",
     "r131-whiteboard-delete-check.js",
     "r129-review-merge-check.js",
     "r130-notes-emoji-check.js",
