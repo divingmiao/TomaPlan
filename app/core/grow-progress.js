@@ -8,14 +8,19 @@ import { plantById, stageCountOf, stageIndexOf, stageArtOf, stageNamesFor } from
 /** 这一轮还能算给这株植物的分钟：休息 / 空闲返回 0；中途种下的只算种下之后的分钟 */
 export function inFlightBonus(cur, timer) {
   if (!cur || !timer) return 0;
+  const plantedAt = Number(cur.plantedAt) || 0;
+  // 落账锚点：grow() 每写一次分钟都会把 lastAt 推到那一刻。实时部分只能从
+  // 「种下时间 / 上次落账时间」里更晚的那个算起，否则刚落账的这一段会被再算一遍。
+  // 典型场景：番茄结束 → 先落账 cur.minutes，计时器随后才复位；这中间的重绘
+  // 会把整段再加一次，卡片短暂翻倍（149 分钟显示成 298），等下一次刷新才复原。
+  const settledTo = Math.max(plantedAt, Number(cur.lastAt) || 0);
   if (typeof timer.liveFocusMinutesSince === 'function') {
-    return Math.max(0, Number(timer.liveFocusMinutesSince(Number(cur.plantedAt) || 0)) || 0);
+    return Math.max(0, Number(timer.liveFocusMinutesSince(settledTo)) || 0);
   }
   if (typeof timer.liveFocusMinutes !== 'function') return 0;
   const live = Number(timer.liveFocusMinutes()) || 0;
   if (live <= 0) return 0;
   const start = typeof timer.focusSegmentStartAt === 'function' ? Number(timer.focusSegmentStartAt()) || 0 : 0;
-  const plantedAt = Number(cur.plantedAt) || 0;
   // 老接口兜底：本轮开始 1.5 秒之后才种下 → 是本轮中途新种的，不能把前面的分钟算进去
   if (start && plantedAt && plantedAt > start + 1500) return 0;
   return live;

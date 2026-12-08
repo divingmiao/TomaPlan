@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-12-07",
+  "updated": "2026-12-08",
   "targetSeconds": 200,
   "policy": {
     "smoke": "每次改动后必须跑；脚本必须能独立 seed 数据，或由 fixtures/smoke-store.json 兜底。",
@@ -26,6 +26,7 @@
     { "script": "pages-check.js", "name": "13 页面挂载", "timeout": 90 }
   ],
   "special": [
+    "r87-grow-live-double-check.js",
     "r131-whiteboard-delete-check.js",
     "r129-review-merge-check.js",
     "r130-notes-emoji-check.js",

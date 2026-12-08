@@ -2,7 +2,8 @@
 
 > 新会话接手先读这个文件，再读 `开发日志.md`。以磁盘上的代码为准，本文件描述的是"截至写入时的状态"。
 
-- 产品名：**TomaPlan**（曾用名：研途番茄）　内容版本：**2.5.24**（段位掉 5 段 + VIII 加赠 + 小屏修复，已打包 `-133`）
+- 产品名：**TomaPlan**（曾用名：研途番茄）　内容版本：**2.5.25**（生长分钟短暂翻倍修复，已打包 `-134`）
+- 生长卡双计（2026-12-08，已随 2.5.25 打包）：小森林「在种」卡片显示 = 存档 `garden.current.minutes` + 本轮在途分钟。番茄结束 / 切任务拆段时 `grow()` 先把分钟写进存档，计时器随后才复位（`toIdle` / `sessionStartAt`）；中间这次重绘仍按旧起点算「在途」，把刚落账的整段又加了一遍，卡片短暂变成两倍（149 分钟显示成 298 / 480，阶段也跟着跳高），要等 60 秒定时刷新才复原。修复在 `app\core\grow-progress.js` 的 `inFlightBonus()`：实时锚点由 `plantedAt` 改为 `max(plantedAt, lastAt)`，因为 `grow()` 每次写分钟都会把 `lastAt` 推到那一刻；`lastAt` 缺失（旧存档）时退回 `plantedAt`。专注空间立绘同样受益。
 - 段位继承（2026-12-07，已随 2.5.24 打包）：`challenge-core.js` 取消段位 I 的 `protection` 保底，`rankSeasonInheritance()` 改为按上赛季实际累计分钟取最终段位后统一下调 **5 个段位等级**，最低段位 0。上季 VIII→III、VII→II、VI→I、V/IV/III/II/I→0、0→0；上季未入段或新玩家从 0 开始。继承段位仍视为已达成、可领对应档位奖励，本赛季实际分钟单独显示；`challenge-center.js` hero 与档位行统一显示「上季 X 掉 5 段，最低 0」，不再出现「保底保护」。
 - VIII 加赠（2026-12-07，已随 2.5.24 打包）：本赛季实际专注达到 **405 小时（段位 VIII）** 后，每再专注 **9 小时** 获得 1 份每日礼物，**无上限**；继承段位不算加赠。领取记账在 `garden.challenges.rankBonus[赛季 key]`，不占 `pending` 的 30 份队列，也不受礼物 99 份上限限制；挑战中心段位卡新增金色加赠栏（已获 / 已领 / 待领 / 距下一份），有剩余时逐份打开「每日礼物」。空礼物盒也会记账，不能白开；账本归一化上限为 `Number.MAX_SAFE_INTEGER`。
 - 小屏植物（2026-12-07，已随 2.5.24 打包）：小森林 hero 的 `.hero-img` 由 `max-height:86%` 改为固定 `height:200px`、`max-height:none`、`object-fit:contain`，修复单列布局下图片按宽度长成正方形、底部被 `.hero-art { overflow:hidden }` 裁掉的问题；980×660 与 1387×974 两种窗口均验证整株完整显示，花园 160 株最下排花盆也可见。
@@ -13,19 +14,19 @@
 - 工程目录：`C:\Users\divin\Doubao\chats\2026-11-08\new-chat-2\forest-focus-v2`
 - 技术栈：Electron 41.7.1 + 原生 ES Module，无构建步骤，无第三方运行时依赖
 
-## 当前状态（2026-12-07）
+## 当前状态（2026-12-08）
 
 - 阶段：**统计页已合并「阶段回顾」，成为一张连续报表**。页头不再有「数据统计 / 阶段回顾」双 tab，只保留「阶段回顾 ↓」锚点；底部「这一阶段」复用同一份 `rangeReport`，本期种植、每日一句、一句话小结、记录明细全部跟随全局 `日 / 周 / 月 / 季 / 年` 范围，不再有自己的周选择器。每日一句按当前范围过滤，正常页面全部展示并在卡片内滚动；本期种植、记录明细同样全部展示 + 卡片内滚动。分享图改为当前统计范围口径，标题「专注统计」，默认不带每日一句，右侧补「范围概览」。阶段回顾去掉嵌套 `.page`，与上方统计卡片同宽；一句话小结与记录明细改为左右并排。
 - 便签：Markdown 工具栏新增 `🙂` 表情按钮，点开为二级浮层，复用日历同一套 200 个表情，面板内上下滚动；选中后插入当前光标，Esc / 点外部 / 关闭按钮均可收起；编辑便签弹窗共用同一工具栏。实现集中在 `app\core\emoji.js`、`app\core\markdown.js`、`app\modules\notes\index.js`、`app\modules\notes\view.css`。
 - 代码：`app\modules\stats\index.js`、`app\modules\stats\view.css` 已移除 `statsView` 双 tab 与 `reviewPane`，改为在数据报表底部挂 `reviewHost`；`app\modules\weekly\index.js`、`app\modules\weekly\view.css` 新增 `reviewOnly` 模式，只渲染这一阶段的四块内容，并通过 `getReport / getDelta / getData` 从统计页取当前范围。`summaryOf` 已去掉「比上周 / 下周」等固定周词，月 / 季 / 年用「上期 / 这一阶段」。
 - 白板删除：`removeEdge()` 与 `removeNodes()` 不再弹 `ctx.confirm`，点删线 / 卡片工具条删除 / Delete 键都立即执行，保留 `pushHistory`，可用 `Ctrl+Z` 撤销；toast 按连线、单卡、多卡、分组框区分。整张白板 `deleteBoard()` 仍保留危险操作确认。
-- QA：2.5.24 全量冒烟 **14/14**（168.8 秒，真实存档未改动）；本轮专项 `r72-challenge-rules-check` **31/31**（取消 protection、掉 5 段最低 0、VIII→III / V→0、405h=0 份 / 414h=1 份 / 495h=10 份、10000 份归一化保留、继承不产生加赠、UI 文案与按钮）；`r77-rank-bonus-gift-check` **8/8**（414h 领取后账本 `2026-D=1`、图鉴 +1、pending 不变）；`r77b-rank-bonus-empty-check` **8/8**（空盒也记账）；`r78-small-hero-check` **6/6**（980×660 hero 不裁切、页面可滚动、花园植物在场景内）；`r79-rank-bonus-dark-check` **5/5**（深色加赠栏配色与边界）。既有 `r69-challenge-catalog-check` **22/22**、`r67-challenge-order-check` **7/7**、`challenge-center-check` `ok:true`（14 类、13 卡、9 段位行）；`r86-challenge-plant-audit` 58 项奖励植物全部为特殊类。上一版时间轴 / 花园专项 `r68-memo-dedupe-check` 20/20、`garden-motion-check` 18/18、`garden-sway-continuity` 12/12；`r132-plant-desc-check` 14/14、`r87-catalog-detail-check` 23/23；白板与统计专项保持通过。
+- QA：2.5.25 全量冒烟 **14/14**（170.4 秒，真实存档未改动）；本轮专项 `r87-grow-live-double-check` **11/11**（mock timer 复刻 `liveFocusMinutesSince`：刚落账 149 分钟在途为 0、拆段只补 7 分钟、首轮在途 12、中途种下 20、暂停不计、旧存档无 `lastAt` 退回种下时间；真实 1 分钟番茄落账后卡片立刻 `1 / 480` 且 8 秒后仍稳定）；修复前同一脚本 **8/11**（卡片读到 `2 / 480`、存档为 1）。2.5.24 专项 `r72-challenge-rules-check` **31/31**、`r77-rank-bonus-gift-check` **8/8**、`r77b-rank-bonus-empty-check` **8/8**、`r78-small-hero-check` **6/6**、`r79-rank-bonus-dark-check` **5/5** 仍全绿。
 - 视觉：本轮重拍 `qa\r72-challenge-rank-inherit-2524.png`（上季 VIII → 当前 / 起始 III，文案「掉 5 段，最低 0」，VIII 加赠栏未开启）、`qa\r79-rank-bonus-dark.png`（深色 420h，已获 1 份、待领 1 份、领取按钮可见）；小窗口 `qa\r78-small-before-980.png` / `r78-small-after-980.png` / `r78-large-after-1387.png` / `r78-small-garden-980.png`；上一轮 `qa\memo-timeline-final.png`、`qa\garden-after.png` 保留。
-- 交付状态：当前正式包 `dist\TomaPlan-win32-x64-20261207-133`，构建 **1437 个文件** / `427,858,741 bytes`；exe 文件版本 `2.5.24.0`；包内 `resources\app\package.json` 为 `2.5.24` / `buildChannel=release`；10 个关键源码与包内 SHA-256 全一致。zip `dist\TomaPlan-2.5.24-win32-x64-20261207-133.zip`，`207,705,227 bytes`（198.1 MB），SHA-256 `8454C9C29C7CC49B46041E56AD9316E315179D460E1D9519BDE156485971BAE5`；zip 内无 `qa`、无 `debug.log`、无 `.bak`、无 rcedit。发布门禁 `ok:true`（进程可启动、`buildChannel=release`、`FF_*` 不生成日志 / 截图）。桌面快捷方式已指向 `-133`。
-- 上一版：`dist\TomaPlan-win32-x64-20261207-132`，1437 个文件 / `427,848,448 bytes`；exe `2.5.23.0`；zip `dist\TomaPlan-2.5.23-win32-x64-20261207-132.zip`，`207,702,214 bytes`（198.1 MB），SHA-256 `FAA728F7433A71F2665AA11423047AE279A0D2FFEFF53B728BB2E82A3136524A`，保留回滚；再上一版 `-131` 与 zip `212,149,176 bytes`（202.3 MB），SHA-256 `B686BB66BD24503BA2D354BAF193436FEB7345AAA62765014D1CFAC4B891DCDB`。
+- 交付状态：当前正式包 `dist\TomaPlan-win32-x64-20261208-134`，构建 **1437 个文件** / `427,859,684 bytes`；exe 文件版本 `2.5.25.0`；包内 `resources\app\package.json` 为 `2.5.25` / `buildChannel=release`；`grow-progress.js` / `changelog.js` / `timer.js` / `forest/index.js` / `challenge-center.js` / `challenge-core.js` / `model.js` / `forest/view.css` 与源码 SHA-256 全一致。zip `dist\TomaPlan-2.5.25-win32-x64-20261208-134.zip`，`212,153,906 bytes`（202.3 MB），SHA-256 `16E504CF1DA4CF7974A07E2C5D17571ECB09977A5A1F2C5FB9C969A16C1F6CE2`；zip 1437 条目、无 `qa`、无 `debug.log`、无 `.bak`、无 rcedit，与 `-133` 的条目数一致。发布门禁 `ok:true`（进程可启动、`buildChannel=release`、`FF_*` 不生成日志 / 截图）。桌面快捷方式已指向 `-134`。
+- 上一版：`dist\TomaPlan-win32-x64-20261207-133`，1437 个文件 / `427,858,741 bytes`；exe `2.5.24.0`；zip `dist\TomaPlan-2.5.24-win32-x64-20261207-133.zip`，`207,705,227 bytes`（198.1 MB），SHA-256 `8454C9C29C7CC49B46041E56AD9316E315179D460E1D9519BDE156485971BAE5`，保留回滚；再上一版 `-132`（2.5.23）与 `-131`（2.5.22）也保留。
 - 已确认口径：默认粒度仍为“周”；热力图默认跟随当前半年；阶段回顾不再提供独立范围，完全跟随统计页；分享图不包含每日一句，保留概览、趋势、任务 / 分类、本期种植、文字小结和范围概览。段位继承档位仍可领对应低档奖励（未改为“只继承段位、不补发奖励”）；VIII 加赠按“超过 405 小时的实际专注每 9 小时 1 份”计算，继承段位不计入。
 - 代码签名：`-133` 仍为 `NotSigned`；本机无代码签名证书与 PFX，个人及附近小范围非商业使用跳过正式签名。若以后商业分发，再购证书、签 exe 并重打 zip。
-- Git：`main` 分支，本版标签 `v2.5.24-133`；`ANDROID_FEASIBILITY_AND_SYNC_20261206.md` 为未跟踪用户文件，未提交。
+- Git：`main` 分支，本版标签 `v2.5.25-134`；`ANDROID_FEASIBILITY_AND_SYNC_20261206.md` 为未跟踪用户文件，未提交。
 - 数据：真实存档 `%APPDATA%\YanTuTomato\data\store.json`；备份保留 14 天；恢复 / 导入 / 清空强制写前快照。
 - 文档：当前状态看本节与 `开发日志.md` 顶部；本轮新 QA 已写入 `qa\README.md` 与 `qa\manifest.json`；旧审计报告保留为历史证据，不参与日常回归。
 - 历史清理（`-127`）：`qa` 从 909.6 MB 降到 101.8 MB（保留 13 张基线截图）；`backup`/`_backup` 从 410.9 MB 降到 9.6 MB。
