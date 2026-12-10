@@ -464,11 +464,11 @@ export default {
           field('标签', tag),
           field('预计番茄数（0 = 不设）', est),
           field('番茄钟规格（分钟/个，留空跟随全局）', focus),
-          field('循环次数（每几轮长休息；1 = 只跑一轮，休息完就停）', rounds),
+          field('循环次数（留空跟随全局）', rounds),
           field('安排日期（留空 = 今天）', plan, 'span-2'),
         ]);
 
-        let hint = '只影响这一条任务；留空或 0 的项跟随设置里的全局节奏。';
+        let hint = '只影响这一条任务；留空或 0 的项跟随设置里的全局节奏。循环次数填 1 = 只跑一轮，休息完就停。';
         if (task.templateId) hint += ' 这是重复任务今天的实例，修改只影响今天，后续仍按模板生成。';
         if (task.done) hint += ' 已完成任务也可以改，完成时间不变。';
         const note = el('p', { class: 'task-edit-note', text: hint });

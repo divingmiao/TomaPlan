@@ -48,7 +48,30 @@
       check('ui-task-rounds-min-1', !!rounds && rounds.min === '1', rounds && { min: rounds.min, value: rounds.value });
       check('ui-task-rounds-value', !!rounds && rounds.value === '1', rounds && rounds.value);
       const label = rounds && rounds.closest('label');
-      check('ui-task-rounds-label-copy', !!label && /1 = 只跑一轮/.test(label.textContent), label && label.textContent.trim());
+      check('ui-task-rounds-label-copy', !!label && /循环次数/.test(label.textContent), label && label.textContent.trim());
+      check('ui-task-rounds-placeholder', !!rounds && /1 = 只跑一轮/.test(rounds.placeholder), rounds && rounds.placeholder);
+      const note = document.querySelector('.task-edit-note');
+      check('ui-task-hint-single', !!note && /填 1 = 只跑一轮/.test(note.textContent), note && note.textContent.slice(0, 120));
+
+      // 两列对齐：标签都单行，输入框顶边 / 高度一致（之前长标签折行把右侧输入框推低了）
+      const focusInput = dialog ? [...dialog.querySelectorAll('input[type="number"]')].find((i) => i.max === '999') : null;
+      const rows = [focusInput, rounds].filter(Boolean).map((i) => {
+        const lab = i.closest('label');
+        const l = lab ? lab.querySelector('.task-edit-label') : null;
+        return {
+          input: i.getBoundingClientRect(),
+          labelH: l ? Math.round(l.getBoundingClientRect().height) : 0,
+        };
+      });
+      check('ui-task-two-cols', rows.length === 2, rows.length);
+      if (rows.length === 2) {
+        check('ui-task-input-top-aligned', Math.abs(rows[0].input.top - rows[1].input.top) <= 1,
+          { left: rows[0].input.top, right: rows[1].input.top });
+        check('ui-task-input-height-equal', Math.abs(rows[0].input.height - rows[1].input.height) <= 1,
+          { left: rows[0].input.height, right: rows[1].input.height });
+        check('ui-task-labels-one-line', rows[0].labelH === rows[1].labelH && rows[1].labelH <= 24,
+          { left: rows[0].labelH, right: rows[1].labelH });
+      }
       const cancel = dialog && [...dialog.parentNode.querySelectorAll('button')].find((b) => b.textContent === '取消');
       if (cancel) cancel.click();
       await sleep(150);
