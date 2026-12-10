@@ -1172,8 +1172,8 @@ export default {
         ? (task.planDate < dateKey() ? '原定 ' : '安排 · ') + planDateText(task.planDate)
         : null;
       const progress = est > 0
-        ? (planWindow.label === '本周' ? '本周已 ' : '已 ') + pomos + '/' + est + ' 个番茄'
-        : (pomos ? (planWindow.label === '本周' ? '本周 ' : '已 ') + pomos + ' 个番茄' : '');
+        ? '目标 ' + pomos + '/' + est + ' 个番茄'
+        : (pomos ? '已 ' + pomos + ' 个番茄' : '');
       const row = el('div', { class: 'task-row' + (task.done ? ' is-done' : ''), dataset: { id: task.id } }, [
         el('button', {
           class: 'check' + (task.done ? ' is-on' : ''),
@@ -1195,7 +1195,7 @@ export default {
             progress ? el('span', {
               class: 'meta-time meta-progress' + (reached ? ' is-reached' : ''),
               text: progress + (reached ? ' · 已达成' : ''),
-              title: est > 0 ? '预计 ' + est + ' 个番茄，' + (planWindow.label === '本周' ? '本周已完成 ' : '已完成 ') + pomos + ' 个' : '已完成的番茄数',
+              title: est > 0 ? '目标 ' + est + ' 个番茄，已完成 ' + pomos + ' 个' : '已完成的番茄数',
             }) : (est ? el('span', { class: 'meta-time', text: '预计 ' + est + ' 个番茄' }) : null),
             (task.focusMin || task.roundsPerLong)
               ? el('span', {

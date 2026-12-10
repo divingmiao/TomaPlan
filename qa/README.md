@@ -40,6 +40,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\qa\run-smoke.ps1
 
 当前 `qa` 根目录保留全部现行脚本，`_archive` 131 个文件。最近一次完整冒烟 14/14 测试全过，约 170.4 秒；用户本机有真实专注在计时时，外部存档 SHA-256 闸门会因应用每 15 秒自动补存而 exit 2，此时需先确认变化仅来自计时字段，不能当作 QA 写入了真实存档。
 
+2026-12-10 专项（2.5.29 任务进度文案）：`r89-ui-check.js` 扩到 **18/18**，新增 ``ui-task-progress-target``（`.meta-progress` 匹配 `目标 0/5 个番茄`）与 ``ui-task-progress-no-week``（不含「本周」），fixture 任务补 `estPomodoros: 5`。视觉 `r92-task-progress-shot.png`。全量冒烟 **14/14，178.4 秒**。
+
 2026-12-10 专项（2.5.27 循环次数 1 = 只跑一轮）：`r89-single-round-check.js` **17/17**（任务级 1：专注 1 分钟完成后进 `break` 而不是 `long`、`stopAfterBreak=true`、休息结束回到 `idle/focus` 且不会自动接下一轮；全局 1 同样；任务级 2 休息完仍自动开下一轮；`round=2` + 每 2 轮仍走长休息；休息中 `skipBreak` 清掉标记；存档里 `settings.timer.roundsPerLong=1` 与任务 `roundsPerLong=1` 归一化后仍是 1）。`r89-ui-check.js` **16/16**（节奏摘要「不循环（一枪即停）」、节奏设置输入框 `min=1` 且值为 1、字段名「循环次数」、说明「1 = 只跑一轮」、任务行 meta「只跑一轮」、任务编辑弹窗 `min=1`、标签「循环次数（留空跟随全局）」、占位「跟随全局 N（1 = 只跑一轮）」、底部提示，以及 2.5.28 补的四条几何断言：两列都在、两输入框 top 差 ≤1、高度差 ≤1、两标签等高且 ≤24px）。两脚本均已进 `manifest.json` 的 `special`。视觉 `r89-rhythm-single-shot.png`、`r89-task-rounds-shot.png`。全量冒烟 **14/14，203.1 秒**（第一遍 `r90` 的 `scene-switch-one-on` 偶发 1 项失败，单独复跑 74/74）。
 
 2026-12-09 专项（2.5.26 便签保存 + 补记手写任务名）：`r88-note-save-log-task-check.js` **25/25**（便签新建写入 `timelineNotes` 且 DOM 出现、保存后滚入视野并带 `is-fresh`、24 条上限淘汰 `updatedAt` 最旧而不是按开始时间砍、`commit` 返回 false 时保持编辑窗且提示「没保存成功」、编辑预填与更新、结束早于开始拦截、`normalizeTimelineNotes` 保最近 24 条；补记任务字段是 `input` 而非 `select`、自定义名落库 `taskId=null/tag='未指定'`、同名未完成任务继承 id 与标签、同名已完成任务不绑定、空名记未指定、编辑预填与改名、`commit` 失败保持编辑窗、今日记录显示自定义名）。`r68-memo-dedupe-check.js` 的 select 去重段同步改为输入框断言 **19/19**；`p1-manual-check.js` 改为手写同名任务，`ok:true`。

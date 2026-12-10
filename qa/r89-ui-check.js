@@ -12,7 +12,7 @@
   try {
     timer.terminate();
     store.replace({
-      tasks: [{ id: 'qa-ui-task', title: '界面测试', tag: '其他', done: false, roundsPerLong: 1, createdAt: Date.now() }],
+      tasks: [{ id: 'qa-ui-task', title: '界面测试', tag: '其他', done: false, roundsPerLong: 1, estPomodoros: 5, createdAt: Date.now() }],
       sessions: [],
       settings: { timer: { roundsPerLong: 1, focusMin: 25, breakMin: 5, longBreakMin: 15 } },
     }, 'qa-r89-ui');
@@ -37,6 +37,11 @@
     const row = document.querySelector('.task-row[data-id="qa-ui-task"]');
     const meta = row && row.querySelector('.task-rhythm');
     check('ui-task-meta-single', !!meta && meta.textContent.includes('只跑一轮'), meta && meta.textContent);
+
+    // 任务行进度改成「目标 0/5 个番茄」，不再出现「本周已」
+    const prog = row && row.querySelector('.meta-progress');
+    check('ui-task-progress-target', !!prog && /^目标 0\/5 个番茄/.test(prog.textContent), prog && prog.textContent);
+    check('ui-task-progress-no-week', !!prog && !/本周/.test(prog.textContent), prog && prog.textContent);
 
     const editBtn = row && row.querySelector('[data-act="edit"]');
     check('ui-task-edit-entry', !!editBtn, editBtn && editBtn.dataset.act);
