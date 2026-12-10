@@ -2,7 +2,7 @@
 
 > 新会话接手先读这个文件，再读 `开发日志.md`。以磁盘上的代码为准，本文件描述的是"截至写入时的状态"。
 
-- 产品名：**TomaPlan**（曾用名：研途番茄）　内容版本：**2.5.29**（便签保存可靠性 + 补记手写任务名 + 循环次数填 1 一枪即停 + 任务编辑两列对齐 + 任务进度改「目标 x/y」）
+- 产品名：**TomaPlan**（曾用名：研途番茄）　内容版本：**2.5.30**（便签保存可靠性 + 补记手写任务名 + 循环次数填 1 一枪即停、跳过休息改「结束本轮」 + 任务编辑两列对齐 + 任务进度改「目标 x/y」）
 - 单轮停机（2026-12-10，2.5.27）：`app\core\timer.js` 的 `taskRoundsPerLong()` 接受 1–10（1 = 不循环），新增 `isSingleRound()`；`finishStage()` 专注分支在单轮模式下走短休息并置 `rt.stopAfterBreak`，休息分支看到标记就 `toIdle('focus')` 并广播 `stage:ready {singleRoundDone:true}`，不再 `autoStartFocus`。`begin(kind='focus')`、`abandon()`、`terminate()` 清标记；`snapshot()` 暴露 `singleRound / stopAfterBreak`。模型 `settings.timer.roundsPerLong` 下限 2 → 1。设置页该项改名「循环次数（每几轮长休）」并补说明，摘要填 1 时显示「不循环（一枪即停）」；任务编辑允许 1（文案「1 = 只跑一轮，休息完就停」），任务列表标「只跑一轮」；专注页休息时副标题加「· 这一轮结束就停」。
 - 便签保存（2026-12-09，2.5.26）：`saveTimelineNote` 用 `ctx.save` 的返回值判定成败，失败 toast「便签没保存成功，内容还在」并保持编辑窗，成功后二次校验存档里有该 id；24 条上限改为淘汰 `updatedAt || createdAt` 最旧的一条（`normalizeTimelineNotes` 同口径，不再 `slice(-24)`）；新增 `revealNoteBlock(id)` 保存后滚动到该块并加 `.is-fresh` 绿框 1.5 秒。专注心得、每日一句同样检查保存结果。
 - 补记改版（2026-12-09，2.5.26）：补记任务从下拉改为 `data-ref="logTaskName"` 输入框（40 字），`resolveLogTask()` 只在未完成任务里找完全同名者沿用 `taskId` / `tag`，否则记成自定义任务（`tag='未指定'`），留空为「不指定任务」；`prefillLogTask()` 编辑旧记录预填原名。已完成任务不再出现在候选里。
@@ -27,11 +27,12 @@
 - 代码：`app\core\timer.js`（`taskRoundsPerLong` / `isSingleRound` / `finishStage` / `begin` / `abandon` / `terminate` / `snapshot`）、`app\core\model.js`（`settings.timer.roundsPerLong` 下限 1、`normalizeTimelineNotes`）、`app\modules\calendar\index.js` + `view.css`、`app\modules\pomodoro\index.js` + `view.css`、`app\modules\tasks\index.js`、`app\core\focus-mode.js`（休息副标题）。
 - 任务编辑两列对齐（2026-12-10，2.5.28）：`app\modules\tasks\index.js` 里「循环次数」的标签原来长到折两行（「每几轮长休息；1 = 只跑一轮，休息完就停」），把右侧输入框顶低、和左边「番茄钟规格」错位。现改标签为「循环次数（留空跟随全局）」（与左侧等长、单行），说明挪到占位文字「跟随全局 N（1 = 只跑一轮）」与表单底部提示「循环次数填 1 = 只跑一轮，休息完就停。」。`qa\r89-ui-check.js` 补 4 条几何断言：两列存在、输入框顶边差 ≤1、高度差 ≤1、两侧标签等高且 ≤24px。
 - 任务进度文案（2026-12-10，2.5.29）：任务行的番茄进度原来按视图写「本周已 0/5 个番茄」或「已 0/5 个番茄」，现在统一成 **「目标 0/5 个番茄」**，不再带「本周」；`title` 同步为「目标 N 个番茄，已完成 M 个」。仅 `app\modules\tasks\index.js` 的 `taskRow()` 两处字符串，计算与窗口过滤都没动。`r89-ui-check` 加两条断言（进度文案匹配 `目标 0/5 个番茄`、不含「本周」）。
-- QA：89-single-round-check **17/17**（任务 1 / 全局 1 / 任务 2 照常接下一轮 / 第 2 轮长休 / 跳过休息清标记 / 存档 1 不被夹回 2）；`r89-ui-check` **18/18**（节奏摘要「不循环」、输入框 min=1、说明文案、任务行「只跑一轮」与「目标 0/5 个番茄」、任务编辑标签/占位/提示文案 + 两列几何对齐）；`r88-note-save-log-task-check` **25/25**；全量 smoke **14/14，178.4 秒**。
-- 视觉：`qa\r89-rhythm-single-shot.png`（节奏卡「不循环（一枪即停）」）、`qa\r89-task-rounds-shot.png`（任务行「70 分/个 · 只跑一轮」）、`qa\r88-log-editor-shot.png`、`qa\r88-note-saved-shot.png`。
+- 单轮模式的第二个漏洞（2026-12-10，2.5.30）：循环次数 = 1 之后仍会冒出「第 2 轮」。原因一：跳过休息的入口无条件接下一轮——`timer.js · skipBreak()` 不管单轮直接 `begin` 下一轮番茄，专注模式按钮「跳过休息」、专注页「跳过本轮休息」、托盘菜单都走它。原因二：单轮标记没落盘——`statePayload()` 缺 `stopAfterBreak`，`model.js · normalizeTimerState` 也不在白名单，休息中途重启应用回来就会自动开下一轮。修复：`skipBreak()` 遇到 `isSingleRound()` 直接 `toIdle` 回空闲并通知「休息已跳过 · 本轮已停」，不再开新一轮；`stopAfterBreak` 写进 `timerState`、归一化放行、`restore()` 读回；专注模式与专注页在单轮休息时把按钮改成「结束本轮」、副标题补「这一轮结束就停」，单轮结束后的主按钮显示「再来一轮」。
+- QA：`r89-single-round-check` **22/22**（任务级 1 / 全局 1 / 任务级 2 照常接下一轮 / 第 2 轮长休 / 单轮休息里跳过即停且不补开 / 2 轮任务跳过仍接下一轮 / 休息中途重启保留标记 / 存档 1 不被夹回 2）；`r89-ui-check` **18/18**（节奏摘要「不循环」、输入框 min=1、说明文案、任务行「只跑一轮」与「目标 0/5 个番茄」、任务编辑标签/占位/提示文案 + 两列几何对齐）；`r88-note-save-log-task-check` **25/25**；全量 smoke **14/14，181.9 秒**。
+- 视觉：`qa\r89-rhythm-single-shot.png`（节奏卡「不循环（一枪即停）」）、`qa\r89-task-rounds-shot.png`（任务行「70 分/个 · 只跑一轮」）、`qa\r92-task-progress-shot.png`（任务行「目标 0/5 个番茄」）、`qa\r93-single-break-shot.png`（单轮休息「这一轮结束就停 · 起身走两步」+「结束本轮」按钮）、`qa\r88-log-editor-shot.png`、`qa\r88-note-saved-shot.png`。
 - 已知：`shot.ps1 -ShotJs` 在页面渲染前执行，改 store / 点按钮不生效；要预置 `qa\capture-data\data\store.json` 再截图。
-- 交付状态：当前正式包 `dist\TomaPlan-win32-x64-20261210-138`，**1437 个文件 / 427,867,555 bytes**；exe `2.5.29.0`；zip `dist\TomaPlan-2.5.29-win32-x64-20261210-138.zip`，`212,156,920 bytes`（202.3 MB），SHA-256 `D466D5EA737B05F704668F501F532BE2783B7FBA98B78FAE188BE575B0211ED9`；发布门禁 `ok:true`；桌面快捷方式指向 `-138`，`-137`（2.5.28）、`-136`（2.5.27）保留回滚。
-- Git：`main` 分支，本版标签 `v2.5.29-138`；`ANDROID_FEASIBILITY_AND_SYNC_20261206.md` 仍为未跟踪用户文件，未提交。
+- 交付状态：当前正式包 `dist\TomaPlan-win32-x64-20261210-139`，**1437 个文件 / 427,869,537 bytes**；exe `2.5.30.0`；zip `dist\TomaPlan-2.5.30-win32-x64-20261210-139.zip`，`212,157,522 bytes`（202.3 MB），SHA-256 `D76EF1D29728B0299C7970BDB9FDBE1FBC0345EFA81F225DCC61A426F910E759`；发布门禁 `ok:true`；桌面快捷方式指向 `-139`，`-138`（2.5.29）、`-137`（2.5.28）保留回滚。
+- Git：`main` 分支，本版标签 `v2.5.30-139`；`ANDROID_FEASIBILITY_AND_SYNC_20261206.md` 仍为未跟踪用户文件，未提交。
 
 
 ## 当前状态（2026-12-08）

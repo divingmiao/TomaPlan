@@ -132,7 +132,9 @@ export default {
       } else if (s.status === 'idle') {
         refs.sub.textContent = isBreak ? '起身走两步，看看远处' : '准备好就开始';
       } else {
-        refs.sub.textContent = isBreak ? '起身走两步，看看远处' : '第 ' + s.round + ' 轮 · 今日 ' + st.count + ' 个';
+        refs.sub.textContent = isBreak
+          ? (s.stopAfterBreak ? '这一轮结束就停 · 起身走两步' : '起身走两步，看看远处')
+          : '第 ' + s.round + ' 轮 · 今日 ' + st.count + ' 个';
       }
 
       // 进度环
@@ -144,7 +146,7 @@ export default {
       refs.ringWrap.classList.toggle('is-idle', s.status === 'idle');
 
       // 主按钮
-      const primaryText = s.status === 'running' ? '暂停' : s.status === 'paused' ? '继续' : (isBreak ? '开始休息' : '开始专注');
+      const primaryText = s.status === 'running' ? '暂停' : s.status === 'paused' ? '继续' : (isBreak ? '开始休息' : (s.singleRound && s.round > 1 ? '再来一轮' : '开始专注'));
       if (refs.primary.textContent !== primaryText) {
         clear(refs.primary);
         refs.primary.append(el('span', { html: icon(s.status === 'running' ? 'pause' : 'play') }), el('span', { text: primaryText }));
@@ -155,6 +157,9 @@ export default {
       if (refs.reset.textContent !== stopText) refs.reset.textContent = stopText;
       refs.reset.hidden = s.status === 'idle';
       refs.skip.hidden = !(isBreak && s.status !== 'idle');
+      // 单轮模式的休息里按下去等于结束本轮，按钮名字要说清楚，别让人以为还能接下一轮
+      const skipText = s.stopAfterBreak ? '结束本轮' : '跳过本轮休息';
+      if (refs.skip.textContent !== skipText) refs.skip.textContent = skipText;
 
       // 模式切换 & 预设可用态
       for (const b of refs.seg.children) {

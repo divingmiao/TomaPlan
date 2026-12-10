@@ -948,6 +948,8 @@ function normalizeTimerState(raw) {
     taskId: raw.taskId ? str(raw.taskId, 40) : null,
     taskTitle: str(raw.taskTitle, 120),
     round: num(raw.round, 1, 1, 99),
+    // 单轮模式「休息完就停」的标记：休息中途重启也要能恢复，否则会误开下一轮
+    stopAfterBreak: raw.stopAfterBreak === true,
     // 暂停区间随计时状态落盘；应用关掉再打开也还能把暂停段画出来
     pauses: normalizePauses(raw.pauses),
   };

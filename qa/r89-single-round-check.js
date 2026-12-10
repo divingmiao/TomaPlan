@@ -97,16 +97,46 @@
     snap = await finishCurrentStage();
     check('D1-second-round-long-break', snap.kind === 'long' && snap.stopAfterBreak === false, snap);
 
-    // E. 单轮休息中手动跳过休息：标记清掉，之后不会莫名停
+    // E. 单轮休息中按「结束本轮」（skipBreak）：不新开一轮，直接回空闲 —— 用户实测踩过这里
     seed({ tasks: [task('qa-single2', 1)] });
     await sleep(60);
     timer.startFocus({ minutes: 1, taskId: 'qa-single2' });
     snap = await finishCurrentStage();
     check('E1-break-before-skip', snap.kind === 'break' && snap.stopAfterBreak === true, snap);
+    const eRound = snap.round;
     timer.skipBreak();
-    await sleep(120);
+    await sleep(200);
     snap = timer.snapshot();
-    check('E2-skip-clears-flag', snap.kind === 'focus' && snap.status === 'running' && snap.stopAfterBreak === false, snap);
+    check('E2-skip-stops-single', snap.status === 'idle' && snap.kind === 'focus' && snap.stopAfterBreak === false && snap.round === eRound, snap);
+    await sleep(700);
+    check('E3-skip-no-next-focus', timer.snapshot().status === 'idle', timer.snapshot());
+
+    // G. 循环次数 ≥ 2 时跳过休息仍然直接接下一轮（原语义不能改坏）
+    seed({ tasks: [task('qa-skip2', 2)] });
+    await sleep(60);
+    timer.startFocus({ minutes: 1, taskId: 'qa-skip2' });
+    snap = await finishCurrentStage();
+    check('G1-two-break-before-skip', (snap.kind === 'break' || snap.kind === 'long') && snap.stopAfterBreak === false, snap);
+    const gRound = snap.round;
+    timer.skipBreak();
+    await sleep(200);
+    snap = timer.snapshot();
+    check('G2-two-skip-next-focus', snap.status === 'running' && snap.kind === 'focus' && snap.round === gRound, snap);
+
+    // H. 休息中途重启应用：单轮标记从存档恢复，休息结束仍然停，不会补开下一轮
+    seed({
+      tasks: [task('qa-single3', 1)],
+      timerState: {
+        status: 'running', mode: 'pomodoro', kind: 'break', targetMs: 60000,
+        baseMs: 0, startedAt: fake, sessionStartAt: fake, splitMs: 0, pauses: [],
+        taskId: 'qa-single3', taskTitle: '单轮测试qa-single3', round: 2, stopAfterBreak: true,
+      },
+    });
+    timer.restore();
+    await sleep(120);
+    check('H1-restore-keeps-flag', timer.snapshot().stopAfterBreak === true, timer.snapshot());
+    snap = await finishCurrentStage();
+    check('H2-restored-break-stops', snap.status === 'idle' && snap.kind === 'focus', snap);
 
     // F. 存档里 1 不会被归一化夹回 2
     timer.terminate();

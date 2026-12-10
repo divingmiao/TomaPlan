@@ -236,6 +236,8 @@ export function createTimer({ store, bus, notifier, setKeepAwake = () => {} }) {
       taskId: rt.taskId,
       taskTitle: rt.taskTitle,
       round: rt.round,
+      // 单轮模式的收尾标记跟着落盘：休息中途关应用/重启，回来也不会自动接下一轮
+      stopAfterBreak: !!rt.stopAfterBreak,
     };
   }
 
@@ -513,9 +515,21 @@ export function createTimer({ store, bus, notifier, setKeepAwake = () => {} }) {
     if (reason) bus.emit('timer:abandoned', { reason });
   }
 
-  /** 跳过本轮休息：不等到休息结束，直接开始下一轮番茄，保留当前任务。 */
+  /**
+   * 跳过本轮休息：不等到休息结束，直接开始下一轮番茄，保留当前任务。
+   * 循环次数 = 1 时没有「下一轮」，这里等同结束本轮，直接回到空闲。
+   */
   function skipBreak() {
     if (rt.kind === 'focus') return;
+    if (isSingleRound()) {
+      rt.stopAfterBreak = false;
+      if (settings().notify) {
+        notifier.notify({ title: '休息已跳过 · 本轮已停', body: '循环次数是 1，不再开下一轮；想继续就手动开始' });
+      }
+      toIdle('focus', targetFor('focus'));
+      bus.emit('stage:ready', { kind: 'focus', singleRoundDone: true });
+      return;
+    }
     begin('pomodoro', 'focus', targetFor('focus'), rt.taskId);
     bus.emit('timer:started', { mode: 'pomodoro', kind: 'focus' });
     bus.emit('stage:ready', { kind: 'focus' });
@@ -621,6 +635,8 @@ export function createTimer({ store, bus, notifier, setKeepAwake = () => {} }) {
     const restoredTask = taskOf(rt.taskId);
     rt.taskTitle = snap.taskTitle ? String(snap.taskTitle) : (restoredTask ? restoredTask.title : '');
     rt.round = Math.max(1, Number(snap.round) || 1);
+    // 休息中途重启：单轮的「休息完就停」标记要一起恢复，否则会误开下一轮
+    rt.stopAfterBreak = !!snap.stopAfterBreak;
 
     if (rt.status === 'paused') {
       cycleCountupIfNeeded(Date.now());

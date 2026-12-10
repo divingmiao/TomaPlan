@@ -574,7 +574,7 @@ export function createFocusMode({ store, timer, bus, toast, confirm, registry, o
       lastSub = sub;
     }
 
-    const primaryText = s.status === 'running' ? '暂停' : s.status === 'paused' ? '继续' : (isBreak ? '开始休息' : '开始专注');
+    const primaryText = s.status === 'running' ? '暂停' : s.status === 'paused' ? '继续' : (isBreak ? '开始休息' : (s.singleRound && s.round > 1 ? '再来一轮' : '开始专注'));
     if (primaryText !== lastPrimaryText) {
       clear(refs.primary);
       refs.primary.append(
@@ -584,7 +584,10 @@ export function createFocusMode({ store, timer, bus, toast, confirm, registry, o
       lastPrimaryText = primaryText;
     }
 
-    const stopText = isBreak ? '跳过休息' : (s.mode === 'countup' ? '结束并记录' : '结束本轮');
+    // 单轮模式的休息里没有「下一轮」，按钮直接说明按下去就等于结束本轮
+    const stopText = isBreak
+      ? (s.stopAfterBreak ? '结束本轮' : '跳过休息')
+      : (s.mode === 'countup' ? '结束并记录' : '结束本轮');
     if (stopText !== lastStopText) {
       refs.stop.textContent = stopText;
       lastStopText = stopText;
