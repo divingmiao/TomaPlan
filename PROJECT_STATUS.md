@@ -2,7 +2,11 @@
 
 > 新会话接手先读这个文件，再读 `开发日志.md`。以磁盘上的代码为准，本文件描述的是"截至写入时的状态"。
 
-- 产品名：**TomaPlan**（曾用名：研途番茄）　内容版本：**2.5.25**（生长分钟短暂翻倍修复，已打包 `-134`）
+- 产品名：**TomaPlan**（曾用名：研途番茄）　内容版本：**2.5.27**（便签保存可靠性 + 补记手写任务名 + 循环次数填 1 一枪即停）
+- 单轮停机（2026-12-10，2.5.27）：`app\core\timer.js` 的 `taskRoundsPerLong()` 接受 1–10（1 = 不循环），新增 `isSingleRound()`；`finishStage()` 专注分支在单轮模式下走短休息并置 `rt.stopAfterBreak`，休息分支看到标记就 `toIdle('focus')` 并广播 `stage:ready {singleRoundDone:true}`，不再 `autoStartFocus`。`begin(kind='focus')`、`abandon()`、`terminate()` 清标记；`snapshot()` 暴露 `singleRound / stopAfterBreak`。模型 `settings.timer.roundsPerLong` 下限 2 → 1。设置页该项改名「循环次数（每几轮长休）」并补说明，摘要填 1 时显示「不循环（一枪即停）」；任务编辑允许 1（文案「1 = 只跑一轮，休息完就停」），任务列表标「只跑一轮」；专注页休息时副标题加「· 这一轮结束就停」。
+- 便签保存（2026-12-09，2.5.26）：`saveTimelineNote` 用 `ctx.save` 的返回值判定成败，失败 toast「便签没保存成功，内容还在」并保持编辑窗，成功后二次校验存档里有该 id；24 条上限改为淘汰 `updatedAt || createdAt` 最旧的一条（`normalizeTimelineNotes` 同口径，不再 `slice(-24)`）；新增 `revealNoteBlock(id)` 保存后滚动到该块并加 `.is-fresh` 绿框 1.5 秒。专注心得、每日一句同样检查保存结果。
+- 补记改版（2026-12-09，2.5.26）：补记任务从下拉改为 `data-ref="logTaskName"` 输入框（40 字），`resolveLogTask()` 只在未完成任务里找完全同名者沿用 `taskId` / `tag`，否则记成自定义任务（`tag='未指定'`），留空为「不指定任务」；`prefillLogTask()` 编辑旧记录预填原名。已完成任务不再出现在候选里。
+
 - 生长卡双计（2026-12-08，已随 2.5.25 打包）：小森林「在种」卡片显示 = 存档 `garden.current.minutes` + 本轮在途分钟。番茄结束 / 切任务拆段时 `grow()` 先把分钟写进存档，计时器随后才复位（`toIdle` / `sessionStartAt`）；中间这次重绘仍按旧起点算「在途」，把刚落账的整段又加了一遍，卡片短暂变成两倍（149 分钟显示成 298 / 480，阶段也跟着跳高），要等 60 秒定时刷新才复原。修复在 `app\core\grow-progress.js` 的 `inFlightBonus()`：实时锚点由 `plantedAt` 改为 `max(plantedAt, lastAt)`，因为 `grow()` 每次写分钟都会把 `lastAt` 推到那一刻；`lastAt` 缺失（旧存档）时退回 `plantedAt`。专注空间立绘同样受益。
 - 段位继承（2026-12-07，已随 2.5.24 打包）：`challenge-core.js` 取消段位 I 的 `protection` 保底，`rankSeasonInheritance()` 改为按上赛季实际累计分钟取最终段位后统一下调 **5 个段位等级**，最低段位 0。上季 VIII→III、VII→II、VI→I、V/IV/III/II/I→0、0→0；上季未入段或新玩家从 0 开始。继承段位仍视为已达成、可领对应档位奖励，本赛季实际分钟单独显示；`challenge-center.js` hero 与档位行统一显示「上季 X 掉 5 段，最低 0」，不再出现「保底保护」。
 - VIII 加赠（2026-12-07，已随 2.5.24 打包）：本赛季实际专注达到 **405 小时（段位 VIII）** 后，每再专注 **9 小时** 获得 1 份每日礼物，**无上限**；继承段位不算加赠。领取记账在 `garden.challenges.rankBonus[赛季 key]`，不占 `pending` 的 30 份队列，也不受礼物 99 份上限限制；挑战中心段位卡新增金色加赠栏（已获 / 已领 / 待领 / 距下一份），有剩余时逐份打开「每日礼物」。空礼物盒也会记账，不能白开；账本归一化上限为 `Number.MAX_SAFE_INTEGER`。
@@ -13,6 +17,20 @@
 - 阶段立绘（2026-12-07，已随 2.5.21 打包）：A 已修 20 株共用 `stage02`（共用 20→0）+ 椰子树 `stage03`；B/C 复核剩余 4 株，只轻放大王花 `stage03`（33.12%→39.79%），槲寄生花环、太空树、台湾扶桑判定为“形状变化、非缩小”不改；共改 **22 个文件**；`max_drop >5%` 14→3，剩余 3 株均为高度指标下降、宽度/覆盖面积不降。已进入 `dist\TomaPlan-win32-x64-20261207-130`；详见 `qa\plant-size-audit-20261207\plant-art-size-report.md`。
 - 工程目录：`C:\Users\divin\Doubao\chats\2026-11-08\new-chat-2\forest-focus-v2`
 - 技术栈：Electron 41.7.1 + 原生 ES Module，无构建步骤，无第三方运行时依赖
+
+## 当前状态（2026-12-10）
+
+- 阶段：**本轮只做两件用户反馈的事** —— 日历时间轴便签「有时候保存失败」，专注页补记的任务下拉里混进已完成任务。第二件顺带满足「循环次数可以填 1」：1 现在表示只跑一轮，休息完就停。
+- 便签：用户存档里每天只有 1–2 条，排除 24 条上限当场触发；实际三处都会造成一模一样的症状：保存失败不检查返回值、满 24 条按开始时间把刚存的挤掉、保存后不滚动（24 小时长图里新便签在视口外）。
+- 补记：任务字段改为手写名称，未完成任务同名会沿用原任务 id 与标签，任务页统计口径不变；方便把「写论文方法部分」这类一次性内容直接记进去。
+- 单轮：循环次数 1 = 专注一轮 → 短休息 → 停在「准备专注」，不会自动接下一轮；休息中手动跳过、放弃、中止都会清标记，不会在下一次休息莫名停住。
+- 代码：`app\core\timer.js`（`taskRoundsPerLong` / `isSingleRound` / `finishStage` / `begin` / `abandon` / `terminate` / `snapshot`）、`app\core\model.js`（`settings.timer.roundsPerLong` 下限 1、`normalizeTimelineNotes`）、`app\modules\calendar\index.js` + `view.css`、`app\modules\pomodoro\index.js` + `view.css`、`app\modules\tasks\index.js`、`app\core\focus-mode.js`（休息副标题）。
+- QA：`r89-single-round-check` **17/17**（任务 1 / 全局 1 / 任务 2 照常接下一轮 / 第 2 轮长休 / 跳过休息清标记 / 存档 1 不被夹回 2）；`r89-ui-check` **10/10**（节奏摘要「不循环」、输入框 min=1、说明文案、任务行「只跑一轮」、任务编辑弹窗）；`r88-note-save-log-task-check` **25/25**；全量 smoke **14/14，203.1 秒**（第一遍 r90 的 `scene-switch-one-on` 偶发 1 项失败，单独复跑 74/74、整轮复跑也全绿）。真实存档未改动。
+- 视觉：`qa\r89-rhythm-single-shot.png`（节奏卡「不循环（一枪即停）」）、`qa\r89-task-rounds-shot.png`（任务行「70 分/个 · 只跑一轮」）、`qa\r88-log-editor-shot.png`、`qa\r88-note-saved-shot.png`。
+- 已知：`shot.ps1 -ShotJs` 在页面渲染前执行，改 store / 点按钮不生效；要预置 `qa\capture-data\data\store.json` 再截图。
+- 交付状态：当前正式包 `dist\TomaPlan-win32-x64-20261210-136`，**1437 个文件 / 427,867,141 bytes**；exe `2.5.27.0`；zip `dist\TomaPlan-2.5.27-win32-x64-20261210-136.zip`，`212,156,786 bytes`（202.3 MB），SHA-256 `149589DD8DB3F1897ACC547C5459E319324A83C9B959DB3CFDA856FD6FC33A81`；9 个改动文件与包内 SHA-256 一致；发布门禁 `ok:true`；桌面快捷方式指向 `-136`，`-135`（2.5.26）与 `-134`（2.5.25）保留回滚。
+- Git：`main` 分支，本版标签 `v2.5.27-136`；`ANDROID_FEASIBILITY_AND_SYNC_20261206.md` 仍为未跟踪用户文件，未提交。
+
 
 ## 当前状态（2026-12-08）
 

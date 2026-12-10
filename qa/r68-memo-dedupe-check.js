@@ -1,4 +1,5 @@
-/* -68 专项：时间轴便签双击写备注 / 心得、便签字号 + 补记任务同名去重。 */
+/* -68 专项：时间轴便签双击写备注 / 心得、便签字号；补记任务在 2.5.26 起改成手写名称，
+   这里同时校验「任务字段是输入框、没有已完成任务候选、编辑旧记录预填原名」。 */
 (async () => {
   const { store, registry } = window.__ff;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -98,20 +99,20 @@
     check('manual-add-button', !!addBtn, '');
     if (addBtn) addBtn.click();
     await sleep(250);
-    const select = document.querySelector('[data-ref="logTask"]');
-    const wordOptions = select ? [...select.querySelectorAll('option')].filter(o => o.textContent.startsWith('背单词')) : [];
-    check('dedupe-one-option', wordOptions.length === 1, wordOptions.map(o => o.textContent));
-    check('dedupe-label', wordOptions.length === 1 && wordOptions[0].textContent === '背单词（已完成）', wordOptions.map(o => o.textContent));
-    check('dedupe-rep', wordOptions.length === 1 && wordOptions[0].value === 't4', wordOptions.map(o => o.value));
-    const optionTotal = select ? select.querySelectorAll('option').length : 0;
-    check('dedupe-keeps-distinct', optionTotal === 4, optionTotal); // 不指定 + 背单词 + 数学作业 + 阅读文献
+    const editor = document.querySelector('[data-ref="logEditor"]');
+    const nameInput = document.querySelector('[data-ref="logTaskName"]');
+    // 2.5.26：补记任务改成手写名称，下拉（含「（已完成）」与同名副本堆叠）已移除
+    check('log-task-input', !!nameInput && nameInput.tagName === 'INPUT', nameInput && nameInput.tagName);
+    check('log-task-no-options', !!editor && !editor.querySelector('select') && editor.querySelectorAll('option').length === 0,
+      editor && { select: editor.querySelectorAll('select').length, option: editor.querySelectorAll('option').length });
+    check('log-task-empty-default', !!nameInput && nameInput.value === '', nameInput && nameInput.value);
 
     const editBtn = document.querySelector('.today-log-row [data-act="log-edit"]');
     if (editBtn) {
       editBtn.click();
       await sleep(250);
-      const value = document.querySelector('[data-ref="logTask"]').value;
-      check('edit-keeps-original-id', value === 't2', value);
+      const value = document.querySelector('[data-ref="logTaskName"]').value;
+      check('edit-prefills-task-title', value === '背单词', value);
     }
 
     out.ok = out.errors.length === 0;

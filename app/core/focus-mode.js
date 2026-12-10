@@ -565,7 +565,9 @@ export function createFocusMode({ store, timer, bus, toast, confirm, registry, o
       sub = isBreak ? '起身走两步，看看远处' : '一株植物，一段安静的时间';
     } else {
       const stats = todayStats(store.get());
-      sub = phase + ' · 第 ' + s.round + ' 轮 · 今日 ' + stats.count + ' 个';
+      // 循环次数 = 1：休息时就先说清楚「这一轮结束就停」，免得以为会自动接下一轮
+      const tail = s.stopAfterBreak ? ' · 这一轮结束就停' : '';
+      sub = phase + ' · 第 ' + s.round + ' 轮 · 今日 ' + stats.count + ' 个' + tail;
     }
     if (sub !== lastSub) {
       refs.sub.textContent = sub;

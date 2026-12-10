@@ -27,6 +27,8 @@ export function createTimer({ store, bus, notifier, setKeepAwake = () => {} }) {
     // 任务标题快照：计时中途把任务改名 / 删除时，本轮记录仍能保留开始时的名字
     taskTitle: '',
     round: 1,
+    // 循环次数 = 1 时的收尾标记：这次休息结束后不再自动开下一轮
+    stopAfterBreak: false,
   };
 
   let loop = null;
@@ -52,10 +54,16 @@ export function createTimer({ store, bus, notifier, setKeepAwake = () => {} }) {
     return Number.isFinite(m) && m >= 1 && m <= 999 ? Math.round(m) : settings().focusMin;
   }
 
+  /** 每几轮一次长休息；1 表示不循环：专注一轮、休息一次就停下 */
   function taskRoundsPerLong(taskId = rt.taskId) {
     const t = taskOf(taskId);
     const n = Number(t && t.roundsPerLong);
-    return Number.isFinite(n) && n >= 2 && n <= 10 ? Math.round(n) : settings().roundsPerLong;
+    return Number.isFinite(n) && n >= 1 && n <= 10 ? Math.round(n) : settings().roundsPerLong;
+  }
+
+  /** 单轮模式：跑完这一轮、休息结束后不自动开下一轮 */
+  function isSingleRound(taskId = rt.taskId) {
+    return taskRoundsPerLong(taskId) === 1;
   }
 
   /**
@@ -150,6 +158,9 @@ export function createTimer({ store, bus, notifier, setKeepAwake = () => {} }) {
       ratio: ratio(),
       taskId: rt.taskId,
       round: rt.round,
+      // 循环次数 = 1：这一轮跑完休息完就停，界面可以据此提示「本轮结束」
+      singleRound: isSingleRound(),
+      stopAfterBreak: !!rt.stopAfterBreak,
       taskTitle: rt.taskTitle,
     };
   }
@@ -336,8 +347,11 @@ export function createTimer({ store, bus, notifier, setKeepAwake = () => {} }) {
         const segmentStart = rt.sessionStartAt || Date.now() - segmentMs;
         const session = recordFocus(minutes, true, segmentStart);
         const s = settings();
-        const isLong = rt.round % taskRoundsPerLong() === 0;
+        // 循环次数 = 1：不循环，这一轮用短休息收尾，休息完就停
+        const single = isSingleRound();
+        const isLong = !single && rt.round % taskRoundsPerLong() === 0;
         rt.round = rt.round + 1;
+        rt.stopAfterBreak = single;
         const nextKind = isLong ? 'long' : 'break';
         const nextTarget = targetFor(nextKind);
         const nextMin = isLong ? s.longBreakMin : s.breakMin;
@@ -345,7 +359,9 @@ export function createTimer({ store, bus, notifier, setKeepAwake = () => {} }) {
         if (s.notify) {
           notifier.notify({
             title: '专注完成 · ' + minutes + ' 分钟',
-            body: (isLong ? '这一组结束了。' : '') + '休息 ' + nextMin + ' 分钟：起身走两步，看看远处',
+            body: single
+              ? '休息 ' + nextMin + ' 分钟；循环次数是 1，休息完就停，想继续再手动开始'
+              : (isLong ? '这一组结束了。' : '') + '休息 ' + nextMin + ' 分钟：起身走两步，看看远处',
           });
         }
         remindRest(nextKind, nextMin, true);
@@ -359,12 +375,20 @@ export function createTimer({ store, bus, notifier, setKeepAwake = () => {} }) {
         }
       } else {
         const s = settings();
+        // 单轮模式的收尾：休息结束后不再自动开下一个番茄，直接回到空闲
+        const stopHere = !!rt.stopAfterBreak;
+        rt.stopAfterBreak = false;
         if (s.sound) { try { chimeBreak(); } catch (e) { /* 忽略 */ } }
         if (s.notify) {
-          notifier.notify({ title: '休息结束', body: '准备好就开始下一个番茄' });
+          notifier.notify(stopHere
+            ? { title: '休息结束 · 本轮已停', body: '循环次数是 1，不再自动接下一轮；想继续就手动开始' }
+            : { title: '休息结束', body: '准备好就开始下一个番茄' });
         }
         const nextTarget = targetFor('focus');
-        if (s.autoStartFocus) {
+        if (stopHere) {
+          toIdle('focus', nextTarget);
+          bus.emit('stage:ready', { kind: 'focus', singleRoundDone: true });
+        } else if (s.autoStartFocus) {
           begin('pomodoro', 'focus', nextTarget, rt.taskId);
         } else {
           toIdle('focus', nextTarget);
@@ -396,6 +420,8 @@ export function createTimer({ store, bus, notifier, setKeepAwake = () => {} }) {
   function begin(mode, kind, target, taskId) {
     rt.mode = mode;
     rt.kind = kind;
+    // 新的一轮专注意味着用户想继续，清掉单轮模式的收尾标记；开休息时不清，正要用它
+    if (kind === 'focus') rt.stopAfterBreak = false;
     rt.targetMs = target || 0;
     rt.baseMs = 0;
     rt.startedAt = Date.now();
@@ -483,6 +509,7 @@ export function createTimer({ store, bus, notifier, setKeepAwake = () => {} }) {
       bus.emit('focus:partial', { minutes });
     }
     toIdle('focus', targetFor('focus'));
+    rt.stopAfterBreak = false;
     if (reason) bus.emit('timer:abandoned', { reason });
   }
 
@@ -502,6 +529,7 @@ export function createTimer({ store, bus, notifier, setKeepAwake = () => {} }) {
     const fromKind = rt.kind;
     // 直接清空运行态，不调用 recordFocus，也不触发 focus:recorded，森林不会被浇灌。
     toIdle('focus', targetFor('focus'));
+    rt.stopAfterBreak = false;
     bus.emit('timer:terminated', { fromKind, reason });
   }
 

@@ -448,8 +448,8 @@ export default {
         });
         focus.value = task.focusMin ? String(task.focusMin) : '';
         const rounds = el('input', {
-          class: 'input', type: 'number', min: '2', max: '10', step: '1',
-          placeholder: '跟随全局 ' + (globals.roundsPerLong || 4),
+          class: 'input', type: 'number', min: '1', max: '10', step: '1',
+          placeholder: '跟随全局 ' + (globals.roundsPerLong || 4) + '（1 = 只跑一轮）',
         });
         rounds.value = task.roundsPerLong ? String(task.roundsPerLong) : '';
         const plan = el('input', { class: 'input', type: 'date', min: dateKey(), title: '留空 = 今天' });
@@ -464,7 +464,7 @@ export default {
           field('标签', tag),
           field('预计番茄数（0 = 不设）', est),
           field('番茄钟规格（分钟/个，留空跟随全局）', focus),
-          field('循环次数（每几轮长休息，留空跟随全局）', rounds),
+          field('循环次数（每几轮长休息；1 = 只跑一轮，休息完就停）', rounds),
           field('安排日期（留空 = 今天）', plan, 'span-2'),
         ]);
 
@@ -498,8 +498,8 @@ export default {
             focus.focus();
             return;
           }
-          if (!Number.isFinite(roundsNum) || (roundsNum !== 0 && (roundsNum < 2 || roundsNum > 10))) {
-            err.textContent = '循环次数填 2–10，或留空跟随全局';
+          if (!Number.isFinite(roundsNum) || (roundsNum !== 0 && (roundsNum < 1 || roundsNum > 10))) {
+            err.textContent = '循环次数填 1–10（1 = 只跑一轮），或留空跟随全局';
             err.hidden = false;
             rounds.focus();
             return;
@@ -1202,7 +1202,7 @@ export default {
                 class: 'meta-time task-rhythm',
                 text: [
                   task.focusMin ? (task.focusMin + ' 分/个') : '',
-                  task.roundsPerLong ? ('每 ' + task.roundsPerLong + ' 轮长休') : '',
+                  task.roundsPerLong ? (task.roundsPerLong === 1 ? '只跑一轮' : ('每 ' + task.roundsPerLong + ' 轮长休')) : '',
                 ].filter(Boolean).join(' · '),
                 title: '这条任务单独覆盖了番茄钟节奏',
               })

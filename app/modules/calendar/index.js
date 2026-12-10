@@ -458,11 +458,12 @@ export default {
       if (!selectedDay) return;
       const key = selectedDay;
       draftNote = String(draftNote || '').slice(0, 40).trim();
-      ctx.save('calendar:diary', (d) => {
+      const ok = ctx.save('calendar:diary', (d) => {
         if (!d.diary || typeof d.diary !== 'object') d.diary = {};
         if (!draftMood && !draftNote) delete d.diary[key];
         else d.diary[key] = { mood: draftMood, note: draftNote };
       });
+      if (!ok) { ctx.toast('这一天的标记没保存成功，请再点一次保存', 2400); return; }
       ctx.toast(draftMood || draftNote ? '已记下这一天' : '已清除这一天的标记', 1800);
       renderCalendar();
     }
@@ -996,11 +997,12 @@ export default {
       if (!tlDraft || tlDraft.kind !== 'focus') return;
       const id = tlDraft.id;
       const memo = String(rawMemo || '').slice(0, 600).trim();
-      ctx.save('calendar:focus-memo', (d) => {
+      const ok = ctx.save('calendar:focus-memo', (d) => {
         const session = (d.sessions || []).find(s => s.id === id && s.kind === 'focus');
         if (!session) return;
         session.memo = memo;
       });
+      if (!ok) { ctx.toast('心得没保存成功，请再点一次保存', 2400); return; }
       tlDraft = null;
       renderTimelineEditor();
       renderTimeline(false);
@@ -1022,7 +1024,7 @@ export default {
       if (note.end <= note.start) { ctx.toast('结束时间要晚于开始时间', 1800); return; }
       const day = selectedDay;
       const editing = !!tlDraft.id;
-      ctx.save('calendar:note', (d) => {
+      const ok = ctx.save('calendar:note', (d) => {
         if (!d.timelineNotes || typeof d.timelineNotes !== 'object') d.timelineNotes = {};
         const list = Array.isArray(d.timelineNotes[day]) ? d.timelineNotes[day].slice() : [];
         const idx = list.findIndex(n => n.id === note.id);
@@ -1032,13 +1034,55 @@ export default {
         } else {
           list.push({ ...note, createdAt: now, updatedAt: now });
         }
+        // 每天最多 24 条：超出时淘汰「最久没动过」的那条。
+        // 不能按开始时间砍（以前是 slice(-24)），否则刚存的早间便签会被立刻挤掉，
+        // 表现就是「点了保存、窗口关了、时间轴却没多出一条」。
+        while (list.length > 24) {
+          let victim = 0;
+          for (let i = 1; i < list.length; i++) {
+            const age = Number(list[i].updatedAt || list[i].createdAt || 0);
+            const oldest = Number(list[victim].updatedAt || list[victim].createdAt || 0);
+            if (age < oldest) victim = i;
+          }
+          list.splice(victim, 1);
+        }
         list.sort((a, b) => a.start - b.start || a.end - b.end);
-        d.timelineNotes[day] = list.slice(-24);
+        d.timelineNotes[day] = list;
       });
+      // 只读保护 / 写盘异常时 commit 会返回 false：此时绝不能装作保存成功，
+      // 否则用户看到窗口关了就以为记上了，实际一个字都没落库。
+      if (!ok) {
+        ctx.toast('便签没保存成功，内容还在，请再点一次保存', 2600);
+        return;
+      }
+      const savedList = (ctx.data.timelineNotes || {})[day] || [];
+      if (!savedList.some(n => n.id === note.id)) {
+        ctx.toast('便签没写进去，请再点一次保存', 2600);
+        return;
+      }
       tlDraft = null;
       renderTimelineEditor();
       renderTimeline(false);
+      revealNoteBlock(note.id);
       ctx.toast(editing ? '便签已更新' : '便签已记到 ' + minClock(note.start) + '–' + minClock(note.end), 1800);
+    }
+
+    // 存完之后把新便签滚进可视区：时间轴是 24 小时长图，用户当时看的位置
+    // 往往离刚写的时段很远，不滚过去就会以为「保存失败、没出现」。
+    function revealNoteBlock(id) {
+      if (!id || !refs.tlScroll || refs.tlScroll.hidden) return;
+      const block = refs.tlStage.querySelector('.tl-block[data-id="' + String(id).replace(/["\\]/g, '') + '"]');
+      if (!block) return;
+      const box = block.getBoundingClientRect();
+      const view = refs.tlScroll.getBoundingClientRect();
+      const pad = 56;
+      if (box.top < view.top + pad) {
+        refs.tlScroll.scrollTop -= (view.top + pad - box.top);
+      } else if (box.bottom > view.bottom - pad) {
+        refs.tlScroll.scrollTop += (box.bottom - (view.bottom - pad));
+      }
+      block.classList.add('is-fresh');
+      setTimeout(() => block.classList.remove('is-fresh'), 1500);
     }
 
     function deleteTimelineNote(id) {

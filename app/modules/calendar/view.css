@@ -326,6 +326,11 @@
   box-sizing: border-box;
 }
 .tl-block:hover { z-index: 4; filter: brightness(0.98); }
+/* 刚保存 / 刚修改的便签：短暂描边，帮用户在 24 小时长轴上立刻找到它 */
+.tl-block.is-fresh {
+  z-index: 5;
+  box-shadow: 0 0 0 2px rgba(63, 143, 91, 0.45), 0 4px 12px rgba(63, 143, 91, 0.18);
+}
 .tl-block-title {
   display: block;
   width: 100%;

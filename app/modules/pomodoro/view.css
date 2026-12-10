@@ -241,7 +241,7 @@
 .log-date { width: 100px; flex: 0 0 100px; padding-left: 6px; padding-right: 2px; font-size: 11px; }
 .log-time { flex: 1 1 auto; min-width: 88px; }
 .log-time, .log-min { padding-left: 8px; padding-right: 8px; }
-.log-task { min-width: 0; }
+.log-task { min-width: 0; width: 100%; }
 .log-done {
   display: inline-flex;
   align-items: center;

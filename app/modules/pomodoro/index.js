@@ -86,7 +86,7 @@ export default {
       logDate: root.querySelector('[data-ref="logDate"]'),
       logTime: root.querySelector('[data-ref="logTime"]'),
       logMin: root.querySelector('[data-ref="logMin"]'),
-      logTask: root.querySelector('[data-ref="logTask"]'),
+      logTask: root.querySelector('[data-ref="logTaskName"]'),
       logDone: root.querySelector('[data-ref="logDone"]'),
       logDelete: root.querySelector('[data-ref="logDelete"]'),
       logCancel: root.querySelector('[data-ref="logCancel"]'),
@@ -314,32 +314,24 @@ export default {
     }
 
     // ---------- 手动补记 / 修正记录 ----------
-    function renderLogTaskOptions(selectedId) {
-      clear(refs.logTask);
-      refs.logTask.append(el('option', { value: '', text: '不指定任务' }));
-      const tasks = tasksOf(ctx.data).slice().sort((a, b) => (a.done - b.done) || ((b.createdAt || 0) - (a.createdAt || 0)));
-      // 重复任务每天会生成同名副本，补记下拉里按「标题 + 标签」合并成一项；
-      // 同一项保留一个代表 id，编辑旧记录时优先沿用原 id，避免悄悄换掉归属。
-      const groups = new Map();
-      for (const t of tasks) {
-        const key = String(t.title || '').trim() + '\u0000' + String(t.tag || '');
-        let group = groups.get(key);
-        if (!group) {
-          group = { pick: t, items: [] };
-          groups.set(key, group);
-        }
-        group.items.push(t);
-        if (!t.done && group.pick.done) group.pick = t;
-      }
-      for (const group of groups.values()) {
-        const rep = group.items.find(t => t.id === selectedId) || group.pick;
-        refs.logTask.append(el('option', {
-          value: rep.id,
-          text: rep.title + (rep.done ? '（已完成）' : ''),
-        }));
-      }
-      const selectedOk = tasks.some(t => t.id === selectedId);
-      refs.logTask.value = selectedOk ? selectedId : '';
+    // 补记的任务名改成手写输入：下拉里的「（已完成）」任务对补记没有意义，
+    // 而且同名的每日副本会堆成很长一串。手写名字若正好和某个未完成任务同名，
+    // 仍然沿用那个任务的 id 与标签，任务页的累计口径不变。
+    function prefillLogTask(session) {
+      const task = session && session.taskId ? tasksOf(ctx.data).find(t => t.id === session.taskId) : null;
+      refs.logTask.value = session ? (session.taskTitle || (task && task.title) || '') : '';
+    }
+
+    function resolveLogTask(rawName) {
+      const name = String(rawName || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+      if (!name) return { taskId: null, taskTitle: '', tag: '未指定' };
+      // 只认未完成的同名任务：已完成的旧任务不该再被补记继续累加。
+      const match = tasksOf(ctx.data).find(t => !t.done && String(t.title || '').replace(/\s+/g, ' ').trim() === name);
+      return {
+        taskId: match ? match.id : null,
+        taskTitle: name,
+        tag: match ? (match.tag || '其他') : '未指定',
+      };
     }
 
     function openLogEditor(session) {
@@ -351,7 +343,7 @@ export default {
       refs.logTime.value = fmtTime(baseAt);
       refs.logMin.value = String(session ? session.min : fallbackMin);
       refs.logDone.checked = session ? !!session.completed : true;
-      renderLogTaskOptions(session ? session.taskId : '');
+      prefillLogTask(session);
       refs.logDelete.hidden = !session;
       refs.logEditor.hidden = false;
       refs.logMin.focus();
@@ -387,14 +379,11 @@ export default {
       }
       const start = timeToTimestamp(refs.logDate.value, refs.logTime.value);
       const end = start + min * 60000;
-      const taskId = refs.logTask.value || null;
-      const task = taskId ? tasksOf(ctx.data).find(t => t.id === taskId) : null;
-      const taskTitle = task ? task.title : '';
-      const taskTag = task ? (task.tag || '其他') : '未指定';
+      const { taskId, taskTitle, tag: taskTag } = resolveLogTask(refs.logTask.value);
       const completed = !!refs.logDone.checked;
 
       if (editingSessionId) {
-        ctx.save('session:edit', (d) => {
+        const ok = ctx.save('session:edit', (d) => {
           const s = (d.sessions || []).find(x => x.id === editingSessionId);
           if (!s) return;
           s.start = start;
@@ -406,6 +395,7 @@ export default {
           s.completed = completed;
           markBestStreak(d);
         });
+        if (!ok) { toast('这条记录没保存成功，请再点一次保存', 2400); return; }
         toast('已修正记录');
       } else {
         const session = makeSession({
@@ -418,10 +408,11 @@ export default {
           completed,
           manual: true,
         });
-        ctx.save('session:manual', (d) => {
+        const ok = ctx.save('session:manual', (d) => {
           d.sessions.push(session);
           markBestStreak(d);
         });
+        if (!ok) { toast('补记没写进去，请再点一次保存', 2400); return; }
         toast(dateKey(start) === dateKey()
           ? '已补记 ' + min + ' 分钟'
           : '已补记 ' + dateKey(start) + ' · ' + min + ' 分钟，记录已写进统计');
@@ -457,16 +448,23 @@ export default {
       rhythmSig = sig;
 
       refs.rhythmSummary.textContent = '专注 ' + st.focusMin + ' · 短休 ' + st.breakMin + ' · 长休 ' + st.longBreakMin
-        + ' · 每 ' + st.roundsPerLong + ' 轮';
+        + (st.roundsPerLong === 1 ? ' · 不循环（一枪即停）' : (' · 每 ' + st.roundsPerLong + ' 轮长休'));
 
       clear(refs.rhythmBody);
       refs.rhythmBody.append(el('div', { class: 'rhythm-grid' }, [
         numField('专注时长', st.focusMin, 1, 999, '分钟', (v) => setTimerSetting('focusMin', v)),
         numField('短休息', st.breakMin, 1, 120, '分钟', (v) => setTimerSetting('breakMin', v)),
         numField('长休息', st.longBreakMin, 1, 180, '分钟', (v) => setTimerSetting('longBreakMin', v)),
-        numField('每几个番茄长休息', st.roundsPerLong, 2, 10, '个', (v) => setTimerSetting('roundsPerLong', v)),
+        numField('循环次数（每几轮长休）', st.roundsPerLong, 1, 10, '轮', (v) => setTimerSetting('roundsPerLong', v)),
         numField('每日目标', st.dailyGoal ?? 4, 1, 12, '个', (v) => setTimerSetting('dailyGoal', v)),
       ]));
+
+      refs.rhythmBody.append(el('p', {
+        class: 'hint-line',
+        text: st.roundsPerLong === 1
+          ? '循环次数 1 = 只跑一轮：专注结束、休息完就停下，不会自动接下一轮。'
+          : '循环次数 2–10 = 每几轮一次长休息；填 1 表示只跑一轮、休息完就停。',
+      }));
 
       refs.rhythmBody.append(toggleRow('结束后自动开始休息', st.autoStartBreak, (on) => setTimerSetting('autoStartBreak', on), '专注完成不用手动点'));
       refs.rhythmBody.append(toggleRow('休息完自动开始下一轮', st.autoStartFocus, (on) => setTimerSetting('autoStartFocus', on), '连续作战用，记得喝水'));
@@ -739,8 +737,14 @@ function buildStage() {
             el('input', { class: 'input log-min', type: 'number', min: '1', max: '600', step: '1', dataset: { ref: 'logMin' } }),
           ]),
           el('label', { class: 'log-field log-field-task' }, [
-            el('span', { text: '任务' }),
-            el('select', { class: 'select log-task', dataset: { ref: 'logTask' } }),
+            el('span', { text: '任务（可自己写）' }),
+            el('input', {
+              class: 'input log-task',
+              maxlength: '40',
+              placeholder: '比如「背单词」，不填就记成未指定任务',
+              dataset: { ref: 'logTaskName' },
+              'aria-label': '补记任务名称',
+            }),
           ]),
           el('label', { class: 'log-done' }, [
             el('input', { type: 'checkbox', dataset: { ref: 'logDone' } }),

@@ -246,7 +246,7 @@ function normalizeSettings(raw) {
       focusMin: num(t.focusMin, base.timer.focusMin, 1, 999),
       breakMin: num(t.breakMin, base.timer.breakMin, 1, 120),
       longBreakMin: num(t.longBreakMin, base.timer.longBreakMin, 1, 180),
-      roundsPerLong: num(t.roundsPerLong, base.timer.roundsPerLong, 2, 10),
+      roundsPerLong: num(t.roundsPerLong, base.timer.roundsPerLong, 1, 10),
       autoStartBreak: bool(t.autoStartBreak, base.timer.autoStartBreak),
       autoStartFocus: bool(t.autoStartFocus, base.timer.autoStartFocus),
       sound: bool(t.sound, base.timer.sound),
@@ -867,7 +867,7 @@ function normalizeTimelineNotes(raw) {
     const day = calendarDay(key);
     if (!day || !Array.isArray(list)) continue;
     const notes = [];
-    for (const n of list.slice(-24)) {
+    for (const n of list) {
       if (!n || typeof n !== 'object') continue;
       const start = Math.round(num(n.start, -1, 0, 1439));
       const end = Math.round(num(n.end, -1, 1, 1440));
@@ -886,6 +886,17 @@ function normalizeTimelineNotes(raw) {
         createdAt,
         updatedAt: num(n.updatedAt, createdAt, 0, 4e12),
       });
+    }
+    // 每天最多 24 条：按「最近改过」保留。以前是 list.slice(-24) 直接按时间位置砍，
+    // 一条早间新便签读档后可能被悄悄丢掉，与保存时的淘汰口径保持一致。
+    while (notes.length > 24) {
+      let victim = 0;
+      for (let i = 1; i < notes.length; i++) {
+        const age = notes[i].updatedAt || notes[i].createdAt || 0;
+        const oldest = notes[victim].updatedAt || notes[victim].createdAt || 0;
+        if (age < oldest) victim = i;
+      }
+      notes.splice(victim, 1);
     }
     notes.sort((a, b) => a.start - b.start || a.end - b.end);
     if (notes.length) {

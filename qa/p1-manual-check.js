@@ -1,4 +1,6 @@
 (async () => {
+  // 补记的「任务」已从下拉改成手写名称：这里验证「手写一个与未完成任务同名的名字」
+  // 仍然沿用该任务的 id 与标签，任务页累计口径不变。
   const ff = window.__ff;
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   const now = Date.now();
@@ -11,10 +13,10 @@
   if (add) add.click();
   await sleep(200);
   const min = document.querySelector('[data-ref="logMin"]');
-  const taskSel = document.querySelector('[data-ref="logTask"]');
+  const taskName = document.querySelector('[data-ref="logTaskName"]');
   const save = document.querySelector('[data-ref="logSave"]');
   if (min) min.value = '5';
-  if (taskSel) taskSel.value = task.id;
+  if (taskName) taskName.value = '补记任务';
   if (save) save.click();
   await sleep(350);
   const sessions = ff.store.get().sessions || [];
