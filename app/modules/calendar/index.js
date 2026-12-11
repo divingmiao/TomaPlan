@@ -608,6 +608,7 @@ export default {
           text: String((t && t.text) || '').trim(),
           memo: String((t && t.memo) || '').trim(),
           done: !!(t && t.done),
+          color: (t && t.color) || 'sage',
         }))
         .filter(t => t.id && Number.isFinite(t.start) && Number.isFinite(t.end) && t.end > t.start && t.text)
         .sort((a, b) => a.start - b.start || a.end - b.end);
@@ -722,7 +723,7 @@ export default {
         style,
         type: 'button',
         title: b.text + ' · ' + minClock(b.start) + '–' + minClock(b.end) + (memo ? '\n心得：' + memo : '')
-          + '\n拖动上下的把手可以改时间范围',
+          + '\n双击编辑；拖动上下的把手可以改时间范围',
         dataset: { type: 'note', id: b.note.id },
       }, [
         el('span', { class: 'tl-note-grip is-top', 'aria-hidden': 'true', title: '拖动改开始时间' }),
@@ -738,16 +739,17 @@ export default {
       const height = Math.max(30, (t.end - t.start) * pxPerMin);
       const short = height < 44;
       const memo = String(t.memo || '').trim();
+      const color = NOTE_COLORS.some(c => c.key === t.color) ? t.color : 'sage';
       const timeText = minClock(t.start) + '–' + minClock(t.end);
       return el('div', {
-        class: 'tl-block tl-todo-block' + (t.done ? ' is-done' : '') + (short ? ' is-short' : '')
+        class: 'tl-block tl-todo-block tone-' + color + (t.done ? ' is-done' : '') + (short ? ' is-short' : '')
           + (height >= 72 ? ' is-tall' : ''),
         style: 'top:' + top.toFixed(2) + 'px;height:' + height.toFixed(2) + 'px;left:0;right:0;',
         dataset: { type: 'todo', id: String(t.id), start: String(t.start), end: String(t.end) },
         tabindex: '0',
         role: 'button',
         'aria-label': '待办：' + t.text + '，' + timeText,
-        title: t.text + ' · ' + timeText + (memo ? '\n备注：' + memo : '') + '\n拖动上下的把手可以改时间范围',
+        title: t.text + ' · ' + timeText + (memo ? '\n备注：' + memo : '') + '\n双击卡片编辑；拖动上下的把手可以改时间范围',
       }, [
         el('span', { class: 'tl-todo-grip is-top', 'aria-hidden': 'true', title: '拖动改开始时间' }),
         el('i', {
@@ -939,6 +941,8 @@ export default {
         todos.forEach((t) => refs.tlTodo.append(makeTodoBlock(t)));
       }
 
+      // 「现在时刻」线每次渲染都要重画；先清掉上一根，否则每刷新一次就叠一条横线。
+      refs.tlStage.querySelectorAll('.tl-now').forEach((node) => node.remove());
       if (selectedDay === todayKey) {
         const nowDate = new Date();
         const nowMin = nowDate.getHours() * 60 + nowDate.getMinutes();
@@ -1228,7 +1232,6 @@ export default {
       };
       focusMemoOnRender = true;
       renderTimelineEditor();
-      refs.tlEditor.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
     function renderTodoEditor(draft) {
@@ -1251,6 +1254,19 @@ export default {
         'aria-label': '待办备注与心得',
       });
       memoInput.value = draft.memo || '';
+      const colorRow = el('div', { class: 'tl-tones' }, NOTE_COLORS.map(c => el('button', {
+        class: 'tl-tone tone-' + c.key + (draft.color === c.key ? ' is-active' : ''),
+        type: 'button',
+        dataset: { color: c.key },
+        title: c.label,
+        text: '●',
+      })));
+      colorRow.addEventListener('click', (e) => {
+        const b = e.target instanceof Element ? e.target.closest('button[data-color]') : null;
+        if (!b) return;
+        draft.color = b.dataset.color;
+        Array.from(colorRow.children).forEach((node) => node.classList.toggle('is-active', node === b));
+      });
       const doneBox = el('input', { class: 'tl-done-box', type: 'checkbox' });
       doneBox.checked = !!draft.done;
 
@@ -1290,9 +1306,12 @@ export default {
         ]),
       ]));
       refs.tlEditor.append(el('div', { class: 'tl-editor-row tl-editor-bottom' }, [
-        el('label', { class: 'tl-field tl-field-tone tl-done-field' }, [
-          el('span', { text: '状态' }),
-          el('span', { class: 'tl-done-wrap' }, [doneBox, el('span', { text: '已完成' })]),
+        el('div', { class: 'tl-todo-bottom-left' }, [
+          el('label', { class: 'tl-field tl-field-tone tl-done-field' }, [
+            el('span', { text: '状态' }),
+            el('span', { class: 'tl-done-wrap' }, [doneBox, el('span', { text: '已完成' })]),
+          ]),
+          el('div', { class: 'tl-field tl-field-tone' }, [el('span', { text: '颜色' }), colorRow]),
         ]),
         el('div', { class: 'tl-editor-actions' }, [
           editing ? el('button', {
@@ -1335,6 +1354,7 @@ export default {
           text: todo.text,
           memo: todo.memo || '',
           done: !!todo.done,
+          color: NOTE_COLORS.some(c => c.key === todo.color) ? todo.color : 'sage',
         };
       } else {
         const now = new Date();
@@ -1343,7 +1363,7 @@ export default {
           : (selectedDay === todayKey ? now.getHours() * 60 + now.getMinutes() : 9 * 60);
         start = Math.max(0, Math.min(1440 - 15, Math.round(start / 15) * 15));
         const end = Math.min(1440, start + 60);
-        tlDraft = { kind: 'todo', start, end, text: '', memo: '', done: false };
+        tlDraft = { kind: 'todo', start, end, text: '', memo: '', done: false, color: 'sage' };
       }
       renderTimelineEditor();
     }
@@ -1357,6 +1377,7 @@ export default {
         text: String(tlDraft.text || '').slice(0, 80).trim(),
         memo: String(tlDraft.memo || '').slice(0, 600).trim(),
         done: !!tlDraft.done,
+        color: NOTE_COLORS.some(c => c.key === tlDraft.color) ? tlDraft.color : 'sage',
       };
       if (!todo.text) { ctx.toast('先写一句待办内容再保存', 1800); return; }
       if (todo.end <= todo.start) { ctx.toast('结束时间要晚于开始时间', 1800); return; }
@@ -1648,26 +1669,9 @@ export default {
         if (block) toggleTodoDone(block.dataset.id);
         return;
       }
-      // 把手上的点击是拖动的尾巴，不能当成「打开编辑」。
+      // 卡片只响应双击编辑（见下面的 dblclick）；单击不再打开编辑窗，
+      // 免得在长轴上想点一下就被弹窗打断。勾选与拖边缘在各自的 handler 里处理。
       if (e.target.closest('.tl-todo-grip') || e.target.closest('.tl-note-grip')) return;
-      const block = e.target.closest('.tl-block');
-      if (!block) return;
-      if (block.dataset.suppressClick) return;
-      const r = block.getBoundingClientRect();
-      tlEditorAnchor = { x: r.left + Math.min(120, r.width / 2), y: r.bottom };
-      const type = block.dataset.type;
-      if (type === 'focus') {
-        openFocusMemoEditor(block.dataset.id);
-        return;
-      }
-      const id = block.dataset.id;
-      if (type === 'todo') {
-        const todo = selectedTimelineTodos().find(t => t.id === id);
-        if (todo) openTodoEditor(todo);
-        return;
-      }
-      const note = ((ctx.data.timelineNotes || {})[selectedDay] || []).find(n => n.id === id);
-      if (note) openTimelineEditor(note, { anchor: tlEditorAnchor });
     });
 
     // 拖卡片上下边缘改时间范围；pointerdown 必须拦住，否则会先触发一次「打开编辑」。
@@ -1696,7 +1700,11 @@ export default {
           openFocusMemoEditor(block.dataset.id);
           return;
         }
-        if (block.dataset.type === 'todo') return;
+        if (block.dataset.type === 'todo') {
+          const todo = selectedTimelineTodos().find(t => t.id === block.dataset.id);
+          if (todo) openTodoEditor(todo);
+          return;
+        }
         const note = ((ctx.data.timelineNotes || {})[selectedDay] || []).find(n => n.id === block.dataset.id);
         if (note) openTimelineEditor(note, { focusMemo: true, anchor: tlEditorAnchor });
         return;

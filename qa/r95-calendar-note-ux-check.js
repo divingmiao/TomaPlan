@@ -72,6 +72,11 @@
     check('note-grips', !!noteBlock && !!noteBlock.querySelector('.tl-note-grip.is-top')
       && !!noteBlock.querySelector('.tl-note-grip.is-bottom'), '');
 
+    // 3.1) 单击卡片不再弹编辑窗，只有双击才进编辑
+    noteBlock.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    await sleep(250);
+    check('single-click-no-editor', editor.hidden === true, editor.hidden);
+
     // 4) 双击左侧空白（16:00）→ 按落点新建便签；编辑器是浮层，不推时间轴
     const hourH = parseFloat(stage.style.height) / 24;
     const mainRect = main.getBoundingClientRect();
@@ -144,6 +149,24 @@
     await sleep(300);
     check('editor-esc-close', editor.hidden === true, editor.hidden);
 
+    // 6.1) 双击已有待办 → 编辑；改颜色为玫瑰，落盘并在卡片上带 tone-rose
+    const editTarget = todo.querySelector('.tl-todo-block[data-id="qa-r95-b"]');
+    editTarget.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+    const editEditor = await waitFor(() => (editor.hidden ? null : editor), 3000);
+    if (!editEditor) throw new Error('todo editor did not open on block dblclick');
+    const editHead = editor.querySelector('.tl-editor-head strong')?.textContent || '';
+    check('todo-block-dblclick-edit', /修改这条待办/.test(editHead), editHead);
+    const roseBtn = editor.querySelector('.tl-tone[data-color="rose"]');
+    check('todo-color-row', !!roseBtn, '');
+    if (roseBtn) roseBtn.click();
+    await sleep(100);
+    [...editor.querySelectorAll('button')].find(b => /保存修改/.test(b.textContent)).click();
+    await sleep(500);
+    const savedB = (store.get().timelineTodos[key] || []).find(t => t.id === 'qa-r95-b');
+    check('todo-color-saved', !!savedB && savedB.color === 'rose', savedB && savedB.color);
+    const bBlock = todo.querySelector('[data-id="qa-r95-b"]');
+    check('todo-color-class', !!bBlock && bBlock.classList.contains('tone-rose'), bBlock && bBlock.className);
+
     // 7) 待办全做完：格子小点与导航小点一起消失
     store.replace({
       timelineNotes: { [key]: [{ id: 'qa-r95-note', start: 9 * 60, end: 9 * 60 + 45, text: '原来的便签', color: 'sage' }] },
@@ -161,6 +184,17 @@
     check('nav-cal-dot-hidden', !!navDot2 && navDot2.hidden === true, navDot2 && navDot2.hidden);
     const badge2 = selectors.navBadgeState(store.get(), key);
     check('selector-calendar-off', badge2.calendar === false, badge2);
+
+    // 8) 切换页面反复重绘后，「现在时刻」仍然只有一根横线（不再越叠越多）
+    for (let i = 0; i < 3; i++) {
+      registry.activate('pomodoro');
+      await sleep(450);
+      registry.activate('calendar');
+      await sleep(650);
+    }
+    const stage3 = document.querySelector('[data-ref="tlStage"]');
+    check('now-line-single', !!stage3 && stage3.querySelectorAll('.tl-now').length === 1,
+      stage3 && stage3.querySelectorAll('.tl-now').length);
 
     out.ok = out.errors.length === 0;
   } catch (err) {

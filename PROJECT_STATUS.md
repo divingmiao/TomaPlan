@@ -2,7 +2,8 @@
 
 > 新会话接手先读这个文件，再读 `开发日志.md`。以磁盘上的代码为准，本文件描述的是"截至写入时的状态"。
 
-- 产品名：**TomaPlan**（曾用名：研途番茄）　内容版本：**2.5.32**（便签保存可靠性 + 补记手写任务名 + 循环次数填 1 一枪即停 + 任务编辑两列对齐 + 任务进度改「目标 x/y」 + 日历右侧待办列 + 小森林收获即可再种 + 日历待办小点 / 便签拖边 / 编辑器浮层）
+- 产品名：**TomaPlan**（曾用名：研途番茄）　内容版本：**2.5.33**（便签保存可靠性 + 补记手写任务名 + 循环次数填 1 一枪即停 + 任务编辑两列对齐 + 任务进度改「目标 x/y」 + 日历右侧待办列 + 小森林收获即可再种 + 日历待办小点 / 便签拖边 / 编辑器浮层 + 时间轴双击编辑 / 待办调色 / 字号上调 / 现在线去重 / 待办粉点）
+- 时间轴交互修正（2026-12-11，2.5.33）：`renderTimeline` 在 append `.tl-now` 前先 `querySelectorAll('.tl-now').forEach(node => node.remove())`，消除反复刷新叠出十几条「现在时刻」横线；`click` 不再对任意 `.tl-block` 开编辑，只留待办勾选与把手守卫，`dblclick` 对待办执行 `openTodoEditor(todo)`；待办复用 `NOTE_COLORS`，`makeTodoBlock` 输出 `tone-<color>`，`selectedTimelineTodos` 补回 `color`（此前被过滤导致永远 sage），`model.js` 增加 `TODO_COLORS` 白名单并在 `normalizeTimelineTodos` 归一化，`openTodoEditor` / `saveTimelineTodo` 读写 `color`；编辑器颜色行放在 `.tl-todo-bottom-left`；标题 12.5/13px、短卡 11.5/12px、备注 11.5px；`.cal-todo-dot`、`.nav-dot.is-cal`、`.tl-legend-dot.is-todo` 改粉 `#dd7fa2`（深色 `#f0a6c0` / `#e08faa`）。
 - 日历交互补全（2026-12-11，2.5.32）：`app\modules\calendar\index.js` 的 `renderCalendar` 新增 `todoOpen` 统计，格子右上角把每日一句 / 倒数日 / 待办三点收进 `.cal-flags` 横排，待办点多于 1 条时扩成带数字徽标；`selectors.navBadgeState` 增 `calendar`，`registry` 为「日历」导航加 `is-cal` 小点。时间轴左侧便签列支持双击空白按落点新建（`openTimelineEditor(null,{atMin,anchor})`，15 分钟吸附、默认 60 分钟），便签卡新增 `.tl-note-grip` 上下把手，`beginRangeResize` 与待办共用吸附逻辑，`saveNoteTimes` 落盘后重绘。`.tl-editor` 改为卡片内绝对定位浮层，按触发点定位、越出窗口下半屏自动上翻，Esc 关闭。
 
 - 单轮停机（2026-12-10，2.5.27）：`app\core\timer.js` 的 `taskRoundsPerLong()` 接受 1–10（1 = 不循环），新增 `isSingleRound()`；`finishStage()` 专注分支在单轮模式下走短休息并置 `rt.stopAfterBreak`，休息分支看到标记就 `toIdle('focus')` 并广播 `stage:ready {singleRoundDone:true}`，不再 `autoStartFocus`。`begin(kind='focus')`、`abandon()`、`terminate()` 清标记；`snapshot()` 暴露 `singleRound / stopAfterBreak`。模型 `settings.timer.roundsPerLong` 下限 2 → 1。设置页该项改名「循环次数（每几轮长休）」并补说明，摘要填 1 时显示「不循环（一枪即停）」；任务编辑允许 1（文案「1 = 只跑一轮，休息完就停」），任务列表标「只跑一轮」；专注页休息时副标题加「· 这一轮结束就停」。

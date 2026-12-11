@@ -131,7 +131,7 @@
 .cal-note-dot { background: var(--brand-mid); }
 .cal-ddl { background: #d9ab45; }
 .cal-ddl.is-range { background: #cf8447; }
-.cal-todo-dot { background: #d98c5f; }
+.cal-todo-dot { background: #dd7fa2; }
 /* 多于一条未完成待办时，小点扩成带数字的小徽标 */
 .cal-todo-dot.is-count {
   width: auto;
@@ -269,6 +269,7 @@
   resize: vertical;
 }
 .tl-editor-bottom { justify-content: space-between; align-items: flex-end; }
+.tl-todo-bottom-left { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .tl-tones { display: flex; align-items: center; gap: 5px; height: 32px; }
 .tl-tone {
   width: 22px;
@@ -381,7 +382,7 @@
   touch-action: none;
 }
 .tl-todo-block:hover { z-index: 6; }
-.tl-todo-block .tl-block-title { color: #2f7a4a; font-size: 12px; }
+.tl-todo-block .tl-block-title { color: #2f7a4a; font-size: 13px; }
 .tl-todo-block .tl-block-meta { color: #7d9a86; }
 .tl-todo-block .tl-block-memo {
   margin-top: 2px;
@@ -394,7 +395,26 @@
 }
 .tl-todo-block.is-short { padding-top: 1px; padding-bottom: 1px; gap: 0; }
 .tl-todo-block.is-short .tl-block-meta { display: none; }
-.tl-todo-block.is-short .tl-block-title { font-size: 11px; }
+.tl-todo-block.is-short .tl-block-title { font-size: 12px; }
+/* 待办也支持调色：沿用便签的调色板变量，整张卡换底色 / 边框 / 标题色 */
+.tl-block.tl-todo-block.tone-sage:not(.is-done),
+.tl-block.tl-todo-block.tone-amber:not(.is-done),
+.tl-block.tl-todo-block.tone-blue:not(.is-done),
+.tl-block.tl-todo-block.tone-rose:not(.is-done),
+.tl-block.tl-todo-block.tone-violet:not(.is-done),
+.tl-block.tl-todo-block.tone-sand:not(.is-done) {
+  background: var(--note-bg);
+  border-color: var(--note-line);
+  border-left-color: var(--note);
+}
+.tl-block.tl-todo-block.tone-sage:not(.is-done) .tl-block-title,
+.tl-block.tl-todo-block.tone-amber:not(.is-done) .tl-block-title,
+.tl-block.tl-todo-block.tone-blue:not(.is-done) .tl-block-title,
+.tl-block.tl-todo-block.tone-rose:not(.is-done) .tl-block-title,
+.tl-block.tl-todo-block.tone-violet:not(.is-done) .tl-block-title,
+.tl-block.tl-todo-block.tone-sand:not(.is-done) .tl-block-title {
+  color: var(--note);
+}
 .tl-todo-block.is-done {
   border-color: #cfdccf;
   border-left-color: #9db8a3;
@@ -513,7 +533,7 @@
   display: block;
   width: 100%;
   overflow: hidden;
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 600;
   line-height: 1.25;
   text-overflow: ellipsis;
@@ -533,7 +553,7 @@
 .tl-block.is-short .tl-block-meta { display: none; }
 .tl-block.is-short .tl-block-badge { display: none; }
 .tl-block.is-short::after { display: none; }
-.tl-block.is-short .tl-block-title { font-size: 10.5px; }
+.tl-block.is-short .tl-block-title { font-size: 11.5px; }
 
 /* 番茄专注块：可以写心得，但不能删除或改时间 */
 .tl-focus {
@@ -603,8 +623,8 @@
   margin-top: 1px;
   overflow: hidden;
   color: #3f604a;
-  font-size: 10.5px;
-  line-height: 1.25;
+  font-size: 11.5px;
+  line-height: 1.3;
   opacity: 0.92;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -717,7 +737,7 @@
   border-color: #b3bcb6;
 }
 .tl-legend-dot.is-note { background: #f4eee3; border-color: #d9cbb2; }
-.tl-legend-dot.is-todo { background: #fff; border-color: #9dc6a6; box-shadow: inset 3px 0 0 #3f8f5b; }
+.tl-legend-dot.is-todo { background: #fff; border-color: #e2a5ba; box-shadow: inset 3px 0 0 #dd7fa2; }
 .tl-legend-tip { margin-left: auto; opacity: 0.8; }
 .tl-focus-summary {
   margin: -2px 0 4px;

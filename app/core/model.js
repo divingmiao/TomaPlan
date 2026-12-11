@@ -912,9 +912,11 @@ function normalizeTimelineNotes(raw) {
   return out;
 }
 /**
- * 时间轴右侧待办：{ id, start, end, text, memo, done, createdAt, updatedAt }
+ * 时间轴右侧待办：{ id, start, end, text, memo, done, color, createdAt, updatedAt }
  * start / end 是当天 0 点起的分钟数；同一天最多 24 条，按「最近改过」淘汰。
+ * color 只用卡片调色板里的六个键，其它值一律回到 sage。
  */
+const TODO_COLORS = new Set(['sage', 'amber', 'blue', 'rose', 'violet', 'sand']);
 function normalizeTimelineTodos(raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const out = {};
@@ -939,6 +941,7 @@ function normalizeTimelineTodos(raw) {
         text,
         memo,
         done: t.done === true,
+        color: TODO_COLORS.has(String(t.color || '')) ? String(t.color) : 'sage',
         createdAt,
         updatedAt: num(t.updatedAt, createdAt, 0, 4e12),
       });

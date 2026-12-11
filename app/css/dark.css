@@ -272,8 +272,8 @@ html[data-theme="dark"] .cal-cell.lv5 { background: #5f946c; }
 html[data-theme="dark"] .cal-cell.is-selected { background: #2a4431; }
 html[data-theme="dark"] .cal-note-dot { box-shadow: 0 0 0 1.5px rgba(29, 42, 34, 0.9); }
 html[data-theme="dark"] .cal-ddl { box-shadow: 0 0 0 1.5px rgba(29, 42, 34, 0.9); }
-html[data-theme="dark"] .cal-todo-dot { background: #e3a077; box-shadow: 0 0 0 1.5px rgba(29, 42, 34, 0.9); }
-html[data-theme="dark"] .nav-dot.is-cal { background: #e3a077; }
+html[data-theme="dark"] .cal-todo-dot { background: #f0a6c0; box-shadow: 0 0 0 1.5px rgba(29, 42, 34, 0.9); }
+html[data-theme="dark"] .nav-dot.is-cal { background: #f0a6c0; }
 html[data-theme="dark"] .cal-festival { color: #efc579; }
 html[data-theme="dark"] .cal-lunar.has-term { color: #9fe0b7; }
 html[data-theme="dark"] .cal-edit { background: #1b2820; }
@@ -339,11 +339,30 @@ html[data-theme="dark"] .tl-todo-block {
 html[data-theme="dark"] .tl-todo-block .tl-block-title { color: #b6d9bf; }
 html[data-theme="dark"] .tl-todo-block .tl-block-meta { color: #8fa89a; }
 html[data-theme="dark"] .tl-todo-block .tl-block-memo { color: #a9c2b2; }
+/* 深色下待办调色跟着便签的深色调色板走 */
+html[data-theme="dark"] .tl-block.tl-todo-block.tone-sage:not(.is-done),
+html[data-theme="dark"] .tl-block.tl-todo-block.tone-amber:not(.is-done),
+html[data-theme="dark"] .tl-block.tl-todo-block.tone-blue:not(.is-done),
+html[data-theme="dark"] .tl-block.tl-todo-block.tone-rose:not(.is-done),
+html[data-theme="dark"] .tl-block.tl-todo-block.tone-violet:not(.is-done),
+html[data-theme="dark"] .tl-block.tl-todo-block.tone-sand:not(.is-done) {
+  background: var(--note-bg);
+  border-color: var(--note-line);
+  border-left-color: var(--note);
+}
+html[data-theme="dark"] .tl-block.tl-todo-block.tone-sage:not(.is-done) .tl-block-title,
+html[data-theme="dark"] .tl-block.tl-todo-block.tone-amber:not(.is-done) .tl-block-title,
+html[data-theme="dark"] .tl-block.tl-todo-block.tone-blue:not(.is-done) .tl-block-title,
+html[data-theme="dark"] .tl-block.tl-todo-block.tone-rose:not(.is-done) .tl-block-title,
+html[data-theme="dark"] .tl-block.tl-todo-block.tone-violet:not(.is-done) .tl-block-title,
+html[data-theme="dark"] .tl-block.tl-todo-block.tone-sand:not(.is-done) .tl-block-title {
+  color: var(--note);
+}
 html[data-theme="dark"] .tl-todo-block.is-done { background: #1a2620; border-color: #33503c; border-left-color: #527a5f; }
 html[data-theme="dark"] .tl-todo-check { border-color: #5d8a6b; background: #17221a; color: #b6d9bf; }
 html[data-theme="dark"] .tl-todo-check.is-on { background: #4f9a6b; border-color: #4f9a6b; color: #10200f; }
 html[data-theme="dark"] .tl-todo-grip::after { background: rgba(124, 199, 154, 0.5); }
-html[data-theme="dark"] .tl-legend-dot.is-todo { background: #1f2e24; border-color: #7cc79a; }
+html[data-theme="dark"] .tl-legend-dot.is-todo { background: #1f2e24; border-color: #c27a94; box-shadow: inset 3px 0 0 #e08faa; }
 html[data-theme="dark"] .dist-track { background: #223128; }
 
 /* ---------- 倒数日 ---------- */
