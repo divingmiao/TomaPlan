@@ -40,8 +40,8 @@
 - QA：`r89-single-round-check` **22/22**（任务级 1 / 全局 1 / 任务级 2 照常接下一轮 / 第 2 轮长休 / 单轮休息里跳过即停且不补开 / 2 轮任务跳过仍接下一轮 / 休息中途重启保留标记 / 存档 1 不被夹回 2）；`r89-ui-check` **18/18**（节奏摘要「不循环」、输入框 min=1、说明文案、任务行「只跑一轮」与「目标 0/5 个番茄」、任务编辑标签/占位/提示文案 + 两列几何对齐）；`r88-note-save-log-task-check` **25/25**；全量 smoke **14/14，181.9 秒**。
 - 视觉：`qa\r89-rhythm-single-shot.png`（节奏卡「不循环（一枪即停）」）、`qa\r89-task-rounds-shot.png`（任务行「70 分/个 · 只跑一轮」）、`qa\r92-task-progress-shot.png`（任务行「目标 0/5 个番茄」）、`qa\r93-single-break-shot.png`（单轮休息「这一轮结束就停 · 起身走两步」+「结束本轮」按钮）、`qa\r88-log-editor-shot.png`、`qa\r88-note-saved-shot.png`。
 - 已知：`shot.ps1 -ShotJs` 在页面渲染前执行，改 store / 点按钮不生效；要预置 `qa\capture-data\data\store.json` 再截图。
-- 交付状态：当前正式包 `dist\TomaPlan-win32-x64-20261210-139`，**1437 个文件 / 427,869,537 bytes**；exe `2.5.30.0`；zip `dist\TomaPlan-2.5.30-win32-x64-20261210-139.zip`，`212,157,522 bytes`（202.3 MB），SHA-256 `D76EF1D29728B0299C7970BDB9FDBE1FBC0345EFA81F225DCC61A426F910E759`；发布门禁 `ok:true`；桌面快捷方式指向 `-139`，`-138`（2.5.29）、`-137`（2.5.28）保留回滚。
-- Git：`main` 分支，本版标签 `v2.5.30-139`；`ANDROID_FEASIBILITY_AND_SYNC_20261206.md` 仍为未跟踪用户文件，未提交。
+- 交付状态：当前正式包 `dist\TomaPlan-win32-x64-20261211-140`，**1437 个文件 / 427,894,455 bytes**；exe `2.5.31.0`；zip `dist\TomaPlan-2.5.31-win32-x64-20261211-140.zip`，`212,162,360 bytes`（202.3 MB），SHA-256 `C87BE0699C3F7A9B6A79CC4C13BDE8E4033E6C84E0AE687A9EBD9C206D206FD7`；发布门禁 `ok:true`；桌面快捷方式指向 `-140`，`-139`（2.5.30）、`-138`（2.5.29）保留回滚。
+- Git：`main` 分支，本版标签 `v2.5.31-140`；`ANDROID_FEASIBILITY_AND_SYNC_20261206.md` 仍为未跟踪用户文件，未提交。
 
 
 ## 当前状态（2026-12-08）
