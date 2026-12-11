@@ -127,7 +127,7 @@ export default {
           el('span', { class: 'tl-legend-item' }, [el('i', { class: 'tl-legend-dot is-pause' }), el('span', { text: '暂停 / 离开' })]),
           el('span', { class: 'tl-legend-item' }, [el('i', { class: 'tl-legend-dot is-note' }), el('span', { text: '我的便签' })]),
           el('span', { class: 'tl-legend-item' }, [el('i', { class: 'tl-legend-dot is-todo' }), el('span', { text: '待办（右侧列）' })]),
-          el('span', { class: 'tl-legend-tip', text: '点便签修改；双击便签写备注；点专注块写心得；右侧待办列双击空白即可新建' }),
+          el('span', { class: 'tl-legend-tip', text: '双击便签写备注；双击专注块写心得；双击待办改内容 / 时间 / 颜色；点待办左侧圆圈标记完成；右侧待办列双击空白即可新建' }),
         ]),
       ]),
     ]));
@@ -755,6 +755,7 @@ export default {
         el('i', {
           class: 'tl-todo-check' + (t.done ? ' is-on' : ''),
           role: 'checkbox',
+          tabindex: '0',
           'aria-checked': t.done ? 'true' : 'false',
           title: t.done ? '已完成，点一下取消' : '点一下标记完成',
           html: t.done ? icon('check') : '',
@@ -1036,7 +1037,7 @@ export default {
       const card = panel && panel.parentElement;
       if (!card || panel.hidden) return;
       const cardRect = card.getBoundingClientRect();
-      const width = Math.max(280, Math.min(400, cardRect.width - 40));
+      const width = Math.max(240, Math.min(400, cardRect.width - 40));
       panel.style.width = width + 'px';
       const ph = panel.offsetHeight || 260;
       let left;
@@ -1437,7 +1438,11 @@ export default {
         list.sort((a, b) => a.start - b.start || a.end - b.end);
         hit = true;
       });
-      if (!hit) return;
+      if (!hit) {
+        ctx.toast('待办时间没保存成功，请再拖一次', 2200);
+        renderTimeline(false);
+        return;
+      }
       renderTimeline(false);
     }
 
@@ -1457,12 +1462,14 @@ export default {
       });
       if (!hit) {
         ctx.toast('便签时间没保存成功，请再拖一次', 2200);
+        renderTimeline(false);
         return;
       }
       renderTimeline(false);
     }
 
-    function toggleTodoDone(id) {      if (!id) return;
+    function toggleTodoDone(id) {
+      if (!id) return;
       const day = selectedDay;
       let next = null;
       ctx.save('calendar:todo-done', (d) => {
@@ -1687,26 +1694,35 @@ export default {
       else if (block.dataset.type === 'note') beginNoteResize(e, block, edge);
     });
 
+    // 打开某张卡片的编辑器：便签写备注、专注写心得、待办改内容 / 时间 / 颜色。
+    // 双击和键盘 Enter / 空格共用这一套，避免两边逻辑走偏。
+    function openBlockEditor(block) {
+      if (!block) return;
+      const r = block.getBoundingClientRect();
+      tlEditorAnchor = { x: r.left + Math.min(120, r.width / 2), y: r.bottom };
+      if (block.dataset.type === 'focus') {
+        openFocusMemoEditor(block.dataset.id);
+        return;
+      }
+      if (block.dataset.type === 'todo') {
+        const todo = selectedTimelineTodos().find(t => t.id === block.dataset.id);
+        if (todo) openTodoEditor(todo);
+        return;
+      }
+      const note = ((ctx.data.timelineNotes || {})[selectedDay] || []).find(n => n.id === block.dataset.id);
+      if (note) openTimelineEditor(note, { focusMemo: true, anchor: tlEditorAnchor });
+    }
+
     // 双击便签：不用先找时间 / 颜色，直接把光标放进备注 / 心得框。
     // 双击专注块同样直接进入心得框，但专注块没有删除入口。
     // 双击左侧便签列 / 右侧待办列的空白处：按落点所在时间新建一条便签 / 待办。
     refs.tlStage.addEventListener('dblclick', (e) => {
       if (!(e.target instanceof Element)) return;
+      // 双击勾选圈 / 拖拽把手不应该顺带打开编辑窗（勾选圈会连点两次反而把完成态翻回去）。
+      if (e.target.closest('.tl-todo-check') || e.target.closest('.tl-todo-grip') || e.target.closest('.tl-note-grip')) return;
       const block = e.target.closest('.tl-block');
       if (block) {
-        const r = block.getBoundingClientRect();
-        tlEditorAnchor = { x: r.left + Math.min(120, r.width / 2), y: r.bottom };
-        if (block.dataset.type === 'focus') {
-          openFocusMemoEditor(block.dataset.id);
-          return;
-        }
-        if (block.dataset.type === 'todo') {
-          const todo = selectedTimelineTodos().find(t => t.id === block.dataset.id);
-          if (todo) openTodoEditor(todo);
-          return;
-        }
-        const note = ((ctx.data.timelineNotes || {})[selectedDay] || []).find(n => n.id === block.dataset.id);
-        if (note) openTimelineEditor(note, { focusMemo: true, anchor: tlEditorAnchor });
+        openBlockEditor(block);
         return;
       }
       if (!selectedDay) return;
@@ -1723,6 +1739,26 @@ export default {
         const atMin = Math.max(0, Math.min(1439, (e.clientY - stageRect.top) / (TL_HOUR_H / 60)));
         openTimelineEditor(null, { atMin, anchor });
       }
+    });
+
+    // 键盘可达性：时间轴卡片在改成「双击才编辑」后，Enter / 空格也要能打开编辑；
+    // 待办的勾选圈单独可通过空格 / Enter 切换完成态。
+    refs.tlStage.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      if (!(e.target instanceof Element)) return;
+      // 正在编辑器里输入时不要抢键：否则标题里的空格会被拦掉、回车会重新打开浮层。
+      if (e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      const check = e.target.closest('.tl-todo-check');
+      if (check) {
+        e.preventDefault();
+        const block = check.closest('.tl-block');
+        if (block) toggleTodoDone(block.dataset.id);
+        return;
+      }
+      const block = e.target.closest('.tl-block');
+      if (!block) return;
+      e.preventDefault();
+      openBlockEditor(block);
     });
 
     // 浮层编辑器：Esc 直接收起，不用先点 × 再关。

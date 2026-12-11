@@ -40,6 +40,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\qa\run-smoke.ps1
 
 当前 `qa` 根目录保留全部现行脚本，`_archive` 131 个文件。最近一次完整冒烟 14/14 测试全过，约 169.2 秒；用户本机有真实专注在计时时，外部存档 SHA-256 闸门会因应用每 15 秒自动补存而 exit 2，此时需先确认变化仅来自计时字段，不能当作 QA 写入了真实存档。
 
+2026-12-11 专项（2.5.34 待办紫点 + 时间轴交互审计）：`r95-calendar-note-ux-check.js` 扩到 **37/37**，新增「键盘 Enter 打开便签编辑」「Esc 关闭」「双击待办勾选圈不弹编辑器」「编辑器标题里的空格不被抢键」等；`r94-calendar-todo-check` 26/26、`r92-semantics-check` 17/17、全量冒烟 14/14（170.3 秒）。视觉 `r97-calendar-purple-light.png`、`r97-calendar-purple-dark.png`（月历格子与左侧导航的紫色待办点）。
+
 2026-12-11 专项（2.5.33 双击编辑 + 待办调色 + 字号 + 现在线）：`r95-calendar-note-ux-check.js` 扩到 **33/33**，新增「单击便签不弹编辑器」「双击已有待办打开『修改这条待办』」「选玫瑰色保存后存档 `color='rose'` 且卡片带 `tone-rose`」「切换页面重绘 3 次后 `.tl-now` 仍只有 1 条（附带 `now-line-single`）」。`r94-calendar-todo-check` 26/26、`r92-semantics-check` 17/17、全量冒烟 14/14。视觉 `r96-timeline-color-light.png`、`r96-timeline-color-dark.png`、`r96-todo-editor-light.png`（六色待办 + 编辑浮层颜色行）。
 
 2026-12-11 专项（2.5.32 待办小点 + 左侧便签拖边 + 编辑器浮层）：新增 `r95-calendar-note-ux-check.js` **27/27** —— 2 条未完成待办的日子格子里 `.cal-todo-dot` 带 `is-count` 与数字 2、tooltip「待办：2 条未完成」、`.cal-flags` 收拢、导航日历 `.nav-dot.is-cal` 自动亮起、`navBadgeState().calendar=true`；便签卡有上下 `.tl-note-grip`；双击左侧 16:00 空白开出「16:00–17:00」新建便签、`getComputedStyle(position)==='absolute'`、卡片高度与滚动区高度不变（不推时间轴）、浮层不越出卡片；标题与备注落盘、拖上把手把开始时间前移 30 分钟且结束不变、最短 15 分钟；右侧待办编辑器同样绝对定位、Esc 可关；待办全部完成后格子点与导航点一起消失、`navBadgeState().calendar=false`。视觉 `r95-calendar-dots-light.png`、`r95-note-editor-light.png`、`r95-note-editor-dark.png`。全量冒烟 **14/14，166.2 秒**；`r94-calendar-todo-check` 26/26、`r92-semantics-check` 17/17；发布门禁 `-141` `ok:true`。
@@ -77,3 +79,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\qa\run-smoke.ps1
 2026-12-06 专项（2.5.17）：`r126-whiteboard-group-check.js` 27/27（双击空白新建流程卡、Shift 多选分组、组框与成员整体拖动、四边端口显式连线、边宽与箭头、顶部色条移除、切页保留）、`r126-theme-layout-check.js` 22/22（等待闹钟与计数器深色、计数器位于双骰子右侧、日历 350% 缩放与半点刻度）、`r73-calendar-timeline-zoom-check.js` 21/21、`r125-tools-check.js` 30/30（`counter-card-first` 已按新布局改为 `counter-after-double`）。`r126-visual-shot.js` 生成 2×2 视觉图 `r126-visual.png`。
 
 2026-12-06 清理：`qa` 从 909.6 MB 降到 101.8 MB；保留 13 张仍被当前文档引用的基线截图（`r19-stats-review`、`r18-stats-view`、`r18-full-garden`、`满园花草效果`、`r20-stats-heat`、`r20-stats-heat-dark`、`r20-guide-1`、`r20-guide-6`、`r21-stats-heat`、`r21-stats-heat-dark`、`r21-nav-badges`、`r21-stats-realdata`、`r21-stats-realdata-lower`），删除其余历史截图、`qa/polish` 截图和全部 `.log`。脚本、`_archive`、`fixtures`、素材备份与测试数据目录未动。
+

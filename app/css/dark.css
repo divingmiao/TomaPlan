@@ -272,8 +272,8 @@ html[data-theme="dark"] .cal-cell.lv5 { background: #5f946c; }
 html[data-theme="dark"] .cal-cell.is-selected { background: #2a4431; }
 html[data-theme="dark"] .cal-note-dot { box-shadow: 0 0 0 1.5px rgba(29, 42, 34, 0.9); }
 html[data-theme="dark"] .cal-ddl { box-shadow: 0 0 0 1.5px rgba(29, 42, 34, 0.9); }
-html[data-theme="dark"] .cal-todo-dot { background: #f0a6c0; box-shadow: 0 0 0 1.5px rgba(29, 42, 34, 0.9); }
-html[data-theme="dark"] .nav-dot.is-cal { background: #f0a6c0; }
+html[data-theme="dark"] .cal-todo-dot { background: #b39ae8; box-shadow: 0 0 0 1.5px rgba(29, 42, 34, 0.9); }
+html[data-theme="dark"] .nav-dot.is-cal { background: #b39ae8; }
 html[data-theme="dark"] .cal-festival { color: #efc579; }
 html[data-theme="dark"] .cal-lunar.has-term { color: #9fe0b7; }
 html[data-theme="dark"] .cal-edit { background: #1b2820; }
@@ -362,7 +362,7 @@ html[data-theme="dark"] .tl-todo-block.is-done { background: #1a2620; border-col
 html[data-theme="dark"] .tl-todo-check { border-color: #5d8a6b; background: #17221a; color: #b6d9bf; }
 html[data-theme="dark"] .tl-todo-check.is-on { background: #4f9a6b; border-color: #4f9a6b; color: #10200f; }
 html[data-theme="dark"] .tl-todo-grip::after { background: rgba(124, 199, 154, 0.5); }
-html[data-theme="dark"] .tl-legend-dot.is-todo { background: #1f2e24; border-color: #c27a94; box-shadow: inset 3px 0 0 #e08faa; }
+html[data-theme="dark"] .tl-legend-dot.is-todo { background: #1f2e24; border-color: #8f78c4; box-shadow: inset 3px 0 0 #b39ae8; }
 html[data-theme="dark"] .dist-track { background: #223128; }
 
 /* ---------- 倒数日 ---------- */

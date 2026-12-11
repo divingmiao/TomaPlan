@@ -132,7 +132,7 @@ body::before {
   box-shadow: 0 0 0 2px var(--surface);
 }
 .nav-dot.is-ddl { background: #d9ab45; }
-.nav-dot.is-cal { background: #dd7fa2; }
+.nav-dot.is-cal { background: #8a63d2; }
 .nav-dot[hidden] { display: none; }
 .nav-item:hover { background: rgba(63, 143, 91, 0.08); color: var(--brand-deep); }
 .nav-item:active { transform: scale(0.985); }

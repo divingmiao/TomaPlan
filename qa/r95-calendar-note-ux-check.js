@@ -77,6 +77,26 @@
     await sleep(250);
     check('single-click-no-editor', editor.hidden === true, editor.hidden);
 
+    // 3.2) 键盘 Enter 也能打开便签编辑（双击改版后不能丢掉键盘入口）
+    noteBlock.focus();
+    noteBlock.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await sleep(350);
+    check('keyboard-open-note', editor.hidden === false, editor.hidden);
+    // 编辑器输入框里的空格不能被时间轴的键盘打开逻辑拦掉，否则标题没法分词
+    const titleInput = editor.querySelector('input.tl-text');
+    const spaceEv = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+    titleInput.dispatchEvent(spaceEv);
+    check('editor-space-not-stolen', spaceEv.defaultPrevented === false && editor.hidden === false, spaceEv.defaultPrevented);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await sleep(250);
+    check('keyboard-esc-close', editor.hidden === true, editor.hidden);
+
+    // 3.3) 双击待办左侧的勾选圈：只算两次点击（净完成态不变），不能顺带弹出编辑窗
+    const checkA = todo.querySelector('.tl-todo-check');
+    checkA.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+    await sleep(300);
+    check('dblclick-check-no-editor', editor.hidden === true, editor.hidden);
+
     // 4) 双击左侧空白（16:00）→ 按落点新建便签；编辑器是浮层，不推时间轴
     const hourH = parseFloat(stage.style.height) / 24;
     const mainRect = main.getBoundingClientRect();
