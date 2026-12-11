@@ -60,6 +60,7 @@ export default {
     let tlDraft = null; // 时间轴便签编辑器：null 关闭；{ id?, start, end, text, memo, color }
     let autoScrollRaf = 0; // 挂载初期补滚动的下一帧句柄，缩放时要取消，避免把锚点滚回去
     let focusMemoOnRender = false; // 双击便签时，编辑器重绘后把焦点放进备注 / 心得输入框
+    let tlEditorAnchor = null; // 编辑器浮层的落点（屏幕坐标）；null 时默认贴卡片右侧
     let moodRow = null; // 200 个心情按钮只建一次，避免每次点日期 / 点心情都重造 200 个节点
     let moodButtons = [];
     let activeMoodBtn = null;
@@ -294,6 +295,15 @@ export default {
         }
       }
 
+      // 有待办没做完的日子：格子右上角单独一个暖色点，和倒数日 / 每日一句并排。
+      const todoOpen = new Map();
+      for (const k of Object.keys(ctx.data.timelineTodos || {})) {
+        if (!k.startsWith(prefix)) continue;
+        const list = Array.isArray(ctx.data.timelineTodos[k]) ? ctx.data.timelineTodos[k] : [];
+        const open = list.filter(t => t && t.done !== true && String(t.text || '').trim()).length;
+        if (open > 0) todoOpen.set(k, open);
+      }
+
       const ddlMap = new Map();
       for (const d of ctx.data.deadlines || []) {
         const start = deadlineStartOf(d, calYear);
@@ -323,6 +333,7 @@ export default {
         const entry = ctx.data.diary[key];
         const noteText = entry && entry.note ? String(entry.note) : '';
         const ddls = ddlMap.get(key) || [];
+        const openTodo = todoOpen.get(key) || 0;
         const lunar = cachedFestival(key);
         const lunarLine = lunar.solarTerm || lunar.lunar;
         const lv = heatLevel(min);
@@ -332,11 +343,24 @@ export default {
           .concat(lunar.festival ? ['节日：' + lunar.festival] : [])
           .concat(noteText ? [noteText] : [])
           .concat(ddls.length ? ['倒数日：' + ddls.map(x => x.text).join(' / ')] : [])
+          .concat(openTodo ? ['待办：' + openTodo + ' 条未完成'] : [])
           .concat(isSelected ? ['再点一次取消选中'] : [])
           .join(' · ');
+        const flags = [];
+        if (noteText) flags.push(el('i', { class: 'cal-note-dot', title: '每日一句：' + noteText }));
+        if (ddls.length) flags.push(el('i', {
+          class: 'cal-ddl' + (ddls.some(x => x.range) ? ' is-range' : ''),
+          title: '倒数日：' + ddls.map(x => x.text).join(' / '),
+        }));
+        if (openTodo) flags.push(el('i', {
+          class: 'cal-todo-dot' + (openTodo > 1 ? ' is-count' : ''),
+          title: '待办：' + openTodo + ' 条未完成',
+          text: openTodo > 1 ? String(openTodo) : '',
+        }));
         refs.calGrid.append(el('button', {
           class: 'cal-cell lv' + lv + (key === todayKey ? ' is-today' : '') + (entry ? ' has-mark' : '')
-            + (noteText ? ' has-note' : '') + (ddls.length ? ' has-ddl' : '') + (isSelected ? ' is-selected' : ''),
+            + (noteText ? ' has-note' : '') + (ddls.length ? ' has-ddl' : '') + (openTodo ? ' has-todo' : '')
+            + (isSelected ? ' is-selected' : ''),
           dataset: { day: key },
           title: tip,
         }, [
@@ -346,11 +370,7 @@ export default {
             text: lunarLine,
           }) : null,
           lunar.festival ? el('span', { class: 'cal-festival', text: lunar.festival }) : null,
-          noteText ? el('i', { class: 'cal-note-dot', title: '每日一句：' + noteText }) : null,
-          ddls.length ? el('i', {
-            class: 'cal-ddl' + (ddls.some(x => x.range) ? ' is-range' : ''),
-            title: '倒数日：' + ddls.map(x => x.text).join(' / '),
-          }) : null,
+          flags.length ? el('span', { class: 'cal-flags' }, flags) : null,
           entry && entry.mood ? el('span', { class: 'cal-mood', text: entry.mood }) : null,
           min ? el('span', { class: 'cal-min num', text: humanDurationShort(min) }) : null,
         ]));
@@ -701,9 +721,14 @@ export default {
           + (memo ? ' has-memo' : '') + (height >= 96 ? ' is-tall' : ''),
         style,
         type: 'button',
-        title: b.text + ' · ' + minClock(b.start) + '–' + minClock(b.end) + (memo ? '\n心得：' + memo : ''),
+        title: b.text + ' · ' + minClock(b.start) + '–' + minClock(b.end) + (memo ? '\n心得：' + memo : '')
+          + '\n拖动上下的把手可以改时间范围',
         dataset: { type: 'note', id: b.note.id },
-      }, inner);
+      }, [
+        el('span', { class: 'tl-note-grip is-top', 'aria-hidden': 'true', title: '拖动改开始时间' }),
+      ].concat(inner).concat([
+        el('span', { class: 'tl-note-grip is-bottom', 'aria-hidden': 'true', title: '拖动改结束时间' }),
+      ]));
     }
 
     // ---------- 右侧待办列 ----------
@@ -744,17 +769,20 @@ export default {
       return list.find(t => t.id === id) || null;
     }
 
-    // 拖动待办的上 / 下边缘改时间范围：按 5 分钟吸附，最短 15 分钟。
+    function noteAt(id) {
+      const list = (ctx.data.timelineNotes || {})[selectedDay] || [];
+      return list.find(n => n.id === id) || null;
+    }
+
+    // 拖动卡片的上 / 下边缘改时间范围（待办和便签共用）：按 5 分钟吸附，最短 15 分钟。
     // 拖动期间只改 DOM 样式，松手才落盘，避免每移一像素写一次存档。
-    function beginTodoResize(ev, blockEl, edge) {
-      const todo = todoAt(blockEl.dataset.id);
-      if (!todo) return;
+    function beginRangeResize(ev, blockEl, edge, opts) {
+      const { start: origStart, end: origEnd, onSave } = opts;
+      if (!Number.isFinite(origStart) || !Number.isFinite(origEnd)) return;
       ev.preventDefault();
       ev.stopPropagation();
       const pxPerMin = TL_HOUR_H / 60;
       const startY = ev.clientY;
-      const origStart = Number(todo.start);
-      const origEnd = Number(todo.end);
       const MIN_DUR = 15;
       const snap5 = (v) => Math.round(v / 5) * 5;
       let moved = false;
@@ -773,7 +801,7 @@ export default {
           nextEnd = Math.max(origStart + MIN_DUR, Math.min(1440, snap5(origEnd + delta)));
         }
         const top = nextStart * pxPerMin;
-        const height = Math.max(30, (nextEnd - nextStart) * pxPerMin);
+        const height = Math.max(28, (nextEnd - nextStart) * pxPerMin);
         blockEl.style.top = top.toFixed(2) + 'px';
         blockEl.style.height = height.toFixed(2) + 'px';
         if (meta) meta.textContent = minClock(nextStart) + '–' + minClock(nextEnd);
@@ -787,12 +815,32 @@ export default {
         if (!moved || (nextStart === origStart && nextEnd === origEnd)) return;
         blockEl.dataset.suppressClick = '1';
         setTimeout(() => { delete blockEl.dataset.suppressClick; }, 60);
-        saveTodoTimes(todo.id, nextStart, nextEnd);
+        onSave(nextStart, nextEnd);
       };
 
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onUp);
       window.addEventListener('pointercancel', onUp);
+    }
+
+    function beginTodoResize(ev, blockEl, edge) {
+      const todo = todoAt(blockEl.dataset.id);
+      if (!todo) return;
+      beginRangeResize(ev, blockEl, edge, {
+        start: Number(todo.start),
+        end: Number(todo.end),
+        onSave: (start, end) => saveTodoTimes(todo.id, start, end),
+      });
+    }
+
+    function beginNoteResize(ev, blockEl, edge) {
+      const note = noteAt(blockEl.dataset.id);
+      if (!note) return;
+      beginRangeResize(ev, blockEl, edge, {
+        start: Number(note.start),
+        end: Number(note.end),
+        onSave: (start, end) => saveNoteTimes(note.id, start, end),
+      });
     }
 
     // ---------- 时间轴 ----------
@@ -977,6 +1025,41 @@ export default {
       try { memoInput.setSelectionRange(len, len); } catch (_) { /* 忽略 */ }
     }
 
+    // 编辑器改成浮在时间轴卡片上的浮层：不占文档流、不把时间轴往下推。
+    // 有落点（双击的位置）就贴着落点开，超出卡片范围时自动回收到边界内。
+    function positionTimelineEditor() {
+      const panel = refs.tlEditor;
+      const card = panel && panel.parentElement;
+      if (!card || panel.hidden) return;
+      const cardRect = card.getBoundingClientRect();
+      const width = Math.max(280, Math.min(400, cardRect.width - 40));
+      panel.style.width = width + 'px';
+      const ph = panel.offsetHeight || 260;
+      let left;
+      if (tlEditorAnchor && Number.isFinite(tlEditorAnchor.x)) {
+        left = tlEditorAnchor.x - cardRect.left + 16;
+      } else {
+        left = cardRect.width - width - 18;
+      }
+      left = Math.max(12, Math.min(cardRect.width - width - 12, left));
+      let top;
+      if (tlEditorAnchor && Number.isFinite(tlEditorAnchor.y)) {
+        top = tlEditorAnchor.y - cardRect.top + 10;
+      } else {
+        top = 64;
+      }
+      // 落点在屏幕下半部分时向上翻，避免浮层被窗口底边切掉。
+      const visTop = Math.max(cardRect.top, 8);
+      const visBottom = Math.min(cardRect.bottom, window.innerHeight - 8) - cardRect.top;
+      if (top + ph > visBottom && tlEditorAnchor && Number.isFinite(tlEditorAnchor.y)) {
+        top = tlEditorAnchor.y - cardRect.top - ph - 10;
+      }
+      top = Math.max(visTop - cardRect.top + 6, Math.min(visBottom - ph, top));
+      if (top < 10) top = 10;
+      panel.style.left = left.toFixed(0) + 'px';
+      panel.style.top = top.toFixed(0) + 'px';
+    }
+
     function renderTimelineEditor() {
       clear(refs.tlEditor);
       if (!tlDraft) {
@@ -988,11 +1071,13 @@ export default {
       if (tlDraft.kind === 'focus') {
         refs.tlAdd.classList.remove('is-active');
         renderFocusMemoEditor(tlDraft);
+        positionTimelineEditor();
         return;
       }
       if (tlDraft.kind === 'todo') {
         refs.tlAdd.classList.remove('is-active');
         renderTodoEditor(tlDraft);
+        positionTimelineEditor();
         return;
       }
       refs.tlAdd.classList.add('is-active');
@@ -1093,6 +1178,7 @@ export default {
       const len = focusTarget.value.length;
       try { focusTarget.setSelectionRange(len, len); } catch (_) { /* 忽略 */ }
       if (focusTarget === memoInput) memoInput.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      positionTimelineEditor();
     }
 
     function openTimelineEditor(note, opts = {}) {
@@ -1110,14 +1196,20 @@ export default {
           color: note.color || 'sage',
         };
       } else {
-        let start = today ? now.getHours() * 60 + now.getMinutes() : 9 * 60;
-        start = Math.floor(start / 30) * 30;
+        let start;
+        if (Number.isFinite(opts.atMin)) {
+          start = Math.max(0, Math.min(1439, Math.round(Number(opts.atMin) / 15) * 15));
+          if (start > 23 * 60) start = 22 * 60;
+        } else {
+          start = today ? now.getHours() * 60 + now.getMinutes() : 9 * 60;
+          start = Math.floor(start / 30) * 30;
+        }
         if (start >= 23 * 60 + 30) start = 22 * 60;
         tlDraft = { kind: 'note', start, end: Math.min(1440, start + 60), text: '', memo: '', color: 'sage' };
       }
+      tlEditorAnchor = opts.anchor || null;
       focusMemoOnRender = !!opts.focusMemo;
       renderTimelineEditor();
-      refs.tlEditor.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
     function openFocusMemoEditor(sessionId) {
@@ -1254,7 +1346,6 @@ export default {
         tlDraft = { kind: 'todo', start, end, text: '', memo: '', done: false };
       }
       renderTimelineEditor();
-      refs.tlEditor.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
     function saveTimelineTodo() {
@@ -1329,8 +1420,28 @@ export default {
       renderTimeline(false);
     }
 
-    function toggleTodoDone(id) {
+    /** 便签拖边松手后只改起止时间 */
+    function saveNoteTimes(id, start, end) {
       if (!id) return;
+      const day = selectedDay;
+      let hit = false;
+      ctx.save('calendar:note-times', (d) => {
+        const list = Array.isArray(d.timelineNotes && d.timelineNotes[day]) ? d.timelineNotes[day] : [];
+        const item = list.find(n => n.id === id);
+        if (!item) return;
+        item.start = Math.max(0, Math.min(1439, Math.round(start)));
+        item.end = Math.max(item.start + 15, Math.min(1440, Math.round(end)));
+        item.updatedAt = Date.now();
+        hit = true;
+      });
+      if (!hit) {
+        ctx.toast('便签时间没保存成功，请再拖一次', 2200);
+        return;
+      }
+      renderTimeline(false);
+    }
+
+    function toggleTodoDone(id) {      if (!id) return;
       const day = selectedDay;
       let next = null;
       ctx.save('calendar:todo-done', (d) => {
@@ -1524,8 +1635,9 @@ export default {
 
     refs.tlAdd.addEventListener('click', () => {
       if (!selectedDay) { ctx.toast('先在上方月历里选一天', 1800); return; }
-      if (tlDraft) closeTimelineEditor();
-      else openTimelineEditor(null);
+      if (tlDraft) { closeTimelineEditor(); return; }
+      const r = refs.tlAdd.getBoundingClientRect();
+      openTimelineEditor(null, { anchor: { x: r.left, y: r.bottom } });
     });
 
     refs.tlStage.addEventListener('click', (e) => {
@@ -1537,10 +1649,12 @@ export default {
         return;
       }
       // 把手上的点击是拖动的尾巴，不能当成「打开编辑」。
-      if (e.target.closest('.tl-todo-grip')) return;
+      if (e.target.closest('.tl-todo-grip') || e.target.closest('.tl-note-grip')) return;
       const block = e.target.closest('.tl-block');
       if (!block) return;
       if (block.dataset.suppressClick) return;
+      const r = block.getBoundingClientRect();
+      tlEditorAnchor = { x: r.left + Math.min(120, r.width / 2), y: r.bottom };
       const type = block.dataset.type;
       if (type === 'focus') {
         openFocusMemoEditor(block.dataset.id);
@@ -1553,40 +1667,62 @@ export default {
         return;
       }
       const note = ((ctx.data.timelineNotes || {})[selectedDay] || []).find(n => n.id === id);
-      if (note) openTimelineEditor(note);
+      if (note) openTimelineEditor(note, { anchor: tlEditorAnchor });
     });
 
-    // 拖待办上下边缘改时间范围；pointerdown 必须拦住，否则会先触发一次「打开编辑」。
+    // 拖卡片上下边缘改时间范围；pointerdown 必须拦住，否则会先触发一次「打开编辑」。
+    // 待办在右侧列，便签在左侧列，两边共用同一套吸附 / 最短时长逻辑。
     refs.tlStage.addEventListener('pointerdown', (e) => {
       if (!(e.target instanceof Element)) return;
-      const grip = e.target.closest('.tl-todo-grip');
+      const grip = e.target.closest('.tl-todo-grip') || e.target.closest('.tl-note-grip');
       if (!grip) return;
       const block = grip.closest('.tl-block');
       if (!block) return;
-      beginTodoResize(e, block, grip.classList.contains('is-top') ? 'top' : 'bottom');
+      const edge = grip.classList.contains('is-top') ? 'top' : 'bottom';
+      if (block.dataset.type === 'todo') beginTodoResize(e, block, edge);
+      else if (block.dataset.type === 'note') beginNoteResize(e, block, edge);
     });
 
     // 双击便签：不用先找时间 / 颜色，直接把光标放进备注 / 心得框。
     // 双击专注块同样直接进入心得框，但专注块没有删除入口。
-    // 双击右侧待办列的空白处：按落点所在时间新建一条待办。
+    // 双击左侧便签列 / 右侧待办列的空白处：按落点所在时间新建一条便签 / 待办。
     refs.tlStage.addEventListener('dblclick', (e) => {
       if (!(e.target instanceof Element)) return;
       const block = e.target.closest('.tl-block');
       if (block) {
+        const r = block.getBoundingClientRect();
+        tlEditorAnchor = { x: r.left + Math.min(120, r.width / 2), y: r.bottom };
         if (block.dataset.type === 'focus') {
           openFocusMemoEditor(block.dataset.id);
           return;
         }
         if (block.dataset.type === 'todo') return;
         const note = ((ctx.data.timelineNotes || {})[selectedDay] || []).find(n => n.id === block.dataset.id);
-        if (note) openTimelineEditor(note, { focusMemo: true });
+        if (note) openTimelineEditor(note, { focusMemo: true, anchor: tlEditorAnchor });
         return;
       }
-      if (!e.target.closest('.tl-todo') || !selectedDay) return;
-      const laneRect = refs.tlTodo.getBoundingClientRect();
-      const atMin = (e.clientY - laneRect.top) / (TL_HOUR_H / 60);
-      openTodoEditor(null, atMin);
+      if (!selectedDay) return;
+      const anchor = { x: e.clientX, y: e.clientY };
+      if (e.target.closest('.tl-todo')) {
+        const laneRect = refs.tlTodo.getBoundingClientRect();
+        const atMin = (e.clientY - laneRect.top) / (TL_HOUR_H / 60);
+        tlEditorAnchor = anchor;
+        openTodoEditor(null, atMin);
+        return;
+      }
+      if (e.target.closest('.tl-main')) {
+        const stageRect = refs.tlStage.getBoundingClientRect();
+        const atMin = Math.max(0, Math.min(1439, (e.clientY - stageRect.top) / (TL_HOUR_H / 60)));
+        openTimelineEditor(null, { atMin, anchor });
+      }
     });
+
+    // 浮层编辑器：Esc 直接收起，不用先点 × 再关。
+    const onEditorKeydown = (e) => {
+      if (e.key !== 'Escape' || !tlDraft) return;
+      closeTimelineEditor();
+    };
+    window.addEventListener('keydown', onEditorKeydown);
 
     // 其他模块（完成番茄、改打卡）写入数据后，日历自动刷新；本页自己的保存已经就地渲染，
     // 这里跳过 calendar:*，避免一次操作闪两下。
@@ -1602,6 +1738,7 @@ export default {
     return () => {
       if (autoScrollRaf) cancelAnimationFrame(autoScrollRaf);
       refs.tlScroll.removeEventListener('wheel', onTimelineWheel);
+      window.removeEventListener('keydown', onEditorKeydown);
     };
   },
 };

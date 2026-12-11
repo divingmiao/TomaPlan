@@ -533,6 +533,11 @@ export function navBadgeState(data, today = dateKey()) {
     return diff >= 0 && diff <= 3;
   });
 
-  return { tasks: hasUnfinishedTask, ddl: hasNearDeadline };
+  const calendarTodos = data && data.timelineTodos && Array.isArray(data.timelineTodos[today])
+    ? data.timelineTodos[today]
+    : [];
+  const hasOpenTodo = calendarTodos.some((t) => t && t.done !== true && String(t.text || '').trim());
+
+  return { tasks: hasUnfinishedTask, ddl: hasNearDeadline, calendar: hasOpenTodo };
 }
 

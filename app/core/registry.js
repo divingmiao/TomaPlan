@@ -301,7 +301,7 @@ export function createRegistry(deps) {
 
   function addNavButton(def, host) {
     if (!isEnabled(def.id)) return;
-    const dot = el('span', { class: 'nav-dot' + (def.id === 'ddl' ? ' is-ddl' : ''), dataset: { navDot: def.id }, hidden: true });
+    const dot = el('span', { class: 'nav-dot' + (def.id === 'ddl' ? ' is-ddl' : '') + (def.id === 'calendar' ? ' is-cal' : ''), dataset: { navDot: def.id }, hidden: true });
     const btn = el('button', { class: 'nav-item', dataset: { nav: def.id, baseTitle: def.title }, title: def.title }, [
       el('span', { html: icon(def.icon || 'leaf') }),
       el('span', { class: 'nav-text' }, [el('span', { text: def.title }), dot]),
@@ -314,7 +314,7 @@ export function createRegistry(deps) {
 
   function refreshNavBadges() {
     if (!navEl) return;
-    let state = { tasks: false, ddl: false };
+    let state = { tasks: false, ddl: false, calendar: false };
     try { state = navBadgeState(store.get()); } catch (e) { /* 数据未就绪时保持无点 */ }
     const apply = (id, on, reason) => {
       const btn = navEl.querySelector('.nav-item[data-nav="' + id + '"]');
@@ -326,6 +326,7 @@ export function createRegistry(deps) {
     };
     apply('tasks', state.tasks, '今天还有未完成的任务');
     apply('ddl', state.ddl, '3 天内有倒数日');
+    apply('calendar', state.calendar, '今天还有未完成的待办');
   }
 
   function highlightNav() {

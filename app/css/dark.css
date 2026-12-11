@@ -272,6 +272,8 @@ html[data-theme="dark"] .cal-cell.lv5 { background: #5f946c; }
 html[data-theme="dark"] .cal-cell.is-selected { background: #2a4431; }
 html[data-theme="dark"] .cal-note-dot { box-shadow: 0 0 0 1.5px rgba(29, 42, 34, 0.9); }
 html[data-theme="dark"] .cal-ddl { box-shadow: 0 0 0 1.5px rgba(29, 42, 34, 0.9); }
+html[data-theme="dark"] .cal-todo-dot { background: #e3a077; box-shadow: 0 0 0 1.5px rgba(29, 42, 34, 0.9); }
+html[data-theme="dark"] .nav-dot.is-cal { background: #e3a077; }
 html[data-theme="dark"] .cal-festival { color: #efc579; }
 html[data-theme="dark"] .cal-lunar.has-term { color: #9fe0b7; }
 html[data-theme="dark"] .cal-edit { background: #1b2820; }
@@ -281,7 +283,8 @@ html[data-theme="dark"] .cal-mood-btn.is-active { background: var(--brand-soft);
 html[data-theme="dark"] .cal-month:hover { background: rgba(124, 199, 154, 0.1); }
 
 /* ---------- 日历页时间轴 ---------- */
-html[data-theme="dark"] .tl-editor { background: #1b2820; }
+html[data-theme="dark"] .tl-editor { background: #1b2820; box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3); }
+html[data-theme="dark"] .tl-note-grip::after { background: rgba(214, 236, 220, 0.45); }
 html[data-theme="dark"] .tl-scroll,
 html[data-theme="dark"] .tl-stage { background: #17221a; }
 html[data-theme="dark"] .tl-axis { background: #1b2820; }

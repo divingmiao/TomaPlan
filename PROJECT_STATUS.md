@@ -2,7 +2,9 @@
 
 > 新会话接手先读这个文件，再读 `开发日志.md`。以磁盘上的代码为准，本文件描述的是"截至写入时的状态"。
 
-- 产品名：**TomaPlan**（曾用名：研途番茄）　内容版本：**2.5.31**（便签保存可靠性 + 补记手写任务名 + 循环次数填 1 一枪即停 + 任务编辑两列对齐 + 任务进度改「目标 x/y」 + 日历右侧待办列 + 小森林收获即可再种）
+- 产品名：**TomaPlan**（曾用名：研途番茄）　内容版本：**2.5.32**（便签保存可靠性 + 补记手写任务名 + 循环次数填 1 一枪即停 + 任务编辑两列对齐 + 任务进度改「目标 x/y」 + 日历右侧待办列 + 小森林收获即可再种 + 日历待办小点 / 便签拖边 / 编辑器浮层）
+- 日历交互补全（2026-12-11，2.5.32）：`app\modules\calendar\index.js` 的 `renderCalendar` 新增 `todoOpen` 统计，格子右上角把每日一句 / 倒数日 / 待办三点收进 `.cal-flags` 横排，待办点多于 1 条时扩成带数字徽标；`selectors.navBadgeState` 增 `calendar`，`registry` 为「日历」导航加 `is-cal` 小点。时间轴左侧便签列支持双击空白按落点新建（`openTimelineEditor(null,{atMin,anchor})`，15 分钟吸附、默认 60 分钟），便签卡新增 `.tl-note-grip` 上下把手，`beginRangeResize` 与待办共用吸附逻辑，`saveNoteTimes` 落盘后重绘。`.tl-editor` 改为卡片内绝对定位浮层，按触发点定位、越出窗口下半屏自动上翻，Esc 关闭。
+
 - 单轮停机（2026-12-10，2.5.27）：`app\core\timer.js` 的 `taskRoundsPerLong()` 接受 1–10（1 = 不循环），新增 `isSingleRound()`；`finishStage()` 专注分支在单轮模式下走短休息并置 `rt.stopAfterBreak`，休息分支看到标记就 `toIdle('focus')` 并广播 `stage:ready {singleRoundDone:true}`，不再 `autoStartFocus`。`begin(kind='focus')`、`abandon()`、`terminate()` 清标记；`snapshot()` 暴露 `singleRound / stopAfterBreak`。模型 `settings.timer.roundsPerLong` 下限 2 → 1。设置页该项改名「循环次数（每几轮长休）」并补说明，摘要填 1 时显示「不循环（一枪即停）」；任务编辑允许 1（文案「1 = 只跑一轮，休息完就停」），任务列表标「只跑一轮」；专注页休息时副标题加「· 这一轮结束就停」。
 - 便签保存（2026-12-09，2.5.26）：`saveTimelineNote` 用 `ctx.save` 的返回值判定成败，失败 toast「便签没保存成功，内容还在」并保持编辑窗，成功后二次校验存档里有该 id；24 条上限改为淘汰 `updatedAt || createdAt` 最旧的一条（`normalizeTimelineNotes` 同口径，不再 `slice(-24)`）；新增 `revealNoteBlock(id)` 保存后滚动到该块并加 `.is-fresh` 绿框 1.5 秒。专注心得、每日一句同样检查保存结果。
 - 补记改版（2026-12-09，2.5.26）：补记任务从下拉改为 `data-ref="logTaskName"` 输入框（40 字），`resolveLogTask()` 只在未完成任务里找完全同名者沿用 `taskId` / `tag`，否则记成自定义任务（`tag='未指定'`），留空为「不指定任务」；`prefillLogTask()` 编辑旧记录预填原名。已完成任务不再出现在候选里。
