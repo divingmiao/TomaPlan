@@ -2,7 +2,7 @@
 
 > 新会话接手先读这个文件，再读 `开发日志.md`。以磁盘上的代码为准，本文件描述的是"截至写入时的状态"。
 
-- 产品名：**TomaPlan**（曾用名：研途番茄）　内容版本：**2.5.30**（便签保存可靠性 + 补记手写任务名 + 循环次数填 1 一枪即停、跳过休息改「结束本轮」 + 任务编辑两列对齐 + 任务进度改「目标 x/y」）
+- 产品名：**TomaPlan**（曾用名：研途番茄）　内容版本：**2.5.31**（便签保存可靠性 + 补记手写任务名 + 循环次数填 1 一枪即停 + 任务编辑两列对齐 + 任务进度改「目标 x/y」 + 日历右侧待办列 + 小森林收获即可再种）
 - 单轮停机（2026-12-10，2.5.27）：`app\core\timer.js` 的 `taskRoundsPerLong()` 接受 1–10（1 = 不循环），新增 `isSingleRound()`；`finishStage()` 专注分支在单轮模式下走短休息并置 `rt.stopAfterBreak`，休息分支看到标记就 `toIdle('focus')` 并广播 `stage:ready {singleRoundDone:true}`，不再 `autoStartFocus`。`begin(kind='focus')`、`abandon()`、`terminate()` 清标记；`snapshot()` 暴露 `singleRound / stopAfterBreak`。模型 `settings.timer.roundsPerLong` 下限 2 → 1。设置页该项改名「循环次数（每几轮长休）」并补说明，摘要填 1 时显示「不循环（一枪即停）」；任务编辑允许 1（文案「1 = 只跑一轮，休息完就停」），任务列表标「只跑一轮」；专注页休息时副标题加「· 这一轮结束就停」。
 - 便签保存（2026-12-09，2.5.26）：`saveTimelineNote` 用 `ctx.save` 的返回值判定成败，失败 toast「便签没保存成功，内容还在」并保持编辑窗，成功后二次校验存档里有该 id；24 条上限改为淘汰 `updatedAt || createdAt` 最旧的一条（`normalizeTimelineNotes` 同口径，不再 `slice(-24)`）；新增 `revealNoteBlock(id)` 保存后滚动到该块并加 `.is-fresh` 绿框 1.5 秒。专注心得、每日一句同样检查保存结果。
 - 补记改版（2026-12-09，2.5.26）：补记任务从下拉改为 `data-ref="logTaskName"` 输入框（40 字），`resolveLogTask()` 只在未完成任务里找完全同名者沿用 `taskId` / `tag`，否则记成自定义任务（`tag='未指定'`），留空为「不指定任务」；`prefillLogTask()` 编辑旧记录预填原名。已完成任务不再出现在候选里。
@@ -17,6 +17,15 @@
 - 阶段立绘（2026-12-07，已随 2.5.21 打包）：A 已修 20 株共用 `stage02`（共用 20→0）+ 椰子树 `stage03`；B/C 复核剩余 4 株，只轻放大王花 `stage03`（33.12%→39.79%），槲寄生花环、太空树、台湾扶桑判定为“形状变化、非缩小”不改；共改 **22 个文件**；`max_drop >5%` 14→3，剩余 3 株均为高度指标下降、宽度/覆盖面积不降。已进入 `dist\TomaPlan-win32-x64-20261207-130`；详见 `qa\plant-size-audit-20261207\plant-art-size-report.md`。
 - 工程目录：`C:\Users\divin\Doubao\chats\2026-11-08\new-chat-2\forest-focus-v2`
 - 技术栈：Electron 41.7.1 + 原生 ES Module，无构建步骤，无第三方运行时依赖
+
+## 当前状态（2026-12-11）
+
+- 阶段：**本轮做两件用户反馈的新功能** —— ① 日历时间轴右侧 1/3 新增「待办」列；② 小森林取消「收获当天不能再种」的限制。
+- 待办列（2026-12-11，2.5.31）：`app\modules\calendar\index.js` 把 `tlStage` 拆成 `.tl-grid`（小时线）/ `.tl-main`（left 0、宽 66.6667%，专注块 + 便签）/ `.tl-todo`（left 66.6667%、right 0，虚线左边框 + 极淡绿底）三栏，`layoutBlocks` 的 lane 百分比相对 `.tl-main` 计算，原并排避让逻辑不变。双击右侧空白按落点分钟（15 分钟吸附、默认 60 分钟）新建；卡片上下各一个 `.tl-todo-grip`，`pointerdown` 进 `beginTodoResize`（5 分钟吸附、最短 15 分钟，拖动中只改 DOM，松手才 `saveTodoTimes()` 落盘）；编辑器复用 `tlDraft` 的 `kind:'todo'` 分支（开始/结束、标题 80 字、备注 600 字、已完成勾选、删除/保存/取消），保存用 `ctx.save('calendar:todo')` 并回读确认；点圆点走 `toggleTodoDone()` 不开编辑窗。待办卡是 `<div class="tl-block tl-todo-block">`（内部要放勾选控件，不能用 button），`is-done` 置灰 + 删除线，短块隐藏时间行。数据 `data.timelineTodos = { 'YYYY-MM-DD': [...] }` 与便签分开存，`model.js` 加 `normalizeTimelineTodos()`（每天 24 条、超额淘汰 `updatedAt` 最旧、`done` 只认 `=== true`）。统计补「N 条待办」，只写待办的日子月份圆点也会亮。
+- 待办列样式（2026-12-11，2.5.31）：`app\modules\calendar\view.css` 的 `.tl-todo-block` 原本写在 `.tl-block` 之前，通用规则的 `padding` / `border` 把它盖掉，勾选圆会压住时间文字、绿色左边条也不见了；现补 `.tl-block.tl-todo-block` 高优先级覆盖（`padding-left:30px`、左边 3px 绿条、hover/resizing 的 z-index）。`app\css\dark.css` 有整套暗色覆盖。
+- 小森林收获（2026-12-11，2.5.31）：「收下后当天不能再种」取消。`finalize()` 日常植株分支收获时立刻 `drawSeed(seasonOf())` 抽下一颗写回 `daily { date: 今天, speciesId: 新种子, harvested:false }`；`ensureSeed()` 对老存档 `harvested:true` 也会当场重抽。`challenge-core.js · beginRewardPlant()` 删掉 `rest-day` 分支（连带无用的 `dateKey` import），`challenge-center.js` 的种植阻断只看 `current`、种子包只按 `busy` 禁用；文案同步（收获卡、今日种子卡、老存档兜底卡）。枯萎「休息到明天」的 `restUntil` 机制未动，失败语义不变。
+- QA：新增 `r94-calendar-todo-check` **26/26**（3:1 分栏、便签/待办不串列、完成态、双击新建 13:00、标题备注落盘、拖上把手缩短 30 分钟、归一化与 24 条上限）；新增 `r94-garden-replant-check` **12/12**（收获即换种子、关收获卡出现「种下它」、当天真种第二株、老存档重抽、跨天换种子）；`r92-semantics-check` 旧 `rest-day` 断言改为「土地空闲即可种」（**17/17**）；`r73` 时间轴缩放 **21/21**；`forest-p1-check` / `forest-boot-harvest-check` / `p1p2-forest-midnight-check` 三个旧口径脚本已同步。全量 smoke **14/14，169.2 秒**，真实存档未改动。
+- 视觉：`qa\r94-todo-lane-light.png`、`qa\r94-todo-lane-dark.png`（右侧待办列：4 条待办、1 条已完成、备注 + 勾选）、`qa\r94-garden-replant-light.png`（收获卡「土地空出来了，可以接着种下一株」）。
 
 ## 当前状态（2026-12-10）
 

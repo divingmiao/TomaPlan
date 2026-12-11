@@ -2,7 +2,7 @@
 // 这里只做 UI 和交互，进度判断 / 领取 / 种植全部走 core/challenge-core.js。
 import { el, trapTab } from '../../core/dom.js';
 import { icon } from '../../core/icons.js';
-import { humanDuration, fmtDay, dateKey } from '../../core/time.js';
+import { humanDuration, fmtDay } from '../../core/time.js';
 import { PLANTS, plantById } from '../../data/plants.js';
 import { CHALLENGE_BY_ID, CHALLENGE_CONTENT } from '../../data/challenges.js';
 import { challengeCenterOverview, claimTier, claimRankBonus, beginRewardPlant, startWeeklySequence, RANK_BONUS_MINUTES } from '../../core/challenge-core.js';
@@ -366,10 +366,8 @@ function pendingSection(ctx, close, opts) {
   const pools = giftPools((ctx.data.garden && ctx.data.garden.collection) || []);
   const giftReady = pools.flower.length + pools.tree.length > 0;
   const current = ctx.data.garden && ctx.data.garden.current;
-  const daily = ctx.data.garden && ctx.data.garden.daily;
-  const restToday = !!(daily && daily.harvested && daily.date === dateKey());
-  const plantBlocked = !!current || restToday;
-  const plantWaitText = current ? '等地空出来' : '明天再种';
+  const plantBlocked = !!current;
+  const plantWaitText = '等地空出来';
   const rows = items.map((item) => {
     if (item.kind === 'plant') {
       return el('div', { class: 'challenge-pending-row' }, [
@@ -395,7 +393,7 @@ function pendingSection(ctx, close, opts) {
           disabled: plantBlocked,
           text: plantBlocked ? plantWaitText : '种下种子',
           title: plantBlocked
-            ? (current ? '土地占用时不能覆盖当前植物；种子包会一直留着' : '今天已经收获过，种子包留到明天再种')
+            ? '土地占用时不能覆盖当前植物；种子包会一直留着'
             : '把种子包种到土地，种下后开始生长',
         }),
       ]);
@@ -947,8 +945,7 @@ export function openChallengeCenterDialog(ctx, opts = {}) {
       const res = saveBeginPlant(ctx, plantBtn.getAttribute('data-reward-plant'));
       if (!res || !res.ok) {
         const msg = res && res.reason === 'busy' ? '土地还占着，种子包先留着，等地空出来再种'
-          : res && res.reason === 'rest-day' ? '今天已经收获过了，种子包留到明天再种'
-            : '种子包暂时种不下，稍后再试';
+          : '种子包暂时种不下，稍后再试';
         ctx.toast(msg, 2800);
         return;
       }

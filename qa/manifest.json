@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-12-09",
+  "updated": "2026-12-11",
   "targetSeconds": 200,
   "policy": {
     "smoke": "每次改动后必须跑；脚本必须能独立 seed 数据，或由 fixtures/smoke-store.json 兜底。",
@@ -52,6 +52,9 @@
     "r126-theme-layout-check.js",
     "r127-whiteboard-layer-memory-check.js",
     "r73-calendar-timeline-zoom-check.js",
+    "r94-calendar-todo-check.js",
+    "r94-garden-replant-check.js",
+    "r92-semantics-check.js",
     "r68-memo-dedupe-check.js",
     "garden-motion-check.js",
     "garden-sway-continuity.js",

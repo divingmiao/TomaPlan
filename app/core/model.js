@@ -178,6 +178,9 @@ export function defaultData() {
     // 日历时间轴便签：{ 'YYYY-MM-DD': [{ id, start, end, text, color, ... }] }
     // start / end 是当天 0 点起的分钟数（0–1440），不参与专注统计。
     timelineNotes: {},
+    // 日历时间轴右侧「待办」：{ 'YYYY-MM-DD': [{ id, start, end, text, memo, done }] }
+    // 和便签同一套时间口径，但带完成状态；只用于日历页，不参与统计。
+    timelineTodos: {},
     // 便签：随手记，可置顶，不参与统计
     notes: [],
     timerState: null,
@@ -909,6 +912,57 @@ function normalizeTimelineNotes(raw) {
   return out;
 }
 /**
+ * 时间轴右侧待办：{ id, start, end, text, memo, done, createdAt, updatedAt }
+ * start / end 是当天 0 点起的分钟数；同一天最多 24 条，按「最近改过」淘汰。
+ */
+function normalizeTimelineTodos(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const out = {};
+  let total = 0;
+  const entries = [];
+  for (const [key, list] of Object.entries(src)) {
+    const day = calendarDay(key);
+    if (!day || !Array.isArray(list)) continue;
+    const todos = [];
+    for (const t of list) {
+      if (!t || typeof t !== 'object') continue;
+      const start = Math.round(num(t.start, -1, 0, 1439));
+      const end = Math.round(num(t.end, -1, 1, 1440));
+      const text = str(t.text, 80).replace(/\s+/g, ' ').trim();
+      const memo = str(t.memo, 600).replace(/\r\n/g, '\n').trim();
+      if (start < 0 || end <= start || !text) continue;
+      const createdAt = num(t.createdAt, Date.now(), 0, 4e12);
+      todos.push({
+        id: str(t.id, 40) || uid('td'),
+        start,
+        end,
+        text,
+        memo,
+        done: t.done === true,
+        createdAt,
+        updatedAt: num(t.updatedAt, createdAt, 0, 4e12),
+      });
+    }
+    while (todos.length > 24) {
+      let victim = 0;
+      for (let i = 1; i < todos.length; i++) {
+        const age = todos[i].updatedAt || todos[i].createdAt || 0;
+        const oldest = todos[victim].updatedAt || todos[victim].createdAt || 0;
+        if (age < oldest) victim = i;
+      }
+      todos.splice(victim, 1);
+    }
+    todos.sort((a, b) => a.start - b.start || a.end - b.end);
+    if (todos.length) {
+      out[day] = todos;
+      total += todos.length;
+    }
+    entries.push(day);
+    if (total >= 2000 || entries.length >= 500) break;
+  }
+  return out;
+}
+/**
  * 便签：{ id, text, pinned, createdAt, updatedAt }
  * 空文本丢弃；最多 300 条，按更新时间倒序保留，避免文件被垃圾便签撑大。
  */
@@ -1173,6 +1227,7 @@ export function normalizeData(input) {
     garden: normalizeGarden(input.garden),
     diary: normalizeDiary(input.diary),
     timelineNotes: normalizeTimelineNotes(input.timelineNotes),
+    timelineTodos: normalizeTimelineTodos(input.timelineTodos),
     notes: normalizeNotes(input.notes),
     timerState: normalizeTimerState(input.timerState),
     tools: normalizeTools(input.tools),

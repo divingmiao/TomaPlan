@@ -1,7 +1,7 @@
 // 小森林（极简养成）：一次只种一棵，每天换一棵当季种子，长成后自动收进图鉴。
 // 规则：当季花草 60%、树木 30%；其他季节花草 6%、树木 3%；特殊 1%。
 // 每株的完成时限由原始生长小时数换算：≤2h=1 天、(2,5]=2 天、(5,9]=3 天、(9,14]=4 天、(14,20]=5 天、>20h=6 天；
-// 到期未长成会失败并清空地块；没点“种植”则第二天自动换种子；收获后当天不再种第二株，第二天刷新。
+// 到期未长成会失败并清空地块；没点“种植”则第二天自动换种子；收获后土地立刻空出来，可以直接种下一株，当天不种次日也会换新种子。
 import { el, clear, svg } from '../../core/dom.js';
 import { icon } from '../../core/icons.js';
 import { humanDuration, dateKey, fmtDay, fmtTime } from '../../core/time.js';
@@ -621,7 +621,7 @@ export default {
       renderSeedPacks(garden);
 
       refs.footNote.textContent = '全图鉴共 ' + PLANTS.length + ' 种，已种 ' + totalStrains + ' 株。'
-        + '种下后按卡上的限时天数完成，超时会回到土里；收获后今天不再种第二株，明天刷新新种子。';
+        + '种下后按卡上的限时天数完成，超时会回到土里；收下这株后土地立刻空出来，可以接着种下一株。';
       refs.toCatalog.hidden = !ctx.registry.isEnabled('catalog');
 
       if (celebrate) {
@@ -1803,7 +1803,7 @@ export default {
           ]),
           el('p', { class: 'hero-note', text: isReward
             ? '挑战奖励已经长成，图鉴株数 +1。今天的日常种子不受影响。'
-            : '已经收进图鉴，共 ' + count + ' 株。今天不再种第二株，明天会刷新一颗新种子。' }),
+            : '已经收进图鉴，共 ' + count + ' 株。土地空出来了，可以接着种下一株。' }),
         ]),
       ]));
         const btn = refs.hero.querySelector('[data-ref="celebrateClose"]');
@@ -1834,8 +1834,7 @@ export default {
         return;
       }
       const busy = !!garden.current;
-      const restToday = !!(garden.daily && garden.daily.harvested && garden.daily.date === dateKey());
-      const blocked = busy || restToday;
+      const blocked = busy;
       const sig = packs.map((x) => x.item.id + ':' + x.item.speciesId).join('|') + '|' + (blocked ? '1' : '0');
       if (wrap.dataset.sig === sig && !wrap.hidden) return;
       wrap.hidden = false;
@@ -1850,14 +1849,12 @@ export default {
         ]),
         el('span', {
           class: 'seed-pack-note',
-          text: busy ? '土地占用中，等地空出来再种'
-            : restToday ? '今天已经收获，种子包留到明天'
-              : '土地空闲，和今日种子二选一',
+          text: busy ? '土地占用中，等地空出来再种' : '土地空闲，和今日种子二选一',
         }),
       ]);
       const list = el('div', { class: 'seed-pack-list' });
       for (const { item, plant } of packs.slice(0, 8)) {
-        const waitText = busy ? '等地空出来' : '明天再种';
+        const waitText = '等地空出来';
         const btn = el('button', {
           class: 'seed-pack' + (blocked ? ' is-busy' : ''),
           type: 'button',
@@ -1879,18 +1876,12 @@ export default {
             ctx.toast('土地还被占着，等这株收下后再种种子包', 2600);
             return;
           }
-          const daily = ctx.data.garden && ctx.data.garden.daily;
-          if (daily && daily.harvested && daily.date === dateKey()) {
-            ctx.toast('今天已经收获过了，种子包留到明天再种', 2600);
-            return;
-          }
           let res = null;
           ctx.save('seed-pack:plant', (d) => {
             res = beginRewardPlant(d, item.id, Date.now());
           });
           if (res && res.ok) ctx.toast('已种下「' + plant.name + '」种子包，开始浇水吧', 2600);
           else if (res && res.reason === 'busy') ctx.toast('土地还被占着，等地空出来再种', 2600);
-          else if (res && res.reason === 'rest-day') ctx.toast('今天已经收获过了，种子包留到明天再种', 2600);
           else if (res && res.reason === 'unknown-plant') ctx.toast('这包种子在图鉴里找不到，先换一包吧', 2600);
           else ctx.toast('种子包没打开，稍后再试一次', 2400);
           render();
@@ -1959,15 +1950,15 @@ export default {
           el('div', { class: 'hero-body' }, [
             el('div', { class: 'hero-tags' }, [
               el('span', { class: 'tag-type', text: '今天已经收获' }),
-              el('span', { class: 'tag-type', text: '明天刷新' }),
+              el('span', { class: 'tag-type', text: '正在换新种子' }),
             ]),
             el('h2', { class: 'hero-name', text: plant.name }),
-            el('p', { class: 'hero-desc', text: '这一株已经收进图鉴。今天不再种第二株，明天会刷新一颗新种子。' }),
+            el('p', { class: 'hero-desc', text: '这一株已经收进图鉴，土地空出来了，下一颗种子马上就到。' }),
             el('p', { class: 'hero-facts' }, [
-              el('span', { html: '明天 <b>' + fmtTime(startOfTomorrow(now)) + '</b> 后刷新' }),
-              el('span', { html: '今天的地休息了' }),
+              el('span', { html: '土地已经空出来' }),
+              el('span', { html: '不用等到明天' }),
             ]),
-            el('p', { class: 'hero-note', text: '明天再来，地里会有一颗新种子；今天先好好休息。' }),
+            el('p', { class: 'hero-note', text: '刷新一下就能接着种下一株。' }),
           ]),
         ]));
         });
@@ -2000,14 +1991,14 @@ export default {
             el('span', { html: icon('seed') }),
             el('span', { text: '种下它' }),
           ]),
-          el('p', { class: 'hero-note', text: '种下后开始计时。到期还没长成，这株会失败并回到土里；明天才会刷新新的种子。' }),
+          el('p', { class: 'hero-note', text: '种下后开始计时。到期还没长成，这株会失败并回到土里；这块地空着不种，明天会自动换一颗种子。' }),
         ]),
       ]));
 
         const btn = refs.hero.querySelector('[data-ref="plantBtn"]');
         if (btn) btn.addEventListener('click', () => {
           const g = ctx.data.garden;
-          if (g.current || (g.daily && g.daily.harvested)) return;
+          if (g.current) return;
           const plantedAt = Date.now();
           ctx.save('garden:plant', (d) => {
             d.garden.current = {
@@ -2205,12 +2196,14 @@ function focusMin(ctx) {
   return Math.max(1, Number(s && s.focusMin) || 50);
 }
 
-/** 保证「今日种子」是当天的：跨天或缺失就重抽一棵（和地里那棵无关） */
+/** 保证「今日种子」是当天的：跨天、缺失、或老存档里还挂着「今天已收获」就重抽一棵 */
 function ensureSeed(ctx) {
   if (!ctx.registry.isEnabled('forest')) return;
   const today = dateKey();
   const daily = ctx.data.garden && ctx.data.garden.daily;
-  if (daily && daily.date === today && plantById(daily.speciesId)) return;
+  // 收获当天不再锁地：老存档的 harvested=true 也要当场换新种子，而不是等到明天。
+  const staleHarvest = !!(daily && daily.harvested);
+  if (daily && daily.date === today && !staleHarvest && plantById(daily.speciesId)) return;
   const seed = drawSeed(seasonOf());
   ctx.save('garden:seed', (d) => {
     d.garden.daily = { date: today, speciesId: seed.id, harvested: false };
@@ -2367,10 +2360,10 @@ function finalize(ctx, plant) {
         record.completedAt = record.completedAt || now;
       }
     } else {
-      // 收获按「收获当天」占位，以本地 00:00 为日界：跨午夜长成时，昨天的种子
-      // 不能把 harvested 记到昨天，否则今天会误判成还没收获、又发一颗新种子。
-      // 挑战蛋糕树与奖励植物不占日常种子，所以不动 daily。
-      d.garden.daily = { date: dateKey(), speciesId: plant.id, harvested: true };
+      // 收下之后土地立刻空出来：直接抽下一颗「今日种子」，不再锁到明天。
+      // 当天不种也没关系，跨天后 ensureSeed 会照常换一颗新种子。
+      const nextSeed = drawSeed(seasonOf());
+      d.garden.daily = { date: dateKey(now), speciesId: nextSeed.id, harvested: false };
     }
   });
   if (!harvest) return;

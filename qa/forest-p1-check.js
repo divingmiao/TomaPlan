@@ -126,14 +126,14 @@
   await sleep(250);
   const cardClosed = !document.querySelector('.seed-hero.is-bloom');
 
-  // 收获后当天：标记已收获，不再出现种植按钮，等第二天刷新
+  // 收获后当天（2.5.31 起）：土地立刻空出来，今日种子换成新一颗，不再等第二天
   ff.registry.activate('forest');
   await sleep(300);
   const harvestedCard = document.querySelector('.seed-hero.is-harvested');
-  const harvestedText = harvestedCard ? harvestedCard.textContent : '';
-  const harvestedOk = afterHarvest.garden.daily.harvested === true
-    && !!harvestedCard && harvestedText.includes('明天')
-    && !document.querySelector('[data-ref="plantBtn"]');
+  const harvestedOk = afterHarvest.garden.daily.harvested === false
+    && !!afterHarvest.garden.daily.speciesId
+    && !harvestedCard
+    && !!document.querySelector('[data-ref="plantBtn"]');
 
   // 图鉴：株数要写进进度、卡片和详情
   ff.registry.activate('catalog');

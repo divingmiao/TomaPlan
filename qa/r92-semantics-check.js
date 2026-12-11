@@ -68,7 +68,9 @@
       },
     };
     const rest = C.beginRewardPlant(restData, 'pk3', Date.now());
-    check('seed-core-rest-day-kept', rest.ok === false && rest.reason === 'rest-day' && restData.garden.challenges.pending.length === 1, rest.reason);
+    // 2.5.31 起收获不再锁地：daily.harvested=true 也允许立刻种下一株。
+    check('seed-core-no-rest-day', rest.ok === true && restData.garden.current && restData.garden.current.speciesId === 'spring_樱花'
+      && restData.garden.challenges.pending.length === 0, rest.reason || restData.garden.current?.speciesId);
 
     // UI：小森林种子包货架
     const base = ff.store.get();

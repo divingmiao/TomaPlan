@@ -35,15 +35,17 @@
   const heroName = document.querySelector('.hero-name')?.textContent || '';
   const hasPlantButton = !!document.querySelector('[data-ref="plantBtn"]');
 
+  // 2.5.31 起收获不再锁地：跨午夜这一棵结算后，daily 是今天的新种子（未收获），
+  // 收获卡照常弹，关掉卡就能直接种下一株。
   return {
     ok: !!daily
       && daily.date === today
-      && daily.speciesId === 'spring_铃兰'
-      && daily.harvested === true
+      && daily.harvested === false
+      && !!daily.speciesId
       && !!harvestCard
       && !!harvestAction
       && heroName === '铃兰'
-      && !hasPlantButton,
+      && !!ff.store.get().garden.collection.find((x) => x.speciesId === 'spring_铃兰'),
     yesterday,
     today,
     daily,

@@ -3,7 +3,6 @@
 import { CHALLENGE_BY_ID, CHALLENGE_DEFINITIONS, RANK_SEASONS } from '../data/challenges.js';
 import { plantById, growDeadlineAt } from '../data/plants.js';
 import { bestFocusStreak, focusDayCount, focusSessions } from './selectors.js';
-import { dateKey } from './time.js';
 
 const DAY_MS = 86400000;
 const MAX_PENDING = 30;
@@ -630,11 +629,7 @@ export function beginRewardPlant(data, reward, now = Date.now()) {
   if (!plant) return { ok: false, reason: 'unknown-plant' };
   if (!data.garden) data.garden = {};
   if (data.garden.current) return { ok: false, reason: 'busy', pending: item };
-  // 当天已经收获过：土地虽然空，但按小森林规则今天不再种第二株，种子包留到明天
-  const daily = data.garden.daily;
-  if (daily && daily.harvested && daily.date === dateKey(now)) {
-    return { ok: false, reason: 'rest-day', pending: item };
-  }
+  // 收获不再锁地：土地空着就能种种子包，不用等到第二天。
   const plantedAt = now;
   data.garden.current = {
     speciesId: plant.id,

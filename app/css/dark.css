@@ -322,6 +322,25 @@ html[data-theme="dark"] .tl-now span { background: #b98533; color: #10150f; }
 html[data-theme="dark"] .tl-legend-dot { background: #2a4431; border-color: #476b52; }
 html[data-theme="dark"] .tl-legend-dot.is-pause { background: #3a3f3b; border-color: #666d68; }
 html[data-theme="dark"] .tl-legend-dot.is-note { background: #353126; border-color: #5f5642; }
+/* 待办列：深色下用暗底淡绿边，勾选位仍然清楚 */
+html[data-theme="dark"] .tl-todo { border-left-color: rgba(124, 199, 154, 0.34); background: rgba(124, 199, 154, 0.05); }
+html[data-theme="dark"] .tl-todo-empty { border-color: #3d5844; background: rgba(27, 40, 32, 0.72); color: #9dbbaa; }
+html[data-theme="dark"] .tl-todo-empty strong { color: #8ec79d; }
+html[data-theme="dark"] .tl-todo-empty-hint { color: #75907f; }
+html[data-theme="dark"] .tl-todo-block {
+  background: #1f2e24;
+  border-color: #456b52;
+  border-left-color: #7cc79a;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+html[data-theme="dark"] .tl-todo-block .tl-block-title { color: #b6d9bf; }
+html[data-theme="dark"] .tl-todo-block .tl-block-meta { color: #8fa89a; }
+html[data-theme="dark"] .tl-todo-block .tl-block-memo { color: #a9c2b2; }
+html[data-theme="dark"] .tl-todo-block.is-done { background: #1a2620; border-color: #33503c; border-left-color: #527a5f; }
+html[data-theme="dark"] .tl-todo-check { border-color: #5d8a6b; background: #17221a; color: #b6d9bf; }
+html[data-theme="dark"] .tl-todo-check.is-on { background: #4f9a6b; border-color: #4f9a6b; color: #10200f; }
+html[data-theme="dark"] .tl-todo-grip::after { background: rgba(124, 199, 154, 0.5); }
+html[data-theme="dark"] .tl-legend-dot.is-todo { background: #1f2e24; border-color: #7cc79a; }
 html[data-theme="dark"] .dist-track { background: #223128; }
 
 /* ---------- 倒数日 ---------- */

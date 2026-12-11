@@ -108,16 +108,25 @@ export default {
           ]),
         ]),
         el('div', { class: 'tl-editor', 'data-ref': 'tlEditor', hidden: true }),
-        el('div', { class: 'tl-empty-hint', 'data-ref': 'tlEmptyHint', text: '点「添加便签」记下这段时间做了什么；番茄专注会自动出现在时间轴里。' }),
+        el('div', { class: 'tl-empty-hint', 'data-ref': 'tlEmptyHint', text: '点「添加便签」记下这段时间做了什么；番茄专注会自动出现在时间轴里；右侧一列双击空白就能新建待办。' }),
         el('div', { class: 'tl-scroll', 'data-ref': 'tlScroll', tabindex: '0', 'aria-label': '当天 24 小时时间轴，按住 Ctrl 滚动滚轮可缩放' }, [
           el('div', { class: 'tl-axis', 'data-ref': 'tlAxis' }),
-          el('div', { class: 'tl-stage', 'data-ref': 'tlStage' }),
+          el('div', { class: 'tl-stage', 'data-ref': 'tlStage' }, [
+            el('div', { class: 'tl-grid', 'data-ref': 'tlGrid' }),
+            el('div', { class: 'tl-main', 'data-ref': 'tlMain' }),
+            el('div', {
+              class: 'tl-todo',
+              'data-ref': 'tlTodo',
+              title: '双击这一列的空白处新建待办；拖动待办上下的把手可以改时间范围',
+            }),
+          ]),
         ]),
         el('div', { class: 'tl-legend' }, [
           el('span', { class: 'tl-legend-item' }, [el('i', { class: 'tl-legend-dot is-focus' }), el('span', { text: '番茄专注' })]),
           el('span', { class: 'tl-legend-item' }, [el('i', { class: 'tl-legend-dot is-pause' }), el('span', { text: '暂停 / 离开' })]),
           el('span', { class: 'tl-legend-item' }, [el('i', { class: 'tl-legend-dot is-note' }), el('span', { text: '我的便签' })]),
-          el('span', { class: 'tl-legend-tip', text: '点便签修改；双击便签写备注；点专注块写心得，记录可在专注页修正或删除' }),
+          el('span', { class: 'tl-legend-item' }, [el('i', { class: 'tl-legend-dot is-todo' }), el('span', { text: '待办（右侧列）' })]),
+          el('span', { class: 'tl-legend-tip', text: '点便签修改；双击便签写备注；点专注块写心得；右侧待办列双击空白即可新建' }),
         ]),
       ]),
     ]));
@@ -142,6 +151,9 @@ export default {
       tlScroll: root.querySelector('[data-ref="tlScroll"]'),
       tlAxis: root.querySelector('[data-ref="tlAxis"]'),
       tlStage: root.querySelector('[data-ref="tlStage"]'),
+      tlGrid: root.querySelector('[data-ref="tlGrid"]'),
+      tlMain: root.querySelector('[data-ref="tlMain"]'),
+      tlTodo: root.querySelector('[data-ref="tlTodo"]'),
     };
 
     // ---------- 日期 / 倒数日 ----------
@@ -269,6 +281,15 @@ export default {
         const mi = Number(k.slice(5, 7)) - 1;
         if (mi >= 0 && mi < 12) monthDays[mi].add(k);
         if (k.startsWith(prefix) && Array.isArray(ctx.data.timelineNotes[k]) && ctx.data.timelineNotes[k].length) {
+          recordDays.add(k);
+        }
+      }
+      // 只写了待办、没专注也没便签的日子，同样算「有记录」，月份圆点要亮。
+      for (const k of Object.keys(ctx.data.timelineTodos || {})) {
+        if (!k.startsWith(String(calYear) + '-')) continue;
+        const mi = Number(k.slice(5, 7)) - 1;
+        if (mi >= 0 && mi < 12) monthDays[mi].add(k);
+        if (k.startsWith(prefix) && Array.isArray(ctx.data.timelineTodos[k]) && ctx.data.timelineTodos[k].length) {
           recordDays.add(k);
         }
       }
@@ -556,6 +577,22 @@ export default {
       return { focus, notes };
     }
 
+    // 右侧待办列：结构跟便签一样按分钟定位，但独立存在 timelineTodos，且带完成状态。
+    function selectedTimelineTodos() {
+      const list = ((ctx.data.timelineTodos || {})[selectedDay] || []);
+      return list
+        .map(t => ({
+          id: t && t.id,
+          start: Number(t && t.start),
+          end: Number(t && t.end),
+          text: String((t && t.text) || '').trim(),
+          memo: String((t && t.memo) || '').trim(),
+          done: !!(t && t.done),
+        }))
+        .filter(t => t.id && Number.isFinite(t.start) && Number.isFinite(t.end) && t.end > t.start && t.text)
+        .sort((a, b) => a.start - b.start || a.end - b.end);
+    }
+
     function layoutBlocks(blocks) {
       const sorted = blocks.slice().sort((a, b) => a.start - b.start || (b.end - b.start) - (a.end - a.start));
       const out = [];
@@ -669,6 +706,96 @@ export default {
       }, inner);
     }
 
+    // ---------- 右侧待办列 ----------
+    function makeTodoBlock(t) {
+      const pxPerMin = TL_HOUR_H / 60;
+      const top = t.start * pxPerMin;
+      const height = Math.max(30, (t.end - t.start) * pxPerMin);
+      const short = height < 44;
+      const memo = String(t.memo || '').trim();
+      const timeText = minClock(t.start) + '–' + minClock(t.end);
+      return el('div', {
+        class: 'tl-block tl-todo-block' + (t.done ? ' is-done' : '') + (short ? ' is-short' : '')
+          + (height >= 72 ? ' is-tall' : ''),
+        style: 'top:' + top.toFixed(2) + 'px;height:' + height.toFixed(2) + 'px;left:0;right:0;',
+        dataset: { type: 'todo', id: String(t.id), start: String(t.start), end: String(t.end) },
+        tabindex: '0',
+        role: 'button',
+        'aria-label': '待办：' + t.text + '，' + timeText,
+        title: t.text + ' · ' + timeText + (memo ? '\n备注：' + memo : '') + '\n拖动上下的把手可以改时间范围',
+      }, [
+        el('span', { class: 'tl-todo-grip is-top', 'aria-hidden': 'true', title: '拖动改开始时间' }),
+        el('i', {
+          class: 'tl-todo-check' + (t.done ? ' is-on' : ''),
+          role: 'checkbox',
+          'aria-checked': t.done ? 'true' : 'false',
+          title: t.done ? '已完成，点一下取消' : '点一下标记完成',
+          html: t.done ? icon('check') : '',
+        }),
+        el('strong', { class: 'tl-block-title', text: t.text, title: t.text }),
+        el('span', { class: 'tl-block-meta num', text: timeText }),
+        memo && !short ? el('span', { class: 'tl-block-memo', text: memo, title: memo }) : null,
+        el('span', { class: 'tl-todo-grip is-bottom', 'aria-hidden': 'true', title: '拖动改结束时间' }),
+      ]);
+    }
+
+    function todoAt(id) {
+      const list = (ctx.data.timelineTodos || {})[selectedDay] || [];
+      return list.find(t => t.id === id) || null;
+    }
+
+    // 拖动待办的上 / 下边缘改时间范围：按 5 分钟吸附，最短 15 分钟。
+    // 拖动期间只改 DOM 样式，松手才落盘，避免每移一像素写一次存档。
+    function beginTodoResize(ev, blockEl, edge) {
+      const todo = todoAt(blockEl.dataset.id);
+      if (!todo) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      const pxPerMin = TL_HOUR_H / 60;
+      const startY = ev.clientY;
+      const origStart = Number(todo.start);
+      const origEnd = Number(todo.end);
+      const MIN_DUR = 15;
+      const snap5 = (v) => Math.round(v / 5) * 5;
+      let moved = false;
+      let nextStart = origStart;
+      let nextEnd = origEnd;
+
+      blockEl.classList.add('is-resizing');
+      const meta = blockEl.querySelector('.tl-block-meta');
+
+      const onMove = (moveEv) => {
+        if (Math.abs(moveEv.clientY - startY) >= 2) moved = true;
+        const delta = (moveEv.clientY - startY) / pxPerMin;
+        if (edge === 'top') {
+          nextStart = Math.max(0, Math.min(origEnd - MIN_DUR, snap5(origStart + delta)));
+        } else {
+          nextEnd = Math.max(origStart + MIN_DUR, Math.min(1440, snap5(origEnd + delta)));
+        }
+        const top = nextStart * pxPerMin;
+        const height = Math.max(30, (nextEnd - nextStart) * pxPerMin);
+        blockEl.style.top = top.toFixed(2) + 'px';
+        blockEl.style.height = height.toFixed(2) + 'px';
+        if (meta) meta.textContent = minClock(nextStart) + '–' + minClock(nextEnd);
+      };
+
+      const onUp = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+        blockEl.classList.remove('is-resizing');
+        if (!moved || (nextStart === origStart && nextEnd === origEnd)) return;
+        blockEl.dataset.suppressClick = '1';
+        setTimeout(() => { delete blockEl.dataset.suppressClick; }, 60);
+        saveTodoTimes(todo.id, nextStart, nextEnd);
+      };
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+    }
+
+    // ---------- 时间轴 ----------
     function clampHourHeight(v) {
       return Math.round(Math.min(TL_HOUR_MAX, Math.max(TL_HOUR_MIN, v)) * 10) / 10;
     }
@@ -704,21 +831,26 @@ export default {
         refs.tlEmptyHint.textContent = '点上方月历中的某一天，查看当天 24 小时时间轴；再点一次已选中的日期可以取消选中。';
         refs.tlAdd.disabled = true;
         refs.tlScroll.hidden = true;
-        clear(refs.tlStage);
+        clear(refs.tlGrid);
+        clear(refs.tlMain);
+        clear(refs.tlTodo);
         return;
       }
       refs.tlScroll.hidden = false;
       refs.tlAdd.disabled = false;
       refs.tlEmptyHint.textContent = '点「添加便签」记下这段时间做了什么；番茄专注会自动出现在时间轴里。';
       const { focus, notes } = selectedTimelineBlocks();
+      const todos = selectedTimelineTodos();
       const totalMin = focus.reduce((n, b) => n + Math.max(0, Number(b.minutes) || 0), 0);
       const dayDate = keyToTime(selectedDay);
       const prefix = selectedDay === todayKey ? '今天 · ' : '';
       refs.tlDay.textContent = prefix + fmtDay(dayDate) + ' 周' + weekdayCN(dayDate);
-      refs.tlSum.textContent = focus.length || notes.length
-        ? focus.length + ' 段专注 · ' + humanDuration(totalMin) + ' · ' + notes.length + ' 条便签'
-        : '还没有记录';
-      refs.tlEmptyHint.hidden = !!(focus.length || notes.length);
+      const sumParts = [];
+      if (focus.length) sumParts.push(focus.length + ' 段专注 · ' + humanDuration(totalMin));
+      if (notes.length) sumParts.push(notes.length + ' 条便签');
+      if (todos.length) sumParts.push(todos.length + ' 条待办');
+      refs.tlSum.textContent = sumParts.length ? sumParts.join(' · ') : '还没有记录';
+      refs.tlEmptyHint.hidden = !!(focus.length || notes.length || todos.length);
       refs.tlStage.style.height = (24 * TL_HOUR_H).toFixed(2) + 'px';
 
       clear(refs.tlAxis);
@@ -733,18 +865,31 @@ export default {
         }));
       }
 
-      clear(refs.tlStage);
+      clear(refs.tlGrid);
       const gridStep = TL_HOUR_H >= 110 ? 30 : 60;
       for (let m = 0; m < 1440; m += gridStep) {
-        refs.tlStage.append(el('i', {
+        refs.tlGrid.append(el('i', {
           class: 'tl-line'
             + (m % 360 === 0 ? ' is-major' : '')
             + (m % 60 !== 0 ? ' is-half' : ''),
           style: 'top:' + (m / 60 * TL_HOUR_H).toFixed(2) + 'px',
         }));
       }
+
+      clear(refs.tlMain);
       const blocks = layoutBlocks(focus.concat(notes));
-      blocks.forEach((b) => refs.tlStage.append(makeBlock(b)));
+      blocks.forEach((b) => refs.tlMain.append(makeBlock(b)));
+
+      clear(refs.tlTodo);
+      if (!todos.length) {
+        refs.tlTodo.append(el('div', { class: 'tl-todo-empty' }, [
+          el('strong', { text: '待办' }),
+          el('span', { text: '双击这一列的空白处，写一件要做的事' }),
+          el('span', { class: 'tl-todo-empty-hint', text: '新建后可以拖上下边缘改时间，也能写备注 / 心得' }),
+        ]));
+      } else {
+        todos.forEach((t) => refs.tlTodo.append(makeTodoBlock(t)));
+      }
 
       if (selectedDay === todayKey) {
         const nowDate = new Date();
@@ -760,6 +905,7 @@ export default {
         const earliest = Math.min(
           ...focus.map(b => b.start),
           ...notes.map(b => b.start),
+          ...todos.map(b => b.start),
           selectedDay === todayKey ? (new Date().getHours() * 60 + new Date().getMinutes()) : 9 * 60,
         );
         const target = Math.max(0, earliest * (TL_HOUR_H / 60) - 70);
@@ -842,6 +988,11 @@ export default {
       if (tlDraft.kind === 'focus') {
         refs.tlAdd.classList.remove('is-active');
         renderFocusMemoEditor(tlDraft);
+        return;
+      }
+      if (tlDraft.kind === 'todo') {
+        refs.tlAdd.classList.remove('is-active');
+        renderTodoEditor(tlDraft);
         return;
       }
       refs.tlAdd.classList.add('is-active');
@@ -986,6 +1137,227 @@ export default {
       focusMemoOnRender = true;
       renderTimelineEditor();
       refs.tlEditor.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function renderTodoEditor(draft) {
+      const editing = !!draft.id;
+      // type=time 不接受 24:00，午夜结束的待办输入框显示 23:59，读回时仍按 1440 处理。
+      const timeValue = (m) => minClock(Math.min(1439, Math.max(0, Number(m) || 0)));
+      const startInput = el('input', { class: 'input tl-time', type: 'time', step: '300', value: timeValue(draft.start), 'aria-label': '待办开始时间' });
+      const endInput = el('input', { class: 'input tl-time', type: 'time', step: '300', value: timeValue(draft.end), 'aria-label': '待办结束时间' });
+      const textInput = el('input', {
+        class: 'input tl-text',
+        maxlength: '80',
+        value: draft.text || '',
+        placeholder: '要做什么？例如「改完方法部分第一稿」',
+      });
+      const memoInput = el('textarea', {
+        class: 'input tl-memo',
+        maxlength: '600',
+        rows: '2',
+        placeholder: '备注 / 心得：为什么要做、卡在哪、做完补一句结果…',
+        'aria-label': '待办备注与心得',
+      });
+      memoInput.value = draft.memo || '';
+      const doneBox = el('input', { class: 'tl-done-box', type: 'checkbox' });
+      doneBox.checked = !!draft.done;
+
+      function readInputs() {
+        draft.start = clockToMin(startInput.value, draft.start);
+        draft.end = clockToMin(endInput.value, draft.end);
+        draft.text = String(textInput.value || '').slice(0, 80).trim();
+        draft.memo = String(memoInput.value || '').slice(0, 600).trim();
+        draft.done = !!doneBox.checked;
+      }
+      startInput.addEventListener('input', readInputs);
+      endInput.addEventListener('input', readInputs);
+      textInput.addEventListener('input', readInputs);
+      memoInput.addEventListener('input', readInputs);
+      doneBox.addEventListener('change', readInputs);
+      textInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveTimelineTodo(); });
+
+      refs.tlEditor.append(el('div', { class: 'tl-editor-head' }, [
+        el('strong', { text: editing ? '修改这条待办' : '新建待办 · ' + minClock(draft.start) + '–' + minClock(draft.end) }),
+        el('button', {
+          class: 'btn btn-icon btn-xs tl-editor-close',
+          type: 'button',
+          text: '×',
+          title: '关闭',
+          onclick: () => closeTimelineEditor(),
+        }),
+      ]));
+      refs.tlEditor.append(el('div', { class: 'tl-editor-row' }, [
+        el('label', { class: 'tl-field' }, [el('span', { text: '开始' }), startInput]),
+        el('label', { class: 'tl-field' }, [el('span', { text: '结束' }), endInput]),
+        el('label', { class: 'tl-field tl-field-text' }, [el('span', { text: '待办标题' }), textInput]),
+      ]));
+      refs.tlEditor.append(el('div', { class: 'tl-editor-row tl-memo-row' }, [
+        el('label', { class: 'tl-field tl-field-memo' }, [
+          el('span', { text: '备注 / 心得（可选）' }),
+          memoInput,
+        ]),
+      ]));
+      refs.tlEditor.append(el('div', { class: 'tl-editor-row tl-editor-bottom' }, [
+        el('label', { class: 'tl-field tl-field-tone tl-done-field' }, [
+          el('span', { text: '状态' }),
+          el('span', { class: 'tl-done-wrap' }, [doneBox, el('span', { text: '已完成' })]),
+        ]),
+        el('div', { class: 'tl-editor-actions' }, [
+          editing ? el('button', {
+            class: 'btn btn-danger btn-sm',
+            type: 'button',
+            text: '删除',
+            onclick: () => deleteTimelineTodo(editing ? draft.id : ''),
+          }) : null,
+          el('button', {
+            class: 'btn btn-primary btn-sm',
+            type: 'button',
+            text: editing ? '保存修改' : '保存待办',
+            onclick: () => saveTimelineTodo(),
+          }),
+          el('button', {
+            class: 'btn btn-ghost btn-sm',
+            type: 'button',
+            text: '取消',
+            onclick: () => closeTimelineEditor(),
+          }),
+        ]),
+      ]));
+      refs.tlEditor.append(el('p', {
+        class: 'tl-editor-hint',
+        text: '待办只记在时间轴右侧这一列，不占专注统计；也可以直接拖卡片上下边缘改时间范围。',
+      }));
+      textInput.focus();
+      const len = textInput.value.length;
+      try { textInput.setSelectionRange(len, len); } catch (_) { /* 忽略 */ }
+    }
+
+    function openTodoEditor(todo, atMin) {
+      if (!selectedDay) { ctx.toast('先在上方月历里选一天', 1800); return; }
+      if (todo) {
+        tlDraft = {
+          kind: 'todo',
+          id: todo.id,
+          start: todo.start,
+          end: todo.end,
+          text: todo.text,
+          memo: todo.memo || '',
+          done: !!todo.done,
+        };
+      } else {
+        const now = new Date();
+        let start = Number.isFinite(atMin)
+          ? atMin
+          : (selectedDay === todayKey ? now.getHours() * 60 + now.getMinutes() : 9 * 60);
+        start = Math.max(0, Math.min(1440 - 15, Math.round(start / 15) * 15));
+        const end = Math.min(1440, start + 60);
+        tlDraft = { kind: 'todo', start, end, text: '', memo: '', done: false };
+      }
+      renderTimelineEditor();
+      refs.tlEditor.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function saveTimelineTodo() {
+      if (!tlDraft || tlDraft.kind !== 'todo') return;
+      const todo = {
+        id: tlDraft.id || uid('td'),
+        start: Math.min(1439, Math.max(0, Math.round(Number(tlDraft.start) || 0))),
+        end: Math.min(1440, Math.max(1, Math.round(Number(tlDraft.end) || 0))),
+        text: String(tlDraft.text || '').slice(0, 80).trim(),
+        memo: String(tlDraft.memo || '').slice(0, 600).trim(),
+        done: !!tlDraft.done,
+      };
+      if (!todo.text) { ctx.toast('先写一句待办内容再保存', 1800); return; }
+      if (todo.end <= todo.start) { ctx.toast('结束时间要晚于开始时间', 1800); return; }
+      const day = selectedDay;
+      const editing = !!tlDraft.id;
+      const ok = ctx.save('calendar:todo', (d) => {
+        if (!d.timelineTodos || typeof d.timelineTodos !== 'object') d.timelineTodos = {};
+        const list = Array.isArray(d.timelineTodos[day]) ? d.timelineTodos[day].slice() : [];
+        const idx = list.findIndex(t => t.id === todo.id);
+        const now = Date.now();
+        if (idx >= 0) {
+          list[idx] = { ...list[idx], ...todo, updatedAt: now };
+        } else {
+          list.push({ ...todo, createdAt: now, updatedAt: now });
+        }
+        // 每天最多 24 条，淘汰「最久没动过」的一条（和便签同一口径）。
+        while (list.length > 24) {
+          let victim = 0;
+          for (let i = 1; i < list.length; i++) {
+            const age = Number(list[i].updatedAt || list[i].createdAt || 0);
+            const oldest = Number(list[victim].updatedAt || list[victim].createdAt || 0);
+            if (age < oldest) victim = i;
+          }
+          list.splice(victim, 1);
+        }
+        list.sort((a, b) => a.start - b.start || a.end - b.end);
+        d.timelineTodos[day] = list;
+      });
+      if (!ok) {
+        ctx.toast('待办没保存成功，内容还在，请再点一次保存', 2600);
+        return;
+      }
+      const savedList = (ctx.data.timelineTodos || {})[day] || [];
+      if (!savedList.some(t => t.id === todo.id)) {
+        ctx.toast('待办没写进去，请再点一次保存', 2600);
+        return;
+      }
+      tlDraft = null;
+      renderTimelineEditor();
+      renderTimeline(false);
+      revealNoteBlock(todo.id);
+      ctx.toast(editing ? '待办已更新' : '待办已加到 ' + minClock(todo.start) + '–' + minClock(todo.end), 1800);
+    }
+
+    /** 拖动松手后只改起止时间，不重建编辑器 */
+    function saveTodoTimes(id, start, end) {
+      if (!id) return;
+      const day = selectedDay;
+      let hit = false;
+      ctx.save('calendar:todo-times', (d) => {
+        const list = Array.isArray(d.timelineTodos && d.timelineTodos[day]) ? d.timelineTodos[day] : [];
+        const item = list.find(t => t.id === id);
+        if (!item) return;
+        item.start = Math.max(0, Math.min(1439, Math.round(start)));
+        item.end = Math.max(item.start + 15, Math.min(1440, Math.round(end)));
+        item.updatedAt = Date.now();
+        list.sort((a, b) => a.start - b.start || a.end - b.end);
+        hit = true;
+      });
+      if (!hit) return;
+      renderTimeline(false);
+    }
+
+    function toggleTodoDone(id) {
+      if (!id) return;
+      const day = selectedDay;
+      let next = null;
+      ctx.save('calendar:todo-done', (d) => {
+        const list = Array.isArray(d.timelineTodos && d.timelineTodos[day]) ? d.timelineTodos[day] : [];
+        const item = list.find(t => t.id === id);
+        if (!item) return;
+        item.done = !item.done;
+        item.updatedAt = Date.now();
+        next = item.done;
+      });
+      if (next === null) return;
+      renderTimeline(false);
+      ctx.toast(next ? '待办已完成' : '已取消完成', 1400);
+    }
+
+    function deleteTimelineTodo(id) {
+      if (!id) { closeTimelineEditor(); return; }
+      const day = selectedDay;
+      ctx.save('calendar:todo', (d) => {
+        if (!d.timelineTodos || !Array.isArray(d.timelineTodos[day])) return;
+        d.timelineTodos[day] = d.timelineTodos[day].filter(t => t.id !== id);
+        if (!d.timelineTodos[day].length) delete d.timelineTodos[day];
+      });
+      tlDraft = null;
+      renderTimelineEditor();
+      renderTimeline(false);
+      ctx.toast('待办已删除', 1600);
     }
 
     function closeTimelineEditor() {
@@ -1157,29 +1529,63 @@ export default {
     });
 
     refs.tlStage.addEventListener('click', (e) => {
-      const block = e.target instanceof Element ? e.target.closest('.tl-block') : null;
+      if (!(e.target instanceof Element)) return;
+      const check = e.target.closest('.tl-todo-check');
+      if (check) {
+        const block = check.closest('.tl-block');
+        if (block) toggleTodoDone(block.dataset.id);
+        return;
+      }
+      // 把手上的点击是拖动的尾巴，不能当成「打开编辑」。
+      if (e.target.closest('.tl-todo-grip')) return;
+      const block = e.target.closest('.tl-block');
       if (!block) return;
-      if (block.dataset.type === 'focus') {
+      if (block.dataset.suppressClick) return;
+      const type = block.dataset.type;
+      if (type === 'focus') {
         openFocusMemoEditor(block.dataset.id);
         return;
       }
       const id = block.dataset.id;
+      if (type === 'todo') {
+        const todo = selectedTimelineTodos().find(t => t.id === id);
+        if (todo) openTodoEditor(todo);
+        return;
+      }
       const note = ((ctx.data.timelineNotes || {})[selectedDay] || []).find(n => n.id === id);
       if (note) openTimelineEditor(note);
     });
 
+    // 拖待办上下边缘改时间范围；pointerdown 必须拦住，否则会先触发一次「打开编辑」。
+    refs.tlStage.addEventListener('pointerdown', (e) => {
+      if (!(e.target instanceof Element)) return;
+      const grip = e.target.closest('.tl-todo-grip');
+      if (!grip) return;
+      const block = grip.closest('.tl-block');
+      if (!block) return;
+      beginTodoResize(e, block, grip.classList.contains('is-top') ? 'top' : 'bottom');
+    });
+
     // 双击便签：不用先找时间 / 颜色，直接把光标放进备注 / 心得框。
     // 双击专注块同样直接进入心得框，但专注块没有删除入口。
+    // 双击右侧待办列的空白处：按落点所在时间新建一条待办。
     refs.tlStage.addEventListener('dblclick', (e) => {
-      const block = e.target instanceof Element ? e.target.closest('.tl-block') : null;
-      if (!block) return;
-      if (block.dataset.type === 'focus') {
-        openFocusMemoEditor(block.dataset.id);
+      if (!(e.target instanceof Element)) return;
+      const block = e.target.closest('.tl-block');
+      if (block) {
+        if (block.dataset.type === 'focus') {
+          openFocusMemoEditor(block.dataset.id);
+          return;
+        }
+        if (block.dataset.type === 'todo') return;
+        const note = ((ctx.data.timelineNotes || {})[selectedDay] || []).find(n => n.id === block.dataset.id);
+        if (note) openTimelineEditor(note, { focusMemo: true });
         return;
       }
-      const id = block.dataset.id;
-      const note = ((ctx.data.timelineNotes || {})[selectedDay] || []).find(n => n.id === id);
-      if (note) openTimelineEditor(note, { focusMemo: true });
+      if (!e.target.closest('.tl-todo') || !selectedDay) return;
+      const laneRect = refs.tlTodo.getBoundingClientRect();
+      const atMin = (e.clientY - laneRect.top) / (TL_HOUR_H / 60);
+      openTodoEditor(null, atMin);
     });
 
     // 其他模块（完成番茄、改打卡）写入数据后，日历自动刷新；本页自己的保存已经就地渲染，
