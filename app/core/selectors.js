@@ -2,6 +2,15 @@
 import { dateKey, dayDiff, lastNDays, startOfDay, addDays, keyToTime, deadlineOccurrence } from './time.js';
 import { PLANT_BY_ID } from '../data/plants.js';
 
+/**
+ * 任务统计的归集键：同一个 taskId 下仍按当时的标题快照分开（改名后历史不被并进新名字），
+ * 同时避免两个同名但不同 id 的任务被错误合并成一条。
+ */
+function taskAggKey(session, task) {
+  const title = session.taskTitle || (task && task.title) || '未指定任务';
+  return (session.taskId ? 'id:' + session.taskId : 'title:') + '\u0000' + title;
+}
+
 /** 一段时间内收获的植物：周报用，按株数聚合，保留 legacy 标记避免把旧数据说成精确次数 */
 function harvestReport(data, inRange) {
   const garden = data && data.garden ? data.garden : {};
@@ -210,10 +219,11 @@ export function weekReport(data, offsetWeeks = 0) {
     const title = s.taskTitle || (task && task.title) || '未指定任务';
     const tag = s.tag || (task && task.tag) || '未指定';
 
-    const t = taskMap.get(title) || { title, min: 0, pomodoros: 0 };
+    const taskKey = taskAggKey(s, task);
+    const t = taskMap.get(taskKey) || { title, min: 0, pomodoros: 0 };
     t.min += s.min;
     if (s.completed) t.pomodoros++;
-    taskMap.set(title, t);
+    taskMap.set(taskKey, t);
 
     const g = tagMap.get(tag) || { tag, min: 0, pomodoros: 0 };
     g.min += s.min;
@@ -310,10 +320,11 @@ export function rangeReport(data, startKey, endKey, meta = {}) {
     const title = s.taskTitle || (task && task.title) || '未指定任务';
     const tag = s.tag || (task && task.tag) || '未指定';
 
-    const t = taskMap.get(title) || { title, min: 0, pomodoros: 0 };
+    const taskKey = taskAggKey(s, task);
+    const t = taskMap.get(taskKey) || { title, min: 0, pomodoros: 0 };
     t.min += s.min;
     if (s.completed) t.pomodoros++;
-    taskMap.set(title, t);
+    taskMap.set(taskKey, t);
 
     const g = tagMap.get(tag) || { tag, min: 0, pomodoros: 0 };
     g.min += s.min;
@@ -402,16 +413,16 @@ export function weekDelta(data) {
 
 /**
  * 近 n 天里每个日期的最小强度分档（热力图 / 日历共用）。
- * 五档以 1 / 3 / 5 / 7 / 9 小时为起点：不足 1 小时也归入最浅的有记录档，
- * 之后每到下一档起点就加深一级，9 小时及以上为最深色。
+ * 五档以 2 / 3 / 4 / 6 小时为起点：不足 2 小时也归入最浅的有记录档，
+ * 之后每到下一档起点就加深一级，6 小时及以上为最深色。
  */
 export function heatLevel(minutes) {
   if (!minutes) return 0;
-  if (minutes < 120) return 1; // 1 小时档（不足 1 小时也归入）
-  if (minutes < 180) return 2; // 2 小时档
-  if (minutes < 240) return 3; // 3 小时档
-  if (minutes < 360) return 4; // 4 小时档
-  return 5;                    // 6 小时档（及以上同色）
+  if (minutes < 120) return 1; // 2 小时以下
+  if (minutes < 180) return 2; // 2–3 小时
+  if (minutes < 240) return 3; // 3–4 小时
+  if (minutes < 360) return 4; // 4–6 小时
+  return 5;                    // 6 小时及以上
 }
 
 /**
@@ -458,12 +469,12 @@ export function taskStats(data, fromTs, toTs = Date.now()) {
   for (const s of focusSessions(data)) {
     if (s.start < fromTs || s.start > toTs) continue;
     const task = s.taskId ? taskById.get(s.taskId) : null;
-    const name = s.taskTitle || (task && task.title) || '未指定任务';
-    map.set(name, (map.get(name) || 0) + s.min);
+    const key = taskAggKey(s, task);
+    map.set(key, (map.get(key) || 0) + s.min);
     total += s.min;
   }
   const tasks = Array.from(map.entries())
-    .map(([task, min]) => ({ task, min }))
+    .map(([key, min]) => ({ task: key.slice(key.indexOf('\u0000') + 1), min }))
     .sort((a, b) => b.min - a.min);
   return { total, tasks };
 }

@@ -439,5 +439,7 @@ export default {
     ctx.interval(() => {
       if (!document.hidden) load(false);
     }, AUTO_REFRESH_MS);
+
+    return () => { alive = false; };
   },
 };

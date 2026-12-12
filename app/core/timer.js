@@ -414,7 +414,12 @@ export function createTimer({ store, bus, notifier, setKeepAwake = () => {} }) {
     rt.sessionStartAt = 0;
     rt.splitMs = 0;
     rt.pauses = [];
-    if (kind === 'focus') rt.mode = rt.mode === 'countup' ? 'pomodoro' : rt.mode;
+    if (kind === 'focus') {
+      rt.mode = rt.mode === 'countup' ? 'pomodoro' : rt.mode;
+      // 回到专注空闲态就意味着这一轮彻底结束：单轮停机标记必须一起清掉，
+      // 并且在 persistState 之前生效，避免退出应用后又从磁盘恢复成 true。
+      rt.stopAfterBreak = false;
+    }
     persistState();
     notifier.trayText('TomaPlan');
   }
@@ -511,7 +516,6 @@ export function createTimer({ store, bus, notifier, setKeepAwake = () => {} }) {
       bus.emit('focus:partial', { minutes });
     }
     toIdle('focus', targetFor('focus'));
-    rt.stopAfterBreak = false;
     if (reason) bus.emit('timer:abandoned', { reason });
   }
 
@@ -542,8 +546,8 @@ export function createTimer({ store, bus, notifier, setKeepAwake = () => {} }) {
   function terminate(reason = '') {
     const fromKind = rt.kind;
     // 直接清空运行态，不调用 recordFocus，也不触发 focus:recorded，森林不会被浇灌。
+    // toIdle('focus') 会同时清掉 stopAfterBreak 并持久化，退出后不会恢复成旧标记。
     toIdle('focus', targetFor('focus'));
-    rt.stopAfterBreak = false;
     bus.emit('timer:terminated', { fromKind, reason });
   }
 

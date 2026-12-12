@@ -110,12 +110,14 @@
     const page = document.querySelector('.tasks-page');
     out.overflow = page ? { x: page.scrollWidth > page.clientWidth + 1, scrollWidth: page.scrollWidth, clientWidth: page.clientWidth } : null;
 
+    const fd = new Date(now + 2 * 86400000);
+    const futureLabel = (fd.getMonth() + 1) + ' 月 ' + fd.getDate() + ' 日';
     out.ok = out.oldTaskPresent && out.planButton && out.planButtonText.indexOf('为明天安排') >= 0
       && out.oldTaskGroup.indexOf('overdue:') === 0 && out.todayTaskGroup === 'today'
       && out.tomorrowButton.value === tomorrow && out.tomorrowButton.active
       && out.addedTomorrow && out.addedTomorrow.planDate === tomorrow
       && out.addedFuture && out.addedFuture.planDate === future
-      && afterAdd.some((x) => x.startsWith('明天')) && afterAdd.some((x) => x.indexOf('后天') >= 0 || x.indexOf('11 月') >= 0)
+      && afterAdd.some((x) => x.startsWith('明天')) && afterAdd.some((x) => x.includes(futureLabel))
       && out.edited && out.edited.planDate === tomorrow && out.dialogClosed
       && out.futureRow && out.overflow && !out.overflow.x;
 

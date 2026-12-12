@@ -511,9 +511,11 @@ export default {
 
     function clearDiary() {
       if (!selectedDay) return;
+      const key = selectedDay;
+      const ok = ctx.save('calendar:diary', (d) => { if (d.diary) delete d.diary[key]; });
+      if (!ok) { ctx.toast('这一天的标记没清除成功，请再试一次', 2400); return; }
       draftMood = '';
       draftNote = '';
-      ctx.save('calendar:diary', (d) => { if (d.diary) delete d.diary[selectedDay]; });
       ctx.toast('已清除这一天的标记', 1600);
       renderCalendar();
     }
@@ -1472,7 +1474,7 @@ export default {
       if (!id) return;
       const day = selectedDay;
       let next = null;
-      ctx.save('calendar:todo-done', (d) => {
+      const ok = ctx.save('calendar:todo-done', (d) => {
         const list = Array.isArray(d.timelineTodos && d.timelineTodos[day]) ? d.timelineTodos[day] : [];
         const item = list.find(t => t.id === id);
         if (!item) return;
@@ -1480,6 +1482,7 @@ export default {
         item.updatedAt = Date.now();
         next = item.done;
       });
+      if (!ok) { ctx.toast('待办状态没保存成功，请再试一次', 2200); return; }
       if (next === null) return;
       renderTimeline(false);
       ctx.toast(next ? '待办已完成' : '已取消完成', 1400);
@@ -1488,11 +1491,12 @@ export default {
     function deleteTimelineTodo(id) {
       if (!id) { closeTimelineEditor(); return; }
       const day = selectedDay;
-      ctx.save('calendar:todo', (d) => {
+      const ok = ctx.save('calendar:todo', (d) => {
         if (!d.timelineTodos || !Array.isArray(d.timelineTodos[day])) return;
         d.timelineTodos[day] = d.timelineTodos[day].filter(t => t.id !== id);
         if (!d.timelineTodos[day].length) delete d.timelineTodos[day];
       });
+      if (!ok) { ctx.toast('待办没删除成功，请再试一次', 2400); return; }
       tlDraft = null;
       renderTimelineEditor();
       renderTimeline(false);
@@ -1599,11 +1603,12 @@ export default {
     function deleteTimelineNote(id) {
       if (!id || !tlDraft || tlDraft.kind !== 'note') { closeTimelineEditor(); return; }
       const day = selectedDay;
-      ctx.save('calendar:note', (d) => {
+      const ok = ctx.save('calendar:note', (d) => {
         if (!d.timelineNotes || !Array.isArray(d.timelineNotes[day])) return;
         d.timelineNotes[day] = d.timelineNotes[day].filter(n => n.id !== id).slice(-24);
         if (!d.timelineNotes[day].length) delete d.timelineNotes[day];
       });
+      if (!ok) { ctx.toast('便签没删除成功，请再试一次', 2400); return; }
       tlDraft = null;
       renderTimelineEditor();
       renderTimeline(false);

@@ -437,7 +437,8 @@ export default {
         danger: true,
       });
       if (!ok) return;
-      ctx.save('session:del', (d) => { d.sessions = (d.sessions || []).filter(x => x.id !== editingSessionId); });
+      const removed = ctx.save('session:del', (d) => { d.sessions = (d.sessions || []).filter(x => x.id !== editingSessionId); });
+      if (!removed) { toast('记录没删除成功，请再试一次', 2400); return; }
       closeLogEditor();
       render();
       toast('已删除');

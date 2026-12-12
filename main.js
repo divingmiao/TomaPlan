@@ -525,12 +525,24 @@ function storeDataShape(text) {
     const obj = JSON.parse(text);
     if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
     const n = (v) => Array.isArray(v) ? v.length : 0;
+    // 按日期分桶的数据（时间轴 / 日记）要先压成总条数，否则顶层只看得到对象键。
+    const mapItems = (v) => {
+      if (!v || typeof v !== 'object' || Array.isArray(v)) return 0;
+      return Object.values(v).reduce((sum, list) => sum + n(list), 0);
+    };
+    const boards = obj.tools && obj.tools.whiteboard && Array.isArray(obj.tools.whiteboard.boards)
+      ? obj.tools.whiteboard.boards : [];
     return {
       sessions: n(obj.sessions),
       tasks: n(obj.tasks),
       deadlines: n(obj.deadlines),
       notes: n(obj.notes),
       plants: n(obj.garden && obj.garden.collection),
+      timelineTodos: mapItems(obj.timelineTodos),
+      timelineNotes: mapItems(obj.timelineNotes),
+      diary: obj.diary && typeof obj.diary === 'object' && !Array.isArray(obj.diary)
+        ? Object.keys(obj.diary).length : 0,
+      whiteboardCards: boards.reduce((sum, board) => sum + n(board && board.nodes), 0),
     };
   } catch (e) {
     return null;

@@ -318,13 +318,14 @@ export default {
     }
 
     function changeCounter(delta) {
-      ctx.save('counter:change', (d) => {
+      const ok = ctx.save('counter:change', (d) => {
         if (!d.tools) d.tools = {};
         if (!d.tools.counter) d.tools.counter = { value: 0, updatedAt: 0 };
         d.tools.counter.value = Math.max(0, Math.min(MAX_COUNTER,
           Math.round(Number(d.tools.counter.value) || 0) + delta));
         d.tools.counter.updatedAt = Date.now();
       });
+      if (!ok) { toast('计数值没保存成功，请再试一次', 2200); return; }
       renderCounter();
     }
 
@@ -338,10 +339,11 @@ export default {
         danger: true,
       });
       if (!ok) return;
-      ctx.save('counter:clear', (d) => {
+      const cleared = ctx.save('counter:clear', (d) => {
         if (!d.tools) d.tools = {};
         d.tools.counter = { value: 0, updatedAt: Date.now() };
       });
+      if (!cleared) { toast('计数器没清零成功，请再试一次', 2400); return; }
       renderCounter();
       toast('计数器已清零');
     }

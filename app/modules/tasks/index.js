@@ -505,7 +505,10 @@ export default {
             return;
           }
           const planDate = plan.value;
-          if (planDate && planDate < dateKey()) {
+          // 任务本来就在过去：允许原样保留旧日期（用户只想改标题/节奏），
+          // 但不允许把它改到另一个更早的日期，避免误操作。
+          const originalPlan = /^\d{4}-\d{2}-\d{2}$/.test(String(task.planDate || '')) ? task.planDate : '';
+          if (planDate && planDate < dateKey() && planDate !== originalPlan) {
             err.textContent = '安排日期不能早于今天';
             err.hidden = false;
             plan.focus();
