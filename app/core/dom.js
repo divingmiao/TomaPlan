@@ -91,7 +91,7 @@ export function toast(message, ms = 2200) {
 export function trapTab(e, container) {
   if (!container || e.key !== 'Tab') return false;
   const nodes = Array.from(container.querySelectorAll(
-    'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+    'button:not([disabled]), input:not([disabled]), select:not([disabled]):not(.ui-native-select), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
   )).filter(n => n.getClientRects().length > 0);
   if (!nodes.length) { e.preventDefault(); return true; }
   const first = nodes[0];

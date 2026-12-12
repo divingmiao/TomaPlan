@@ -17,6 +17,7 @@ import { dateKey } from './time.js';
 import { todayStats } from './selectors.js';
 import { humanDuration } from './time.js';
 import { applyTheme, currentTheme } from './theme.js';
+import { installSelectUI } from './select-ui.js';
 
 // 模块清单：新增插件只需在这里加一行
 const MODULE_LOADERS = [
@@ -219,6 +220,7 @@ async function boot() {
 
   // 主题要在页面绘制前应用；缓存只负责首屏不闪白，真实值仍来自 store
   applyTheme(store.get().settings.app.theme);
+  installSelectUI();
 
   registry.initModules();
   registry.refreshNav(store.get().settings.ui.lastPage);

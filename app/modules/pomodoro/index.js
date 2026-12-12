@@ -898,7 +898,7 @@ function buildSide() {
         // 但不再让 Windows 画出系统下拉菜单。
         el('select', {
           class: 'select',
-          dataset: { ref: 'taskSelect' },
+          dataset: { ref: 'taskSelect', uiSkip: '1' },
           'aria-hidden': 'true',
           tabindex: '-1',
           style: 'display:none',
