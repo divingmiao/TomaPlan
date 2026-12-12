@@ -106,10 +106,11 @@ export default {
               title: '按住 Ctrl 在时间轴上滚动：向上放大，向下缩小',
             }),
             el('button', { class: 'btn btn-primary btn-sm', 'data-ref': 'tlAdd', text: '+ 添加便签', title: '在当天留一个时间段便签' }),
+            el('button', { class: 'btn btn-ghost btn-sm', 'data-ref': 'tlAddTodo', text: '+ 新建待办', title: '在当天右侧待办列新建一条待办' }),
           ]),
         ]),
         el('div', { class: 'tl-editor', 'data-ref': 'tlEditor', hidden: true }),
-        el('div', { class: 'tl-empty-hint', 'data-ref': 'tlEmptyHint', text: '点「添加便签」记下这段时间做了什么；番茄专注会自动出现在时间轴里；右侧一列双击空白就能新建待办。' }),
+        el('div', { class: 'tl-empty-hint', 'data-ref': 'tlEmptyHint', text: '点「添加便签」记下这段时间做了什么；点「新建待办」，或直接在右侧一列双击空白；番茄专注会自动出现在时间轴里。' }),
         el('div', { class: 'tl-scroll', 'data-ref': 'tlScroll', tabindex: '0', 'aria-label': '当天 24 小时时间轴，按住 Ctrl 滚动滚轮可缩放' }, [
           el('div', { class: 'tl-axis', 'data-ref': 'tlAxis' }),
           el('div', { class: 'tl-stage', 'data-ref': 'tlStage' }, [
@@ -144,6 +145,7 @@ export default {
       calGrid: root.querySelector('[data-ref="calGrid"]'),
       calEdit: root.querySelector('[data-ref="calEdit"]'),
       tlAdd: root.querySelector('[data-ref="tlAdd"]'),
+      tlAddTodo: root.querySelector('[data-ref="tlAddTodo"]'),
       tlZoom: root.querySelector('[data-ref="tlZoom"]'),
       tlDay: root.querySelector('[data-ref="tlDay"]'),
       tlSum: root.querySelector('[data-ref="tlSum"]'),
@@ -883,6 +885,7 @@ export default {
         refs.tlEmptyHint.hidden = false;
         refs.tlEmptyHint.textContent = '点上方月历中的某一天，查看当天 24 小时时间轴；再点一次已选中的日期可以取消选中。';
         refs.tlAdd.disabled = true;
+        refs.tlAddTodo.disabled = true;
         refs.tlScroll.hidden = true;
         clear(refs.tlGrid);
         clear(refs.tlMain);
@@ -891,7 +894,8 @@ export default {
       }
       refs.tlScroll.hidden = false;
       refs.tlAdd.disabled = false;
-      refs.tlEmptyHint.textContent = '点「添加便签」记下这段时间做了什么；番茄专注会自动出现在时间轴里。';
+      refs.tlAddTodo.disabled = false;
+      refs.tlEmptyHint.textContent = '点「添加便签」记下这段时间做了什么；点「新建待办」，或直接在右侧一列双击空白；番茄专注会自动出现在时间轴里。';
       const { focus, notes } = selectedTimelineBlocks();
       const todos = selectedTimelineTodos();
       const totalMin = focus.reduce((n, b) => n + Math.max(0, Number(b.minutes) || 0), 0);
@@ -1664,6 +1668,14 @@ export default {
       const cell = e.target instanceof Element ? e.target.closest('button[data-day]') : null;
       if (!cell) return;
       selectDay(cell.dataset.day);
+    });
+
+    refs.tlAddTodo.addEventListener('click', () => {
+      if (!selectedDay) { ctx.toast('先在上方月历里选一天', 1800); return; }
+      if (tlDraft) closeTimelineEditor();
+      const r = refs.tlAddTodo.getBoundingClientRect();
+      tlEditorAnchor = { x: r.left, y: r.bottom };
+      openTodoEditor(null);
     });
 
     refs.tlAdd.addEventListener('click', () => {
