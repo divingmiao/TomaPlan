@@ -72,6 +72,10 @@ export default {
       todayCount: root.querySelector('[data-ref="todayCount"]'),
       streak: root.querySelector('[data-ref="streak"]'),
       taskSelect: root.querySelector('[data-ref="taskSelect"]'),
+      taskPicker: root.querySelector('[data-ref="taskPicker"]'),
+      taskPickerBtn: root.querySelector('[data-ref="taskPickerBtn"]'),
+      taskPickerLabel: root.querySelector('[data-ref="taskPickerLabel"]'),
+      taskPickerMenu: root.querySelector('[data-ref="taskPickerMenu"]'),
       taskHint: root.querySelector('[data-ref="taskHint"]'),
       doneList: root.querySelector('[data-ref="doneList"]'),
       stageName: root.querySelector('[data-ref="stageName"]'),
@@ -267,6 +271,7 @@ export default {
         refs.taskSelect.append(fallback);
         refs.taskSelect.value = currentId;
       }
+      syncTaskPicker();
 
       const cur = list.find(t => t.id === currentId);
       const doneToday = tasksOf(data)
@@ -303,6 +308,65 @@ export default {
         if (doneToday.length > 4) {
           refs.doneList.append(el('p', { class: 'pomo-done-more', text: '还有 ' + (doneToday.length - 4) + ' 个，去任务页「已完成」里撤销' }));
         }
+      }
+    }
+
+    function setTaskPickerOpen(open, focusItem = false) {
+      if (!refs.taskPickerMenu || !refs.taskPickerBtn) return;
+      refs.taskPickerMenu.hidden = !open;
+      refs.taskPickerBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (!open) return;
+      requestAnimationFrame(() => {
+        const active = refs.taskPickerMenu.querySelector('.task-picker-item.is-active:not(:disabled)');
+        if (active) active.scrollIntoView({ block: 'nearest' });
+        if (focusItem) {
+          const first = active || refs.taskPickerMenu.querySelector('.task-picker-item:not(:disabled)');
+          if (first) first.focus();
+        }
+      });
+    }
+
+    // 原生 select 只留数据和 change 事件；界面用应用自己的下拉卡片。
+    function syncTaskPicker() {
+      if (!refs.taskPickerMenu || !refs.taskPickerLabel) return;
+      const opts = Array.from(refs.taskSelect.options);
+      const selected = opts[refs.taskSelect.selectedIndex] || opts[0];
+      const selectedText = selected ? selected.textContent : '不指定任务';
+      refs.taskPickerLabel.textContent = selectedText;
+      refs.taskPickerBtn.title = selectedText;
+
+      clear(refs.taskPickerMenu);
+      refs.taskPickerMenu.append(el('p', {
+        class: 'task-picker-head',
+        text: opts.length > 1 ? '选择本轮要记到的任务' : '还没有可选的进行中任务',
+      }));
+      for (const opt of opts) {
+        const text = opt.textContent || '';
+        const repeat = text.endsWith(' · 重复');
+        const name = repeat ? text.replace(/ · 重复$/, '') : text;
+        const current = opt.value === refs.taskSelect.value;
+        const item = el('button', {
+          class: 'task-picker-item'
+            + (current ? ' is-active' : '')
+            + (opt.disabled ? ' is-ended' : ''),
+          type: 'button',
+          role: 'option',
+          'aria-selected': current ? 'true' : 'false',
+          disabled: opt.disabled,
+          dataset: { value: opt.value },
+        }, [
+          el('span', { class: 'task-picker-item-name', text: name }),
+          repeat ? el('span', { class: 'task-picker-tag', text: '重复' }) : null,
+          current ? el('span', { class: 'task-picker-check', html: icon('check') }) : null,
+        ]);
+        item.addEventListener('click', () => {
+          if (opt.disabled) return;
+          refs.taskSelect.value = opt.value;
+          refs.taskSelect.dispatchEvent(new Event('change', { bubbles: true }));
+          setTaskPickerOpen(false);
+          refs.taskPickerBtn.focus();
+        });
+        refs.taskPickerMenu.append(item);
       }
     }
 
@@ -627,11 +691,47 @@ export default {
         render();
       });
 
+      // 自定义任务下拉：按钮开合、键盘上下选择、点外部收起
+      refs.taskPickerBtn.addEventListener('click', () => {
+        setTaskPickerOpen(refs.taskPickerMenu.hidden);
+      });
+      ctx.listen(refs.taskPickerBtn, 'keydown', (e) => {
+        if (e.key === 'Escape' && !refs.taskPickerMenu.hidden) {
+          e.preventDefault();
+          setTaskPickerOpen(false);
+          return;
+        }
+        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+        e.preventDefault();
+        setTaskPickerOpen(true, true);
+      });
+      ctx.listen(refs.taskPickerMenu, 'keydown', (e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setTaskPickerOpen(false);
+          refs.taskPickerBtn.focus();
+          return;
+        }
+        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+        const items = Array.from(refs.taskPickerMenu.querySelectorAll('.task-picker-item:not(:disabled)'));
+        if (!items.length) return;
+        e.preventDefault();
+        const idx = items.indexOf(document.activeElement);
+        const next = e.key === 'ArrowDown'
+          ? (idx < 0 ? 0 : (idx + 1) % items.length)
+          : (idx < 0 ? items.length - 1 : (idx - 1 + items.length) % items.length);
+        items[next].focus();
+      });
+      ctx.listen(document, 'pointerdown', (e) => {
+        if (refs.taskPickerMenu.hidden) return;
+        if (!refs.taskPicker.contains(e.target)) setTaskPickerOpen(false);
+      }, true);
+
       // 空格开始/暂停（避免在输入框内触发）
       ctx.listen(document, 'keydown', (e) => {
         if (e.key !== ' ' && e.code !== 'Space') return;
         const t = e.target;
-        if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+        if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.tagName === 'BUTTON' || t.isContentEditable)) return;
         e.preventDefault();
         refs.primary.click();
       });
@@ -777,7 +877,33 @@ function buildSide() {
         el('span', { class: 'card-sub', text: '可随时切换' }),
       ]),
       el('p', { class: 'stage-name', dataset: { ref: 'stageName' }, text: '未指定任务' }),
-      el('select', { class: 'select', dataset: { ref: 'taskSelect' } }),
+      el('div', { class: 'task-picker', dataset: { ref: 'taskPicker' } }, [
+        el('button', {
+          class: 'task-picker-btn',
+          type: 'button',
+          dataset: { ref: 'taskPickerBtn' },
+          'aria-haspopup': 'listbox',
+          'aria-expanded': 'false',
+        }, [
+          el('span', { class: 'task-picker-label', dataset: { ref: 'taskPickerLabel' }, text: '不指定任务' }),
+          el('span', { class: 'task-picker-caret', 'aria-hidden': 'true' }),
+        ]),
+        el('div', {
+          class: 'task-picker-menu',
+          role: 'listbox',
+          dataset: { ref: 'taskPickerMenu' },
+          hidden: true,
+        }),
+        // 保留原生 select 作为值/变更事件载体：旧 QA 与 setTask 逻辑继续复用，
+        // 但不再让 Windows 画出系统下拉菜单。
+        el('select', {
+          class: 'select',
+          dataset: { ref: 'taskSelect' },
+          'aria-hidden': 'true',
+          tabindex: '-1',
+          style: 'display:none',
+        }),
+      ]),
       el('p', { class: 'hint-line', dataset: { ref: 'taskHint' }, text: '' }),
       el('div', { class: 'pomo-done-list', dataset: { ref: 'doneList' }, hidden: true }),
     ]),

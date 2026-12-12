@@ -23,6 +23,20 @@ contextBridge.exposeInMainWorld('ff', {
   setKeepAwake: (on, mode) => invoke('power:keep-awake', !!on, mode),
   // 把计时状态同步给主进程，退出时用来判断是否要二次确认
   setTimerStatus: (status) => invoke('timer:status', status),
+  // 专注中退出：主进程请渲染层弹应用内确认框，再把选择回传
+  onQuitFocusConfirm: (cb) => {
+    if (typeof cb !== 'function') return () => {};
+    const handler = () => cb();
+    ipcRenderer.on('ff:quit-focus-confirm', handler);
+    return () => ipcRenderer.removeListener('ff:quit-focus-confirm', handler);
+  },
+  quitFocusChoice: (exit) => ipcRenderer.send('app:focus-quit-choice', !!exit),
+  onQuitFocusClose: (cb) => {
+    if (typeof cb !== 'function') return () => {};
+    const handler = () => cb();
+    ipcRenderer.on('ff:quit-focus-close', handler);
+    return () => ipcRenderer.removeListener('ff:quit-focus-close', handler);
+  },
 
   openExternal: (url) => invoke('app:open-external', url),
 

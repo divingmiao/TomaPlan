@@ -267,6 +267,35 @@ async function boot() {
     pushTimerStatus(timer.snapshot());
   }
 
+  // 专注中退出：主进程不再弹 Windows 原生框，改由这里用应用自己的确认框
+  if (window.ff && typeof window.ff.onQuitFocusConfirm === 'function') {
+    window.ff.onQuitFocusConfirm(async () => {
+      let exit = false;
+      try {
+        exit = await confirmDialog({
+          title: '专注还没结束',
+          body: '现在退出会中断这次专注吗？\n\n退出后这次专注不会记入统计。想留下记录，可以先回到主界面结束这一轮。',
+          okText: '仍要退出',
+          cancelText: '继续专注',
+          cancelPrimary: true,
+          danger: true,
+        });
+      } catch (err) {
+        console.error('[quit] confirm failed', err);
+        exit = false;
+      }
+      if (window.ff && typeof window.ff.quitFocusChoice === 'function') window.ff.quitFocusChoice(exit);
+    });
+  }
+  // 主进程等太久会关闭这个确认框，避免它一直挂在专注页上
+  if (window.ff && typeof window.ff.onQuitFocusClose === 'function') {
+    window.ff.onQuitFocusClose(() => {
+      const host = document.getElementById('dialog-host');
+      if (!host || host.hidden) return;
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+  }
+
   // 全局快捷键：只转发给计时器，界面状态由 bus 事件自己刷新
   if (window.ff && typeof window.ff.onHotkey === 'function') {
     window.ff.onHotkey((kind) => {

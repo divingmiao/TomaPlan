@@ -371,6 +371,128 @@
   text-overflow: ellipsis;
 }
 
+/* 任务下拉：用应用自己的卡片菜单，替代 Windows 原生 select 弹层 */
+.task-picker { position: relative; }
+.task-picker-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  height: 38px;
+  padding: 0 11px 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.8px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+.task-picker-btn:hover { border-color: var(--brand-mid); background: var(--brand-soft); }
+.task-picker-btn:focus-visible,
+.task-picker-btn[aria-expanded="true"] {
+  outline: none;
+  border-color: var(--brand-mid);
+  box-shadow: 0 0 0 3px rgba(63, 143, 91, 0.12);
+}
+.task-picker-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.task-picker-caret {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-right: 3px;
+  border-right: 1.5px solid var(--text-3);
+  border-bottom: 1.5px solid var(--text-3);
+  transform: rotate(45deg);
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+.task-picker-btn[aria-expanded="true"] .task-picker-caret {
+  border-color: var(--brand-deep);
+  transform: rotate(-135deg);
+}
+.task-picker-menu {
+  position: absolute;
+  z-index: 35;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  max-height: 248px;
+  padding: 5px;
+  overflow-y: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 13px;
+  background: var(--surface);
+  box-shadow: var(--sh-3), 0 2px 8px rgba(28, 63, 43, 0.08);
+  animation: taskPickerIn 0.14s ease both;
+}
+.task-picker-menu[hidden] { display: none; }
+@keyframes taskPickerIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+.task-picker-head {
+  margin: 0;
+  padding: 5px 9px 7px;
+  color: var(--text-3);
+  font-size: 10.5px;
+  letter-spacing: 0.2px;
+}
+.task-picker-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.task-picker-item:hover,
+.task-picker-item:focus-visible {
+  outline: none;
+  background: var(--brand-soft);
+}
+.task-picker-item.is-active { color: var(--brand-deep); font-weight: 600; }
+.task-picker-item.is-ended { opacity: 0.5; cursor: default; }
+.task-picker-item-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.task-picker-tag {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: var(--r-pill);
+  background: var(--brand-soft);
+  color: var(--brand-deep);
+  font-size: 10px;
+  font-weight: 500;
+}
+.task-picker-check {
+  flex: none;
+  display: inline-flex;
+  color: var(--brand);
+}
+.task-picker-check svg { width: 14px; height: 14px; }
+
+
 .hint-line {
   margin: 9px 0 0;
   font-size: 11.5px;

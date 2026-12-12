@@ -602,6 +602,9 @@ export function createFocusMode({ store, timer, bus, toast, confirm, registry, o
 
   function onKey(e) {
     if (!open || e.key !== 'Escape') return;
+    // 应用内确认框开着时，Esc 交给弹窗自己处理，别顺手退出专注模式
+    const dlgHost = document.getElementById('dialog-host');
+    if (dlgHost && !dlgHost.hidden) return;
     // 面板开着时，Esc 先收面板，而不是直接退出专注模式
     if (refs.picker && !refs.picker.hidden) {
       e.preventDefault();

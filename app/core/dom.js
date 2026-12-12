@@ -149,7 +149,7 @@ function enqueueDialog(task) {
 }
 
 /** 确认弹窗，返回 Promise<boolean> */
-export function confirmDialog({ title = '确认操作', body = '', okText = '确定', cancelText = '取消', danger = false } = {}) {
+export function confirmDialog({ title = '确认操作', body = '', okText = '确定', cancelText = '取消', danger = false, cancelPrimary = false } = {}) {
   const host = document.getElementById('dialog-host');
   if (!host) return Promise.resolve(window.confirm(body || title));
   return enqueueDialog(async () => {
@@ -176,7 +176,7 @@ export function confirmDialog({ title = '确认操作', body = '', okText = '确
 
       host.innerHTML = '';
       const okBtn = el('button', { class: 'btn ' + (danger ? 'btn-danger' : 'btn-primary'), text: okText });
-      const cancelBtn = el('button', { class: 'btn btn-ghost', text: cancelText });
+      const cancelBtn = el('button', { class: 'btn ' + (cancelPrimary ? 'btn-primary' : 'btn-ghost'), text: cancelText });
       okBtn.addEventListener('click', () => close(true));
       cancelBtn.addEventListener('click', () => close(false));
       // 不能用 { once:true }：第一次在弹窗内部按下鼠标就会把遮罩关闭能力消耗掉
@@ -190,7 +190,7 @@ export function confirmDialog({ title = '确认操作', body = '', okText = '确
       host.append(dlg);
       host.hidden = false;
       document.addEventListener('keydown', onKey);
-      setTimeout(() => okBtn.focus(), 30);
+      setTimeout(() => (cancelPrimary ? cancelBtn : okBtn).focus(), 30);
     });
   });
 }

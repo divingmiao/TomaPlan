@@ -591,6 +591,9 @@ let windowDisplayTimer = null;
 let quitting = false;
 let systemSessionEnding = false;
 let quitFlushStarted = false;
+let focusQuitPromptOpen = false;
+let focusQuitConfirmed = false;
+let rendererReady = false;
 let sessionEndResetTimer = null;
 // 硬件路径稳定计时器：连续跑满 5 分钟才清「上次崩过」的降级标记
 let accelerateOkTimer = null;
@@ -1939,6 +1942,7 @@ function setupIpc() {
   ipcMain.handle('power:keep-awake', (e, on, mode) => setKeepAwake(!!on, mode));
   // 渲染层把计时状态同步过来，退出时用来判断要不要二次确认
   ipcMain.handle('timer:status', (e, s) => {
+    rendererReady = true;
     if (s && typeof s === 'object') {
       timerStatus = {
         status: String(s.status || 'idle'),
@@ -2274,34 +2278,87 @@ app.on('toast-activated', () => {
   if (win && !win.isDestroyed()) win.focus();
 });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+
+// 专注中退出：让渲染层画应用内确认框。resolve true=仍要退出，false=继续专注，
+// null=渲染层还没就绪，退回到系统原生框，避免启动早期退出卡住。
+function askFocusQuitInApp() {
+  const wc = win && !win.isDestroyed() ? win.webContents : null;
+  if (!wc || wc.isDestroyed() || !rendererReady) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    let finished = false;
+    let timer = null;
+    const finish = (choice) => {
+      if (finished) return;
+      finished = true;
+      if (timer) clearTimeout(timer);
+      ipcMain.removeListener('app:focus-quit-choice', onChoice);
+      resolve(choice);
+    };
+    const onChoice = (event, exit) => {
+      if (event.sender !== wc) return;
+      finish(!!exit);
+    };
+    ipcMain.on('app:focus-quit-choice', onChoice);
+    timer = setTimeout(() => {
+      // 用户长时间没选：收起应用内确认框，保持专注，不把窗口挂死
+      try { if (!wc.isDestroyed()) wc.send('ff:quit-focus-close'); } catch (err) { /* 忽略 */ }
+      finish(false);
+    }, 120000);
+    try {
+      wc.send('ff:quit-focus-confirm');
+    } catch (err) {
+      log('quit prompt send fail', err.message);
+      finish(null);
+    }
+  });
+}
+
 app.on('before-quit', (e) => {
   if (quitting) return;
   writeNoiseCookieFile();
   flushNoiseCookies();
   // 系统关机 / 注销时不要弹“专注还没结束”拦住系统流程
   if (systemSessionEnding) { quitting = true; return; }
-  if (timerStatus.status === 'running' && timerStatus.kind === 'focus') {
+  if (timerStatus.status === 'running' && timerStatus.kind === 'focus' && !focusQuitConfirmed) {
+    if (focusQuitPromptOpen) { e.preventDefault(); return; }
+    e.preventDefault();
+    focusQuitPromptOpen = true;
     try {
       if (win && !win.isDestroyed()) { win.show(); win.focus(); }
-      const box = {
-        type: 'question',
-        title: '专注还没结束',
-        message: '现在退出会中断这次专注吗？',
-        detail: '退出后这次专注不会记入统计。想留下记录，可以先回到主界面结束这一轮。',
-        buttons: ['继续专注', '仍要退出'],
-        defaultId: 0,
-        cancelId: 0,
-        noLink: true,
-      };
-      const choice = win && !win.isDestroyed()
-        ? dialog.showMessageBoxSync(win, box)
-        : dialog.showMessageBoxSync(box);
-      if (choice !== 1) {
-        e.preventDefault();
+    } catch (err) { log('quit focus fail', err.message); }
+    askFocusQuitInApp().then((choice) => {
+      focusQuitPromptOpen = false;
+      if (choice === null) {
+        // 渲染层未就绪（极早期退出）：只能用系统框，保证还有确认
+        const box = {
+          type: 'question',
+          title: '专注还没结束',
+          message: '现在退出会中断这次专注吗？',
+          detail: '退出后这次专注不会记入统计。想留下记录，可以先回到主界面结束这一轮。',
+          buttons: ['继续专注', '仍要退出'],
+          defaultId: 0,
+          cancelId: 0,
+          noLink: true,
+        };
+        try {
+          const nativeChoice = win && !win.isDestroyed()
+            ? dialog.showMessageBoxSync(win, box)
+            : dialog.showMessageBoxSync(box);
+          if (nativeChoice !== 1) { log('quit cancelled, focus running'); return; }
+        } catch (err) { log('quit confirm fail', err.message); return; }
+      } else if (!choice) {
         log('quit cancelled, focus running');
         return;
       }
-    } catch (err) { log('quit confirm fail', err.message); }
+      focusQuitConfirmed = true;
+      // 兜底：若退出被别的监听器拦住，5 秒后恢复确认，下次退出仍会询问
+      setTimeout(() => { focusQuitConfirmed = false; }, 5000);
+      app.quit();
+    }, (err) => {
+      focusQuitPromptOpen = false;
+      log('quit prompt fail', err.message);
+    });
+    return;
   }
   // 设置/任务刚改完 500ms 内点退出，renderer 的防抖保存还没落盘；
   // 直接让 app.quit 走完会销毁窗口，最后一次修改就丢了。先等 store.flushNow()
