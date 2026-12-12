@@ -332,6 +332,24 @@ html.is-focus-mode body {
   white-space: nowrap;
   font-weight: 600;
 }
+
+/* 草地晨光 / 草塘暖阳的底色偏绿，左上角任务和状态信息改用白字，压一层深色柔光保证可读。 */
+.focus-mode[data-scene="meadow"] .fm-task,
+.focus-mode[data-scene="pond"] .fm-task,
+.focus-mode[data-scene="meadow"] .fm-tag,
+.focus-mode[data-scene="pond"] .fm-tag {
+  color: #fff;
+  text-shadow: 0 1px 10px rgba(22, 46, 28, 0.38), 0 1px 2px rgba(18, 38, 24, 0.26);
+}
+.focus-mode[data-scene="meadow"] .fm-task-label,
+.focus-mode[data-scene="pond"] .fm-task-label {
+  color: rgba(255, 255, 255, 0.94);
+}
+.focus-mode[data-scene="meadow"] .fm-tag-min,
+.focus-mode[data-scene="pond"] .fm-tag-min {
+  border-left-color: rgba(255, 255, 255, 0.34);
+}
+
 .fm-top-acts {
   flex: none;
   display: flex;
