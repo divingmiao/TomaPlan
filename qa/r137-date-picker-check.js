@@ -56,6 +56,10 @@
     ];
     seed.sessions = [];
     seed.deadlines = [];
+    // 2.5.41 起过期任务归档到「未完成」；这条例子的安排日在 3 天前，先把视图切到未完成
+    if (!seed.settings.ui) seed.settings.ui = {};
+    seed.settings.ui.taskFilter = 'pending';
+    seed.settings.ui.taskTag = '全部';
     store.replace(seed, 'qa-r137-date-ui');
 
     // 1) 任务页：添加任务的日期框包装、尺寸、程序改值
@@ -133,6 +137,8 @@
     check('outside-closes', panel().hidden === true);
 
     // 5) 任务编辑弹窗：Esc 只收日历，不关弹窗；选日期不保存也能正常回写
+    document.querySelector('[data-ref="filter"] [data-f="pending"]').click();
+    await sleep(320);
     const row = document.querySelector('.task-row[data-id="qa_date_task"]');
     const editBtn = row && row.querySelector('[data-act="edit"]');
     check('task-edit-entry', !!editBtn);

@@ -134,6 +134,8 @@ export function defaultData() {
         statsTaskFilter: '',
         taskPlanRange: 'all',
         taskDoneRange: 'all',
+        // 已完成按月折叠：{ '2026-12': true/false }，缺省只展开当前月
+        taskDoneMonthOpen: {},
         catalogSeason: 'all',
         notesOnlyPinned: false,
         // 小森林花园装饰：记住上次看的是花草花园还是树木花园
@@ -332,7 +334,7 @@ function normalizeSettings(raw) {
         }
         return out;
       })(),
-      taskFilter: ['doing', 'done', 'all'].includes(u.taskFilter) ? u.taskFilter : base.ui.taskFilter,
+      taskFilter: ['doing', 'pending', 'done', 'all'].includes(u.taskFilter) ? u.taskFilter : base.ui.taskFilter,
       taskTag: str(u.taskTag, 12) || base.ui.taskTag,
       weeklyOffset: (() => {
         const n = Math.round(Number(u.weeklyOffset));
@@ -361,7 +363,19 @@ function normalizeSettings(raw) {
       statsTagFilter: str(u.statsTagFilter, 12),
       statsTaskFilter: str(u.statsTaskFilter, 120),
       taskPlanRange: ['all', 'week'].includes(u.taskPlanRange) ? u.taskPlanRange : base.ui.taskPlanRange,
-      taskDoneRange: ['all', 'today', '7', '30'].includes(u.taskDoneRange) ? u.taskDoneRange : base.ui.taskDoneRange,
+      taskDoneRange: ['all', 'today', '7', 'month', '30'].includes(u.taskDoneRange) ? u.taskDoneRange : base.ui.taskDoneRange,
+      taskDoneMonthOpen: (() => {
+        const raw = u.taskDoneMonthOpen && typeof u.taskDoneMonthOpen === 'object' && !Array.isArray(u.taskDoneMonthOpen)
+          ? u.taskDoneMonthOpen : {};
+        const out = {};
+        for (const [key, value] of Object.entries(raw)) {
+          const month = str(key, 8);
+          if (month !== 'unknown' && !/^\d{4}-\d{2}$/.test(month)) continue;
+          out[month] = !!value;
+          if (Object.keys(out).length >= 120) break;
+        }
+        return out;
+      })(),
       catalogSeason: ['all', 'spring', 'summer', 'autumn', 'winter', 'special'].includes(u.catalogSeason) ? u.catalogSeason : base.ui.catalogSeason,
       notesOnlyPinned: bool(u.notesOnlyPinned, base.ui.notesOnlyPinned),
       gardenTab: Object.prototype.hasOwnProperty.call(GARDEN_KINDS, u.gardenTab) ? u.gardenTab : base.ui.gardenTab,

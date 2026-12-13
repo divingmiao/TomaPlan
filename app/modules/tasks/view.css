@@ -220,6 +220,41 @@
 .task-group-head:first-child { margin-top: 2px; padding-top: 0; border-top: 0; }
 .task-group-label { font-size: 11.5px; font-weight: 600; letter-spacing: 0.2px; }
 .task-group-count { font-size: 10.5px; }
+
+/* 已完成按月份折叠：月份是大分组，日期是展开后的小分组 */
+.task-month { margin-top: 8px; border-top: 1px solid var(--line); }
+.task-month-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 9px 10px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.task-month-head:disabled { cursor: default; }
+.task-month-head:hover:not(:disabled) .task-month-label { color: var(--brand-deep); }
+.task-month-caret {
+  width: 0;
+  height: 0;
+  flex: 0 0 auto;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid var(--text-3);
+  transition: transform 0.16s ease;
+}
+.task-month-head.is-open .task-month-caret { transform: rotate(180deg); }
+.task-month-label { font-size: 12px; font-weight: 600; letter-spacing: 0.2px; color: var(--text-2); }
+.task-month-count { font-size: 10.5px; color: var(--text-3); }
+.task-month-toggle { margin-left: auto; font-size: 10.5px; color: var(--text-3); }
+.task-month-body[hidden] { display: none; }
+.task-month-body .task-group-head:first-child { margin-top: 2px; padding-top: 0; border-top: 0; }
+.task-month + .task-month { margin-top: 6px; }
 .task-plan-head[data-plan-group="tomorrow"] .task-group-label { color: var(--brand-deep); }
 .task-plan-head[data-plan-group^="overdue"] .task-group-label { color: #b04a46; }
 .task-plan-date { color: var(--brand-deep); }

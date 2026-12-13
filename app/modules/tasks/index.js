@@ -66,12 +66,26 @@ function planGroupLabel(key) {
   return '今天';
 }
 
-function planGroupRank(key) {
+function planGroupRank(key, archived = false) {
   if (key === 'today') return 0;
   if (key === 'tomorrow') return 1;
-  if (key.startsWith('overdue:')) return dayDiff(dateKey(), key.slice(8));
+  // 进行中只排未来；未完成归档把最近过期的放前面，越久越靠下。
+  if (key.startsWith('overdue:')) {
+    const diff = dayDiff(dateKey(), key.slice(8));
+    return archived ? -diff : diff;
+  }
   if (key.startsWith('date:')) return dayDiff(dateKey(), key.slice(5));
   return 0;
+}
+
+/** 过了安排日期的未完成任务：日期粒度，零点后自动进入「未完成」。 */
+function isOverdueTask(task) {
+  return !!task && !task.done && planDateOf(task) < dateKey();
+}
+
+/** 进行中：未完成，而且安排在今天或未来。 */
+function isDoingTask(task) {
+  return !!task && !task.done && !isOverdueTask(task);
 }
 
 function pruneCandidateCount(data) {
@@ -140,12 +154,14 @@ export default {
 
   mount(root, ctx) {
     let filter = ctx.ui.get('taskFilter', 'doing');
-    if (!['doing', 'done', 'all'].includes(filter)) filter = 'doing';
+    if (!['doing', 'pending', 'done', 'all'].includes(filter)) filter = 'doing';
     let query = '';
     let planRange = ctx.ui.get('taskPlanRange', 'all');
     if (!['all', 'week'].includes(planRange)) planRange = 'all';
     let doneRange = ctx.ui.get('taskDoneRange', 'all');
-    if (!['all', 'today', '7', '30'].includes(doneRange)) doneRange = 'all';
+    if (!['all', 'today', '7', 'month', '30'].includes(doneRange)) doneRange = 'all';
+    let doneMonthOpen = ctx.ui.get('taskDoneMonthOpen', {});
+    if (!doneMonthOpen || typeof doneMonthOpen !== 'object' || Array.isArray(doneMonthOpen)) doneMonthOpen = {};
     let editingTemplateId = null;
     activeTag = ctx.ui.get('taskTag', '全部');
 
@@ -204,6 +220,7 @@ export default {
             el('div', { class: 'add-row-2' }, [
               el('div', { class: 'seg', 'data-ref': 'filter' }, [
                 el('button', { dataset: { f: 'doing' }, text: '进行中' }),
+                el('button', { dataset: { f: 'pending' }, text: '未完成' }),
                 el('button', { dataset: { f: 'done' }, text: '已完成' }),
                 el('button', { dataset: { f: 'all' }, text: '全部' }),
               ]),
@@ -249,6 +266,7 @@ export default {
                 el('option', { value: 'all', text: '全部时间' }),
                 el('option', { value: 'today', text: '今天' }),
                 el('option', { value: '7', text: '近 7 天' }),
+                el('option', { value: 'month', text: '本月' }),
                 el('option', { value: '30', text: '近 30 天' }),
               ]),
               el('button', { class: 'btn btn-ghost btn-xs archive-undo', 'data-ref': 'doneUndo', text: '批量撤销完成' }),
@@ -570,7 +588,7 @@ export default {
     });
 
     refs.doneRange.addEventListener('change', () => {
-      doneRange = ['all', 'today', '7', '30'].includes(refs.doneRange.value) ? refs.doneRange.value : 'all';
+      doneRange = ['all', 'today', '7', 'month', '30'].includes(refs.doneRange.value) ? refs.doneRange.value : 'all';
       ctx.ui.set({ taskDoneRange: doneRange });
     });
     refs.doneUndo.addEventListener('click', () => { batchUndoDone(); });
@@ -911,13 +929,18 @@ export default {
       const d = new Date();
       d.setHours(0, 0, 0, 0);
       if (doneRange === 'today') return d.getTime();
+      if (doneRange === 'month') {
+        d.setDate(1);
+        return d.getTime();
+      }
       const days = doneRange === '7' ? 7 : 30;
       return d.getTime() - (days - 1) * 86400000;
     }
 
     function visibleTasks(data) {
       let tasks = tasksOf(data).slice();
-      if (filter === 'doing') tasks = tasks.filter(t => !t.done);
+      if (filter === 'doing') tasks = tasks.filter(isDoingTask);
+      if (filter === 'pending') tasks = tasks.filter(isOverdueTask);
       if (filter === 'done') tasks = tasks.filter(t => t.done);
       if (filter === 'done' && doneRange !== 'all') {
         const start = doneRangeStart();
@@ -976,6 +999,61 @@ export default {
       ]);
     }
 
+    /** 已完成按月归档：当前月默认展开，旧月份默认折叠。 */
+    function doneMonthKey(task) {
+      const key = doneGroupKey(task);
+      return key === 'unknown' ? 'unknown' : key.slice(0, 7);
+    }
+
+    function doneMonthLabel(key) {
+      if (key === 'unknown') return '更早完成 · 未记录时间';
+      const parts = key.split('-');
+      return parts[0] + ' 年 ' + Number(parts[1]) + ' 月';
+    }
+
+    function doneMonthIsOpen(key) {
+      if (query || doneRange !== 'all') return true;
+      if (Object.prototype.hasOwnProperty.call(doneMonthOpen, key)) return !!doneMonthOpen[key];
+      return key === dateKey().slice(0, 7);
+    }
+
+    function doneMonthHead(key, count, open) {
+      const forceOpen = !!query || doneRange !== 'all';
+      return el('button', {
+        class: 'task-month-head' + (open ? ' is-open' : ''),
+        dataset: { act: 'month', month: key },
+        disabled: forceOpen,
+        'aria-expanded': open ? 'true' : 'false',
+        title: query ? '搜索时自动展开全部月份' : (forceOpen ? '按完成时间筛选时自动展开' : (open ? '收起这个月' : '展开这个月')),
+      }, [
+        el('span', { class: 'task-month-caret', 'aria-hidden': 'true' }),
+        el('span', { class: 'task-month-label', text: doneMonthLabel(key) }),
+        el('span', { class: 'task-month-count', text: count + ' 个' }),
+        el('span', { class: 'task-month-toggle', text: forceOpen ? '自动展开' : (open ? '收起' : '展开') }),
+      ]);
+    }
+
+    function doneMonthSection(key, monthTasks, data, planWindow) {
+      const open = doneMonthIsOpen(key);
+      const body = el('div', { class: 'task-month-body', hidden: !open });
+      if (open) {
+        const days = new Map();
+        for (const t of monthTasks) {
+          const day = doneGroupKey(t);
+          if (!days.has(day)) days.set(day, []);
+          days.get(day).push(t);
+        }
+        for (const [day, dayTasks] of days) {
+          body.append(doneGroupHead(day, dayTasks.length));
+          for (const t of dayTasks) body.append(taskRow(t, data, planWindow));
+        }
+      }
+      return el('div', { class: 'task-month', dataset: { month: key } }, [
+        doneMonthHead(key, monthTasks.length, open),
+        body,
+      ]);
+    }
+
     function planGroupHead(key, count) {
       return el('div', { class: 'task-group-head task-plan-head', dataset: { planGroup: key } }, [
         el('span', { class: 'task-group-label', text: planGroupLabel(key) }),
@@ -989,7 +1067,7 @@ export default {
       if (!targets.length) { toast('当前范围没有已完成任务'); return; }
       const ok = await ctx.confirm({
         title: '撤销 ' + targets.length + ' 条完成记录？',
-        body: '这些任务会回到进行中，完成时间清空。\n专注记录、统计和小森林不会受影响。',
+        body: '这些任务会回到任务列表，完成时间清空。\n原定日期已过的会进入「未完成」，今天和未来的回到「进行中」。\n专注记录、统计和小森林不会受影响。',
         okText: '撤销完成',
         danger: true,
       });
@@ -1001,6 +1079,36 @@ export default {
         }
       });
       toast('已撤销 ' + targets.length + ' 条完成记录');
+    }
+
+    function appendPlanGroups(target, groupTasks, archived, planWindow) {
+      if (!groupTasks.length) return;
+      const groups = new Map();
+      for (const t of groupTasks) {
+        const key = planGroupKey(t);
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(t);
+      }
+      const entries = [...groups.entries()]
+        .sort((a, b) => planGroupRank(a[0], archived) - planGroupRank(b[0], archived));
+      for (const [key, items] of entries) {
+        target.append(planGroupHead(key, items.length));
+        for (const t of items) target.append(taskRow(t, ctx.data, planWindow));
+      }
+    }
+
+    /** 已完成：先按完成月份折叠，再在展开的月份里按完成日期分组。 */
+    function appendDoneArchive(target, doneTasks, planWindow) {
+      if (!doneTasks.length) return;
+      const months = new Map();
+      for (const t of doneTasks) {
+        const key = doneMonthKey(t);
+        if (!months.has(key)) months.set(key, []);
+        months.get(key).push(t);
+      }
+      for (const [key, items] of months) {
+        target.append(doneMonthSection(key, items, ctx.data, planWindow));
+      }
     }
 
     function render() {
@@ -1015,7 +1123,13 @@ export default {
       const planWindow = currentPlanWindow();
 
       const tasks = visibleTasks(data);
-      const doneToday = tasksOf(data).filter(t => t.done && t.doneAt && dateKey(t.doneAt) === dateKey()).length;
+      const allTasks = tasksOf(data);
+      const doneToday = allTasks.filter(t => t.done && t.doneAt && dateKey(t.doneAt) === dateKey()).length;
+      const doingCount = allTasks.filter(isDoingTask).length;
+      const pendingCount = allTasks.filter(isOverdueTask).length;
+      const doneCount = allTasks.filter(t => t.done).length;
+      const tomorrowKey = dateKey(addDays(Date.now(), 1));
+      const tomorrowCount = allTasks.filter(t => isDoingTask(t) && planDateOf(t) === tomorrowKey).length;
       const archived = tasks.filter(t => t.done);
 
       if (refs.archiveBar) refs.archiveBar.hidden = filter !== 'done';
@@ -1040,9 +1154,12 @@ export default {
           if (filter === 'done') {
             emptyTitle = '这个标签下还没有完成的任务';
             emptyDesc = '完成一个就会出现在这里' + (timeScoped ? '，或放宽完成时间范围' : '');
+          } else if (filter === 'pending') {
+            emptyTitle = '这个标签下没有未完成的任务';
+            emptyDesc = '过了安排日期还没做完的任务会归档到这里';
           } else if (filter === 'doing') {
             emptyTitle = '这个标签下没有进行中的任务';
-            emptyDesc = '切到「全部」或换一个标签看看，已完成的任务在「已完成」里';
+            emptyDesc = '过期的任务在「未完成」里，完成的任务在「已完成」里';
           } else {
             emptyTitle = '这个标签下还没有任务';
             emptyDesc = '在上面添加一条，或切到「全部」看看其它任务';
@@ -1050,13 +1167,22 @@ export default {
         } else if (timeScoped) {
           emptyTitle = '这个时间范围没有完成的任务';
           emptyDesc = '切换到「全部时间」看看更早的完成记录';
-        } else {
-          emptyTitle = filter === 'done' ? '还没有完成的任务'
-            : (filter === 'doing' && doneToday ? '今天的任务都完成了' : '还没有任务');
-          emptyDesc = filter === 'done' ? '完成一个就会出现在这里'
-            : (filter === 'doing' && doneToday
+        } else if (filter === 'pending') {
+          emptyTitle = '未完成列表是空的';
+          emptyDesc = '安排日期过了还没做完的任务会自动归档到这里；今天和未来的任务留在「进行中」';
+        } else if (filter === 'doing') {
+          emptyTitle = pendingCount ? '进行中没有任务' : (doneToday ? '今天的任务都完成了' : '还没有任务');
+          emptyDesc = pendingCount
+            ? '有 ' + pendingCount + ' 个过期任务已归档到「未完成」，可以切过去补做或删除'
+            : (doneToday
               ? '今天已完成 ' + doneToday + ' 个；重复任务可在上方撤销勾选，切到「已完成」也能撤销'
               : '在上面输入框写一件要做的小事，回车即可添加；想提前安排就点「为明天安排」或选日期');
+        } else if (filter === 'done') {
+          emptyTitle = '还没有完成的任务';
+          emptyDesc = '完成一个就会出现在这里，并按月份自动归档';
+        } else {
+          emptyTitle = '还没有任务';
+          emptyDesc = '在上面输入框写一件要做的小事，回车即可添加';
         }
         refs.list.append(el('div', { class: 'empty' }, [
           el('span', { html: icon('tasks') }),
@@ -1064,42 +1190,24 @@ export default {
           el('span', { text: emptyDesc }),
         ]));
       } else {
-        const doingTasks = tasks.filter(t => !t.done);
-        const doneTasks = tasks.filter(t => t.done);
-        const planGroups = new Map();
-        for (const t of doingTasks) {
-          const key = planGroupKey(t);
-          if (!planGroups.has(key)) planGroups.set(key, []);
-          planGroups.get(key).push(t);
-        }
-        const planEntries = [...planGroups.entries()]
-          .sort((a, b) => planGroupRank(a[0]) - planGroupRank(b[0]));
-        for (const [key, groupTasks] of planEntries) {
-          refs.list.append(planGroupHead(key, groupTasks.length));
-          for (const t of groupTasks) refs.list.append(taskRow(t, data, planWindow));
-        }
-        let lastGroup = '';
-        for (const t of doneTasks) {
-          const key = doneGroupKey(t);
-          if (key !== lastGroup) {
-            refs.list.append(doneGroupHead(key, doneTasks.filter(x => doneGroupKey(x) === key).length));
-            lastGroup = key;
-          }
-          refs.list.append(taskRow(t, data, planWindow));
-        }
+        appendPlanGroups(refs.list, tasks.filter(isDoingTask), false, planWindow);
+        appendPlanGroups(refs.list, tasks.filter(isOverdueTask), true, planWindow);
+        appendDoneArchive(refs.list, tasks.filter(t => t.done), planWindow);
       }
 
-      const doingCount = tasksOf(data).filter(t => !t.done).length;
-      const doneCount = tasksOf(data).filter(t => t.done).length;
-      const tomorrowKey = dateKey(addDays(Date.now(), 1));
-      const tomorrowCount = tasksOf(data).filter(t => !t.done && planDateOf(t) === tomorrowKey).length;
       refs.summary.textContent = filter === 'done'
-        ? '已完成 ' + doneCount + ' 个 · 按完成时间归档'
+        ? '已完成 ' + doneCount + ' 个 · 按完成月份归档'
           + (query ? ' · 匹配 ' + tasks.length : '')
-        : '进行中 ' + doingCount + ' 个 · 明天 ' + tomorrowCount + ' 个'
-          + ' · 今日完成 ' + doneToday + ' 个'
-          + (doneCount ? ' · 历史完成 ' + doneCount : '')
-          + (query ? ' · 匹配 ' + tasks.length : '');
+        : filter === 'pending'
+          ? '未完成 ' + pendingCount + ' 个 · 按原定日期归档'
+            + (query ? ' · 匹配 ' + tasks.length : '')
+          : filter === 'all'
+            ? '共 ' + allTasks.length + ' 个 · 进行中 ' + doingCount
+              + ' · 未完成 ' + pendingCount + ' · 已完成 ' + doneCount
+              + (query ? ' · 匹配 ' + tasks.length : '')
+            : '进行中 ' + doingCount + ' 个 · 明天 ' + tomorrowCount + ' 个'
+              + ' · 未完成 ' + pendingCount + ' 个 · 今日完成 ' + doneToday + ' 个'
+              + (query ? ' · 匹配 ' + tasks.length : '');
 
       renderSide(data, doneToday);
     }
@@ -1236,13 +1344,24 @@ export default {
 
     // ---------- 列表操作 ----------
     onClick(refs.list, '[data-act]', async (e, btn) => {
+      const act = btn.dataset.act;
+
+      // 已完成月份折叠：搜索时强制展开，避免结果被旧月份藏住
+      if (act === 'month') {
+        if (query) return;
+        const key = btn.dataset.month;
+        if (!key) return;
+        doneMonthOpen[key] = !doneMonthIsOpen(key);
+        ctx.ui.set({ taskDoneMonthOpen: doneMonthOpen });
+        return;
+      }
+
       const row = btn.closest('.task-row');
       if (!row) return;
       const id = row.dataset.id;
       const data = ctx.data;
       const task = tasksOf(data).find(t => t.id === id);
       if (!task) return;
-      const act = btn.dataset.act;
 
       if (act === 'toggle') {
         let nowDone = !!task.done;
@@ -1253,11 +1372,14 @@ export default {
           t.doneAt = t.done ? Date.now() : null;
           nowDone = t.done;
         });
+        const goesPending = !nowDone && planDateOf(task) < dateKey();
         if (task.templateId) {
           toast(nowDone
             ? '「' + task.title + '」今天已完成，可在重复任务里撤销'
-            : '已撤销完成，「' + task.title + '」回到进行中',
+            : '已撤销完成，「' + task.title + '」回到' + (goesPending ? '「未完成」' : '进行中'),
           2600);
+        } else if (!nowDone) {
+          toast('已撤销完成，「' + task.title + '」回到' + (goesPending ? '「未完成」' : '进行中'), 2200);
         }
         return;
       }

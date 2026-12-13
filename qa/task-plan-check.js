@@ -43,11 +43,26 @@
     };
     const before = groupLabels();
     out.beforeGroups = before;
-    out.oldTaskGroup = planGroupOf('qa-noplan');
     out.todayTaskGroup = planGroupOf('qa-today');
     out.oldTaskPresent = !!document.querySelector('.task-row[data-id="qa-noplan"]');
+    out.oldOverduePresent = !!document.querySelector('.task-row[data-id="qa-overdue"]');
+    out.doingSummary = (document.querySelector('[data-ref="summary"]') || {}).textContent || '';
     out.planButton = !!document.querySelector('[data-ref="planTomorrow"]');
     out.planButtonText = (document.querySelector('[data-ref="planTomorrow"]') || {}).textContent || '';
+
+    // 未完成归档：过期任务只在「未完成」出现，且按最近过期优先
+    const pending = document.querySelector('[data-f="pending"]');
+    if (!pending) throw new Error('任务页缺少未完成筛选');
+    pending.click();
+    await sleep(300);
+    out.pendingGroups = groupLabels();
+    out.oldTaskGroup = planGroupOf('qa-noplan');
+    out.overdueTaskGroup = planGroupOf('qa-overdue');
+    out.pendingSummary = (document.querySelector('[data-ref="summary"]') || {}).textContent || '';
+    out.pendingHasToday = !!document.querySelector('.task-row[data-id="qa-today"]');
+    out.pendingHasDone = !!document.querySelector('.task-row.is-done');
+    doing.click();
+    await sleep(250);
 
     const title = document.querySelector('[data-ref="title"]');
     const add = document.querySelector('[data-ref="add"]');
@@ -112,8 +127,12 @@
 
     const fd = new Date(now + 2 * 86400000);
     const futureLabel = (fd.getMonth() + 1) + ' 月 ' + fd.getDate() + ' 日';
-    out.ok = out.oldTaskPresent && out.planButton && out.planButtonText.indexOf('为明天安排') >= 0
-      && out.oldTaskGroup.indexOf('overdue:') === 0 && out.todayTaskGroup === 'today'
+    out.ok = out.planButton && out.planButtonText.indexOf('为明天安排') >= 0
+      && out.todayTaskGroup === 'today'
+      && !out.oldTaskPresent && !out.oldOverduePresent && !out.todayOldRow
+      && out.oldTaskGroup.indexOf('overdue:') === 0 && out.overdueTaskGroup === 'overdue:' + yesterday
+      && out.pendingGroups.length >= 2
+      && out.pendingSummary.indexOf('未完成') === 0 && !out.pendingHasToday && !out.pendingHasDone
       && out.tomorrowButton.value === tomorrow && out.tomorrowButton.active
       && out.addedTomorrow && out.addedTomorrow.planDate === tomorrow
       && out.addedFuture && out.addedFuture.planDate === future
