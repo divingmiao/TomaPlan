@@ -40,6 +40,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\qa\run-smoke.ps1
 
 当前 `qa` 根目录保留全部现行脚本，`_archive` 131 个文件。最近一次完整冒烟 14/14 测试全过，约 169.2 秒；用户本机有真实专注在计时时，外部存档 SHA-256 闸门会因应用每 15 秒自动补存而 exit 2，此时需先确认变化仅来自计时字段，不能当作 QA 写入了真实存档。
 
+2026-12-15 专项（2.5.43 正计时口径 + 热力图线性化）：新增 `r140-countup-labels-check.js` **19/19** —— 正计时时间轴块徽标写「正计时」且不带 `is-partial`、`::after` 角标为「正计时」、「暂停 7 分钟」仍保留、番茄中途块仍标「未完成」、完成块不出徽标、tooltip 含「正计时（不限时长…）」、今天记录四分支标记、统计页 `kpiRate=50`/`kpiCount=1`、总时长仍含正计时。`stats-r59-heat-check.js` 按线性口径重写 **7/7**（0/1/60/96/192/240/288/384/480/720 分钟：0 分钟中性底、1 分钟最浅绿、240 分钟正好落在色阶中点 `rgb(108,183,124)`、8 小时 ≈ `rgb(32,86,53)`）。两个旧脚本修掉过期交互：`r69-timeline-focus-check` 与 `calendar-timeline-check` 仍按「单击编辑」写，时间轴早已是双击，改为派发 `dblclick` 后分别 **24/24**、**21/21**。`stats-dist-range-check`（依赖 2.5.24 重构前的卡片级范围按钮，`.dist-card .seg` 已不存在）、`weekly-range-check`（依赖独立周报页，现挂在统计页底部且 `registry.activate('weekly')` 不再生效）移入 `quarantine`；`r140` 登记进 `special`。全量冒烟 **14/14，189.5 秒**，真实存档未改动。视觉 `r140-timeline-blocks.png`、`r140-timeline-dark.png`、`r140-todaylog.png`、`r140-stats.png`。
+
 2026-12-11 专项（2.5.34 待办紫点 + 时间轴交互审计）：`r95-calendar-note-ux-check.js` 扩到 **37/37**，新增「键盘 Enter 打开便签编辑」「Esc 关闭」「双击待办勾选圈不弹编辑器」「编辑器标题里的空格不被抢键」等；`r94-calendar-todo-check` 26/26、`r92-semantics-check` 17/17、全量冒烟 14/14（170.3 秒）。视觉 `r97-calendar-purple-light.png`、`r97-calendar-purple-dark.png`（月历格子与左侧导航的紫色待办点）。
 
 2026-12-11 专项（2.5.33 双击编辑 + 待办调色 + 字号 + 现在线）：`r95-calendar-note-ux-check.js` 扩到 **33/33**，新增「单击便签不弹编辑器」「双击已有待办打开『修改这条待办』」「选玫瑰色保存后存档 `color='rose'` 且卡片带 `tone-rose`」「切换页面重绘 3 次后 `.tl-now` 仍只有 1 条（附带 `now-line-single`）」。`r94-calendar-todo-check` 26/26、`r92-semantics-check` 17/17、全量冒烟 14/14。视觉 `r96-timeline-color-light.png`、`r96-timeline-color-dark.png`、`r96-todo-editor-light.png`（六色待办 + 编辑浮层颜色行）。

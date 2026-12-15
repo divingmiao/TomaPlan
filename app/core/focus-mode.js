@@ -370,10 +370,13 @@ export function createFocusMode({ store, timer, bus, toast, confirm, registry, o
         return;
       }
       const mins = Math.floor(s.elapsedMs / 60000);
+      const isCountup = s.mode === 'countup';
       const ok = await confirm({
-        title: '结束这一轮？',
+        title: isCountup ? '结束这次正计时？' : '结束这一轮？',
         body: mins >= 1
-          ? '已专注 ' + mins + ' 分钟，会按实际时长记入统计（不满 1 分钟才不算），只是不算完成一个番茄。'
+          ? (isCountup
+            ? '已正计时 ' + mins + ' 分钟，会按实际时长记一条「正计时」记录（不满 1 分钟才不算），不占番茄个数。'
+            : '已专注 ' + mins + ' 分钟，会按实际时长记入统计（不满 1 分钟才不算），只是不算完成一个番茄。')
           : '还没到 1 分钟，结束不会留下记录。',
         okText: mins >= 1 ? '结束并记录' : '结束',
         danger: true,

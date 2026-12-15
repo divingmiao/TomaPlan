@@ -203,6 +203,7 @@ export function weekReport(data, offsetWeeks = 0) {
   let minutes = 0;
   let pomodoros = 0;
   let aborted = 0;
+  let countup = 0;
   const taskMap = new Map();
   const tagMap = new Map();
 
@@ -213,7 +214,9 @@ export function weekReport(data, offsetWeeks = 0) {
     const day = dayOf.get(k);
     minutes += s.min;
     day.min += s.min;
-    if (s.completed) { pomodoros++; day.pomodoros++; } else { aborted++; }
+    if (s.completed) { pomodoros++; day.pomodoros++; }
+    else if (s.mode === 'countup') countup++;
+    else aborted++;
 
     const task = s.taskId ? taskById.get(s.taskId) : null;
     const title = s.taskTitle || (task && task.title) || '未指定任务';
@@ -264,6 +267,7 @@ export function weekReport(data, offsetWeeks = 0) {
     minutes,
     pomodoros,
     aborted,
+    countup,
     activeDays,
     avgMin,
     bestDay: { key: best.key, min: best.min, label: best.label },
@@ -304,6 +308,7 @@ export function rangeReport(data, startKey, endKey, meta = {}) {
   let minutes = 0;
   let pomodoros = 0;
   let aborted = 0;
+  let countup = 0;
   const taskMap = new Map();
   const tagMap = new Map();
 
@@ -314,7 +319,9 @@ export function rangeReport(data, startKey, endKey, meta = {}) {
     const day = dayOf.get(k);
     minutes += s.min;
     day.min += s.min;
-    if (s.completed) { pomodoros++; day.pomodoros++; } else { aborted++; }
+    if (s.completed) { pomodoros++; day.pomodoros++; }
+    else if (s.mode === 'countup') countup++;
+    else aborted++;
 
     const task = s.taskId ? taskById.get(s.taskId) : null;
     const title = s.taskTitle || (task && task.title) || '未指定任务';
@@ -366,6 +373,7 @@ export function rangeReport(data, startKey, endKey, meta = {}) {
     minutes,
     pomodoros,
     aborted,
+    countup,
     activeDays,
     avgMin,
     bestDay: { key: best.key, min: best.min, label: best.label },
@@ -416,13 +424,14 @@ export function weekDelta(data) {
  * 五档以 2 / 3 / 4 / 6 小时为起点：不足 2 小时也归入最浅的有记录档，
  * 之后每到下一档起点就加深一级，6 小时及以上为最深色。
  */
+/**
+ * 热力档位：与统计页色阶同一口径 —— 0 分钟为空，8 小时满格，中间按分钟线性分五档。
+ * 一档 96 分钟（1.6 小时），日历格子上的 lv1–lv5 就是这条线性轴。
+ */
 export function heatLevel(minutes) {
   if (!minutes) return 0;
-  if (minutes < 120) return 1; // 2 小时以下
-  if (minutes < 180) return 2; // 2–3 小时
-  if (minutes < 240) return 3; // 3–4 小时
-  if (minutes < 360) return 4; // 4–6 小时
-  return 5;                    // 6 小时及以上
+  const p = Math.min(0.99, minutes / 480);
+  return Math.min(5, 1 + Math.floor(p * 5));
 }
 
 /**

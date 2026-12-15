@@ -89,9 +89,9 @@
     const inferredLabel = inferred && inferred.querySelector('.tl-pause-label');
     check('inferred-label', !!inferredLabel && inferredLabel.textContent.includes('50 分钟'), inferredLabel && inferredLabel.textContent);
 
-    // 点专注块：只能写心得，没有删除按钮
+    // 点专注块：只能写心得，没有删除按钮（时间轴改成双击才编辑）
     if (paused) {
-      paused.click();
+      paused.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
       await sleep(280);
       const editor = document.querySelector('.tl-editor:not([hidden])');
       const memo = editor && editor.querySelector('.tl-focus-memo');
@@ -117,8 +117,8 @@
     // 便签仍然保留删除能力
     const note = document.querySelector('.tl-block.tl-note');
     if (note) {
-      note.click();
-      await sleep(220);
+      note.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+      await sleep(260);
       const ed = document.querySelector('.tl-editor:not([hidden])');
       check('note-still-deletable', !!ed && !!ed.querySelector('.btn-danger'), ed && ed.textContent);
       const close = ed && ed.querySelector('.tl-editor-close');

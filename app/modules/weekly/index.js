@@ -67,6 +67,7 @@ export function reportText(report, diaryEntries = []) {
     const lines = diaryEntries.slice(0, 5).map(d => (d.mood ? d.mood + ' ' : '') + md(d.key) + '：' + d.note).filter(x => x.includes('：') && x.split('：')[1]);
     if (lines.length) parts.push('每日一句：\n' + lines.join('\n'));
   }
+  if (report.countup) parts.push('另有 ' + report.countup + ' 段正计时（不限时长，按实际时长计入）。');
   if (report.aborted) parts.push('另有 ' + report.aborted + ' 段专注中途停下（已计入时长）。');
   return parts.join('\n');
 }
@@ -254,7 +255,8 @@ export function drawShareCard(report, opts = {}) {
   const numW = ctx.measureText(hourStr).width;
   txt(ctx, '小时', LEFT + numW + 14, 407, { size: 27, weight: 600, color: INK2 });
   txt(ctx, '完成 ' + report.pomodoros + ' 个番茄', LEFT, 456, { size: 20, color: INK2 });
-  if (report.aborted) txt(ctx, '中途停下 ' + report.aborted + ' 段', LEFT + 186, 456, { size: 20, color: INK3 });
+  if (report.countup) txt(ctx, '正计时 ' + report.countup + ' 段', LEFT + 186, 456, { size: 20, color: INK3 });
+  else if (report.aborted) txt(ctx, '中途停下 ' + report.aborted + ' 段', LEFT + 186, 456, { size: 20, color: INK3 });
   if (showPlants) {
     const plantHead = report.rangeLabel ? '这段时间种下' : (report.offsetWeeks === 0 ? '这周种下' : '那周种下');
     const totalText = report.plantExact
@@ -805,7 +807,11 @@ export default {
         const d = new Date(s.start);
         const task = s.taskId ? taskById.get(s.taskId) : null;
         const title = (task && task.title) || s.taskTitle || '未指定任务';
-        refs.last.append(el('div', { class: 'wk-last-row' + (s.completed ? '' : ' is-partial'), title: title }, [
+        // 正计时按完整一段显示，不套「中途」的橙色底
+        refs.last.append(el('div', {
+          class: 'wk-last-row' + (s.completed || s.mode === 'countup' ? '' : ' is-partial'),
+          title: title,
+        }, [
           el('span', { class: 'wk-last-day', text: '周' + DOW[d.getDay()] }),
           el('span', { class: 'wk-last-time num', text: fmtTime(s.start) }),
           el('span', { class: 'wk-last-name', text: title }),
@@ -845,7 +851,11 @@ export default {
               el('strong', { class: 'num', text: String(report.pomodoros) }),
               el('span', { text: ' 个番茄' }),
             ]),
-            el('div', { class: 'wk-sub', text: report.aborted ? '中途停下 ' + report.aborted + ' 段（已计入时长）' : '没有中途停下' }),
+            el('div', {
+              class: 'wk-sub',
+              text: (report.countup ? '正计时 ' + report.countup + ' 段 · ' : '')
+                + (report.aborted ? '中途停下 ' + report.aborted + ' 段（已计入时长）' : '没有中途停下'),
+            }),
           ]),
         ]),
         el('div', { class: 'wk-metrics' }, [

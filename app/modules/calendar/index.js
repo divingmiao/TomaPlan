@@ -581,7 +581,9 @@ export default {
             end: Math.max(1, Math.min(1440, startMin + Math.max(minutes, spanMin))),
             minutes,
             name: taskNameOf(s, taskById),
-            partial: s.completed === false,
+            // 正计时是用户自己按停的完整一段，不该被说成「未完成」
+            countup: s.mode === 'countup',
+            partial: s.completed === false && s.mode !== 'countup',
             memo: String(s.memo || '').trim(),
             pauseBands: merged,
             pauseMin,
@@ -688,9 +690,10 @@ export default {
           ] : []);
         });
         const hasPauses = pauseNodes.length > 0;
+        const stateTag = b.partial ? '未完成' : (b.countup ? '正计时' : '');
         inner.push(el('strong', {
           class: 'tl-block-title',
-          text: short && b.partial ? b.name + '（未完成）' : b.name,
+          text: short && stateTag ? b.name + '（' + stateTag + '）' : b.name,
           title: b.name,
         }));
         inner.push(el('span', {
@@ -698,18 +701,19 @@ export default {
           text: minClock(b.start) + '–' + minClock(b.end) + ' · ' + humanDurationShort(b.minutes)
             + (pauseMin >= 1 ? ' · 暂停 ' + humanDuration(pauseMin) : ''),
         }));
-        if (b.partial) inner.push(el('span', { class: 'tl-block-badge', text: '未完成' }));
+        if (stateTag) inner.push(el('span', { class: 'tl-block-badge' + (b.countup ? ' is-countup' : ''), text: stateTag }));
         if (memo) inner.push(el('span', { class: 'tl-block-memo', text: memo, title: memo }));
         const memoForShort = memo ? b.name + ' · ' + humanDurationShort(b.minutes) : '';
         const blockTitle = [
           b.name + ' · ' + minClock(b.start) + '–' + minClock(b.end) + ' · ' + humanDurationShort(b.minutes),
+          stateTag ? (b.countup ? '正计时（不限时长，按实际时长记录）' : '这一轮没有跑完') : '',
           pauseMin >= 1 ? '暂停 ' + humanDuration(pauseMin) : '',
           memo ? '心得：' + memo : '',
         ].filter(Boolean).join(' · ');
         // 短块放不下三行时，把时间塞进标题行，第二行留给心得本身
         if (short && memo) inner[0] = el('strong', { class: 'tl-block-title', text: memoForShort, title: b.name });
         return el('button', {
-          class: 'tl-block tl-focus' + (b.partial ? ' is-partial' : '') + (short ? ' is-short' : '')
+          class: 'tl-block tl-focus' + (b.partial ? ' is-partial' : '') + (b.countup ? ' is-countup' : '') + (short ? ' is-short' : '')
             + (memo ? ' has-memo' : '') + (hasPauses ? ' has-pauses' : '') + (height >= 96 ? ' is-tall' : ''),
           style,
           type: 'button',

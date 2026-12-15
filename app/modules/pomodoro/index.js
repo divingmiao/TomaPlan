@@ -236,11 +236,19 @@ export default {
       for (const s of list.slice(0, 6)) {
         const task = s.taskId ? taskById.get(s.taskId) : null;
         const title = s.taskTitle || (task && task.title) || '未指定任务';
-        refs.log.append(el('div', { class: 'today-log-row' + (s.completed ? '' : ' is-partial') + (s.manual ? ' is-manual' : ''), title: title, dataset: { id: s.id } }, [
+        // 正计时是用户自己按停的一段完整记录，标「正计时」，不说成中途
+        const isCountup = s.mode === 'countup';
+        const flag = s.manual ? '补记' : (isCountup ? '正计时' : (s.completed ? '完成' : '中途'));
+        refs.log.append(el('div', {
+          class: 'today-log-row' + (s.completed || isCountup ? '' : ' is-partial')
+            + (isCountup ? ' is-countup' : '') + (s.manual ? ' is-manual' : ''),
+          title: title,
+          dataset: { id: s.id },
+        }, [
           el('span', { class: 'today-log-time num', text: fmtTime(s.start) }),
           el('span', { class: 'today-log-name', text: title }),
           el('span', { class: 'today-log-min num', text: s.min + ' 分' }),
-          el('span', { class: 'today-log-flag', text: s.manual ? '补记' : (s.completed ? '完成' : '中途') }),
+          el('span', { class: 'today-log-flag', text: flag }),
           el('button', { class: 'btn-icon today-log-edit', title: '修正这条记录', html: icon('edit'), dataset: { act: 'log-edit', id: s.id } }),
         ]));
       }
@@ -629,9 +637,11 @@ export default {
           okText: '中止计时',
           danger: true,
         } : {
-          title: '结束这一轮？',
+          title: s.mode === 'countup' ? '结束这次正计时？' : '结束这一轮？',
           body: mins >= 1
-            ? '已专注 ' + mins + ' 分钟，会按实际时长记入统计（不满 1 分钟才不算），只是不算完成一个番茄。'
+            ? (s.mode === 'countup'
+              ? '已正计时 ' + mins + ' 分钟，会按实际时长记一条「正计时」记录（不满 1 分钟才不算），不占番茄个数。'
+              : '已专注 ' + mins + ' 分钟，会按实际时长记入统计（不满 1 分钟才不算），只是不算完成一个番茄。')
             : '还没到 1 分钟，结束不会留下记录。',
           okText: mins >= 1 ? '结束并记录' : '结束',
           danger: true,

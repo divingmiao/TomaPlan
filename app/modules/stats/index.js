@@ -5,7 +5,7 @@ import {
   dateKey, keyToTime, addDays, dayDiff, WEEK_CN,
   humanDuration, humanDurationShort,
 } from '../../core/time.js';
-import { tagStats, taskStats, slotStats, heatLevel, rangeReport } from '../../core/selectors.js';
+import { tagStats, taskStats, slotStats, rangeReport } from '../../core/selectors.js';
 import weeklyView from '../weekly/index.js';
 
 const SCOPES = ['day', 'week', 'month', 'quarter', 'year'];
@@ -17,27 +17,21 @@ const SCOPE_META = {
   year: { label: '年', unit: '年', step: 1 },
 };
 
-// 热力图图例：和 heatLevel 的 1–5 档一一对应。
-const HEAT_LEGEND = [
-  { lv: 1, text: '1h', tip: '达到 1 小时（不足 1 小时也归入此档）' },
-  { lv: 2, text: '2h', tip: '达到 2 小时' },
-  { lv: 3, text: '3h', tip: '达到 3 小时' },
-  { lv: 4, text: '4h', tip: '达到 4 小时' },
-  { lv: 5, text: '6h', tip: '达到 6 小时（6 小时以上同色）' },
-];
-
 // 连续色阶锚点沿用已经验收过的五档绿色；0 分钟保持中性底。
 const HEAT_STOPS_LIGHT = ['#d8eed8', '#a8d8a9', '#6cb77c', '#357a4e', '#1f5534'];
 const HEAT_STOPS_DARK = ['#2d4a35', '#3f704b', '#559764', '#74bd84', '#9edbae'];
 const HEAT_ZERO = { light: '#eef3ec', dark: '#233128' };
+// 满格口径：8 小时 = 99%，0 小时 = 0%，中间按分钟线性插值（一档 1.6 小时）
+const HEAT_FULL_MIN = 480;
 
-function heatIntensity(minutes) {
+function heatProgress(minutes) {
   if (!minutes) return 0;
-  if (minutes < 120) return 1 + (minutes - 1) / 119;
-  if (minutes < 180) return 2 + (minutes - 120) / 60;
-  if (minutes < 240) return 3 + (minutes - 180) / 60;
-  if (minutes < 360) return 4 + (minutes - 240) / 120;
-  return 5;
+  return Math.min(0.99, minutes / HEAT_FULL_MIN);
+}
+
+/** 0–4 的连续位置：4 段色阶正好铺满 0h→8h */
+function heatIntensity(minutes) {
+  return heatProgress(minutes) * 4;
 }
 
 function mixHex(a, b, ratio) {
@@ -53,8 +47,8 @@ function heatColor(minutes, dark) {
   if (!minutes) return dark ? HEAT_ZERO.dark : HEAT_ZERO.light;
   const stops = dark ? HEAT_STOPS_DARK : HEAT_STOPS_LIGHT;
   const t = heatIntensity(minutes);
-  const i = Math.min(stops.length - 2, Math.max(0, Math.floor(t) - 1));
-  return mixHex(stops[i], stops[i + 1], t - i - 1);
+  const i = Math.min(stops.length - 2, Math.max(0, Math.floor(t)));
+  return mixHex(stops[i], stops[i + 1], t - i);
 }
 
 const DONUT_COLORS = ['#357a4e', '#7cc78f', '#b9d98a', '#e4cd8b', '#d99b8f', '#9aa9c9', '#c9d6c4'];
@@ -150,12 +144,15 @@ function summarize(data, start, end) {
   let minutes = 0;
   let completed = 0;
   let aborted = 0;
+  let countup = 0;
   const days = new Set();
   for (const s of data.sessions || []) {
     if (s.kind !== 'focus') continue;
     if (s.start < start || s.start > end) continue;
     minutes += s.min || 0;
+    // 正计时是用户自己按停的完整一段：不计入番茄，也不拉低完成率
     if (s.completed) completed++;
+    else if (s.mode === 'countup') countup++;
     else aborted++;
     days.add(dateKey(s.start));
   }
@@ -164,6 +161,7 @@ function summarize(data, start, end) {
     minutes,
     completed,
     aborted,
+    countup,
     totalSessions,
     activeDays: days.size,
     rate: totalSessions ? Math.round((completed / totalSessions) * 100) : 0,
@@ -295,7 +293,7 @@ export default {
         ]),
         el('div', { class: 'heat-legend' }, [
           el('span', { class: 'heat-legend-note', text: '少' }),
-          el('i', { class: 'heat-legend-bar', title: '颜色越深，专注时间越长' }),
+          el('i', { class: 'heat-legend-bar', title: '颜色越深，专注时间越长：0 小时最浅，8 小时最深，中间线性过渡' }),
           el('span', { class: 'heat-legend-note', text: '多' }),
           el('span', { class: 'heat-legend-hint', text: '点格子可下钻到当天' }),
         ]),
@@ -774,8 +772,8 @@ export default {
             return;
           }
           const min = map.get(k) || 0;
-          const lv = heatLevel(min);
-          const lvText = lv ? ' · 达到 ' + HEAT_LEGEND[lv - 1].text + ' 档' : '';
+          const pct = Math.round(heatProgress(min) * 100);
+          const lvText = min ? ' · 约 ' + pct + '% 满格' : ' · 没有记录';
           const inScope = highlightScope && k >= scopeStart && k <= scopeEnd;
           const cell = el('i', {
             class: 'heat-cell'

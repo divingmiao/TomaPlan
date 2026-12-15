@@ -313,6 +313,8 @@ html[data-theme="dark"] .tl-pause.is-inferred {
 }
 html[data-theme="dark"] .tl-pause-label { background: rgba(23, 34, 26, 0.9); color: #b8c9bc; }
 html[data-theme="dark"] .tl-focus.has-pauses.is-short::after { color: #aabbb0; }
+html[data-theme="dark"] .tl-block-badge { background: rgba(236, 208, 152, 0.16); color: #ecd098; }
+html[data-theme="dark"] .tl-block-badge.is-countup { background: rgba(140, 199, 158, 0.16); color: #a9d8b6; }
 html[data-theme="dark"] .tone-sage { --note: #b6d9bf; --note-bg: #22382a; --note-line: #456b52; }
 html[data-theme="dark"] .tone-amber { --note: #ecd098; --note-bg: #3b3220; --note-line: #6f5c35; }
 html[data-theme="dark"] .tone-blue { --note: #b9d3ea; --note-bg: #263646; --note-line: #47647c; }

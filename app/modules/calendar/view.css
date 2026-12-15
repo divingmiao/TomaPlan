@@ -580,6 +580,25 @@
 }
 .tl-focus.is-partial { border-style: dashed; background: #eef4e9; }
 .tl-focus.is-partial::after { content: "部分"; color: #8b7a45; }
+/* 正计时：一段完整的记录，不画成「部分」，右上角直接标正计时 */
+.tl-focus.is-countup::after { content: "正计时"; color: #4f8e61; }
+/* 状态小标签：未完成 / 正计时，跟着两张正文行一样的字号走，不再继承整块的大字号 */
+.tl-block-badge {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  margin-top: 1px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1.6;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: rgba(139, 122, 69, 0.14);
+  color: #8b7a45;
+}
+.tl-block-badge.is-countup { background: rgba(79, 127, 96, 0.14); color: #457056; }
 
 /* 暂停 / 离开：灰绿斜纹叠在专注底色上，和真正专注的绿色区分开 */
 .tl-pause {

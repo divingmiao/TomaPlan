@@ -94,7 +94,7 @@
     const newBlock = [...document.querySelectorAll('.tl-stage .tl-block.tl-note')].find(b => (b.textContent || '').includes('午饭后'));
     check('timeline-new-block', !!newBlock, '');
     if (newBlock) {
-      newBlock.click();
+      newBlock.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
       await sleep(220);
       const ed = document.querySelector('.tl-editor:not([hidden])');
       const text = ed && ed.querySelector('input.tl-text');
@@ -111,7 +111,7 @@
     // 再点开 -> 删除刚加的这条，恢复 2 条
     const editedBlock = [...document.querySelectorAll('.tl-stage .tl-block.tl-note')].find(b => (b.textContent || '').includes('午饭后'));
     if (editedBlock) {
-      editedBlock.click();
+      editedBlock.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
       await sleep(200);
       const ed = document.querySelector('.tl-editor:not([hidden])');
       const del = ed && ed.querySelector('.btn-danger');

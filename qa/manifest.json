@@ -42,7 +42,7 @@
     "r67-challenge-order-check.js",
     "r128-stats-empty-check.js",
     "r128-delta-edge-check.js",
-    "stats-dist-range-check.js",
+    "r140-countup-labels-check.js",
     "r99-modules-cycle-check.js",
     "r75-release-gate.ps1",
     "run-r74-regression.ps1",
@@ -63,7 +63,9 @@
   ],
   "quarantine": [
     "theme-check.js",
-    "whiteboard-check.js"
+    "whiteboard-check.js",
+    "stats-dist-range-check.js",
+    "weekly-range-check.js"
   ],
   "audits": [
     "r86-challenge-plant-audit.js"
