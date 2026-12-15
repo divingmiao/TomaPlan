@@ -112,8 +112,9 @@
     picker.querySelector('.fm-scene-opt[data-scene="underwater"]').click();
     const sceneApplied = await waitFor(() => el.dataset.scene === 'underwater', 5000);
     check('scene-switch-applied', !!sceneApplied, el.dataset.scene);
-    check('scene-switch-one-on', el.querySelectorAll('.fm-scene.is-on').length === 1,
-      String(el.querySelectorAll('.fm-scene.is-on').length));
+    // 交叉淡入期间前后两层会同时带 is-on（旧图还在淡出），要等过渡收尾再断言
+    const oneOn = await waitFor(() => el.querySelectorAll('.fm-scene.is-on').length === 1, 2500);
+    check('scene-switch-one-on', !!oneOn, String(el.querySelectorAll('.fm-scene.is-on').length));
     const inkOk = await waitFor(() => /238, 248, 255/.test(getComputedStyle(el.querySelector('.fm-clock')).color));
     check('scene-switch-ink', inkOk, getComputedStyle(el.querySelector('.fm-clock')).color);
     check('scene-switch-persist', localStorage.getItem('yantu.focus.scene') === 'underwater', localStorage.getItem('yantu.focus.scene'));

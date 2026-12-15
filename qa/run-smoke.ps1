@@ -96,14 +96,41 @@ foreach ($test in $tests) {
   }
 }
 
+# 指纹只说明「被动过」，不能说明是谁动的：用户自己开着 App 时它每存一次盘指纹就会变。
+# 因此变化时再补两道更准确的判定：存档里有没有测试数据痕迹 + 真实 App 是否正在运行。
+$QaMarkers = @('qa-', 'qa_dot_tpl', 'shot-active-today', 'shot-active-tomorrow', 'smoke-store')
+function Test-RealStoreHasQaMarkers {
+  if (-not (Test-Path -LiteralPath $RealStore)) { return $false }
+  try { $txt = [IO.File]::ReadAllText($RealStore) } catch { return $false }
+  foreach ($m in $QaMarkers) { if ($txt.Contains($m)) { return $true } }
+  return $false
+}
+
 $realStoreAfter = Get-RealStoreFingerprint
 if ($realStoreBefore -ne $realStoreAfter) {
   Write-Host ""
-  Write-Host "严重：冒烟改动了真实存档！" -ForegroundColor Red
-  Write-Host "  路径：$RealStore"
-  Write-Host "  跑前：$realStoreBefore"
-  Write-Host "  跑后：$realStoreAfter"
-  exit 2
+  $leaked = Test-RealStoreHasQaMarkers
+  $appRunning = @(Get-Process -Name 'TomaPlan' -ErrorAction SilentlyContinue).Count -gt 0
+  if ($leaked) {
+    Write-Host "严重：真实存档里出现了冒烟数据！" -ForegroundColor Red
+    Write-Host "  路径：$RealStore"
+    Write-Host "  跑前：$realStoreBefore"
+    Write-Host "  跑后：$realStoreAfter"
+    Write-Host "  命中测试标记：$($QaMarkers -join ', ')"
+    exit 2
+  }
+  if ($appRunning) {
+    Write-Host "提示：真实存档指纹变化，但存档里没有测试数据痕迹，且 TomaPlan 正在运行（应为用户自己的操作写盘），本次不算失败。"
+    Write-Host "  路径：$RealStore" -ForegroundColor DarkGray
+    Write-Host "  跑前：$realStoreBefore" -ForegroundColor DarkGray
+    Write-Host "  跑后：$realStoreAfter" -ForegroundColor DarkGray
+  } else {
+    Write-Host "严重：冒烟改动了真实存档，且当前没有 TomaPlan 在运行，需要排查！" -ForegroundColor Red
+    Write-Host "  路径：$RealStore"
+    Write-Host "  跑前：$realStoreBefore"
+    Write-Host "  跑后：$realStoreAfter"
+    exit 2
+  }
 }
 
 $failed = @($results | Where-Object { -not $_.Ok -or $_.ExitCode -ne 0 })
@@ -116,5 +143,9 @@ if ($failed.Count -gt 0) {
 }
 
 $totalSeconds = [math]::Round(($results | Measure-Object Seconds -Sum).Sum, 1)
-Write-Host "真实存档未改动：$RealStore" -ForegroundColor DarkGray
+if ($realStoreBefore -ne $realStoreAfter) {
+  Write-Host "真实存档：无测试数据写入（指纹变化来自正在运行的真实 App）" -ForegroundColor DarkGray
+} else {
+  Write-Host "真实存档未改动：$RealStore" -ForegroundColor DarkGray
+}
 Write-Host "冒烟通过：$($results.Count)/$($results.Count)，总耗时 $totalSeconds 秒" -ForegroundColor Green

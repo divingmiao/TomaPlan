@@ -1330,9 +1330,20 @@ export default {
           ]) : null,
         ]),
         el('div', { class: 'task-acts' }, [
-          task.done ? null : el('button', { class: 'btn btn-sm btn-primary', dataset: { act: 'focus' } }, [
-            el('span', { html: icon('play') }), el('span', { text: '专注' }),
-          ]),
+          task.done ? null : el('button', {
+            class: 'btn btn-primary task-round-btn',
+            dataset: { act: 'focus' },
+            title: '开始番茄专注（' + taskFocusSpec(task, data) + ' 分钟一轮）',
+            'aria-label': '开始番茄专注',
+            html: icon('play'),
+          }),
+          task.done ? null : el('button', {
+            class: 'btn task-round-btn is-countup',
+            dataset: { act: 'focusCountup' },
+            title: '开始正计时：不限时长，结束时按实际分钟记录',
+            'aria-label': '开始正计时',
+            html: icon('timer'),
+          }),
           task.done ? null : el('button', { class: 'btn-icon task-move', dataset: { act: 'up' }, title: '上移一位', text: '↑' }),
           task.done ? null : el('button', { class: 'btn-icon task-move', dataset: { act: 'down' }, title: '下移一位', text: '↓' }),
           el('button', { class: 'btn-icon', dataset: { act: 'edit' }, title: '编辑任务设置', html: icon('edit') }),
@@ -1384,15 +1395,23 @@ export default {
         return;
       }
 
-      if (act === 'focus') {
+      if (act === 'focus' || act === 'focusCountup') {
+        const wantCountup = act === 'focusCountup';
+        const snap = ctx.timer.snapshot();
+        const busy = snap.kind === 'focus' && snap.status !== 'idle';
+        // 番茄轮还在跑时切正计时会打乱轮次与奖励口径，明确拒绝而不是静默沿用番茄模式
+        if (wantCountup && busy && snap.mode !== 'countup') {
+          toast('这一轮番茄还没结束，先结束或放弃后再开正计时', 2600);
+          return;
+        }
         ctx.registry.activate('pomodoro');
-        const r = ctx.timer.startFocus({ taskId: id });
+        const r = ctx.timer.startFocus({ taskId: id, mode: wantCountup ? 'countup' : 'pomodoro' });
         if (r && r.reused) {
           toast(r.splitMinutes
             ? '已切换到「' + task.title + '」，前面 ' + r.splitMinutes + ' 分钟已记账，计时继续'
             : (r.resumed ? '已继续「' + task.title + '」的暂停计时' : '「' + task.title + '」正在专注中，没有重置计时'));
         } else {
-          toast('开始专注：' + task.title);
+          toast((wantCountup ? '开始正计时：' : '开始专注：') + task.title);
         }
         return;
       }
