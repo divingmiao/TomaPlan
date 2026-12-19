@@ -115,6 +115,41 @@
   html.dataset.theme = prevTheme || 'light';
   await sleep(200);
 
+  // 几何必须和花草花园一模一样：切过去量第一个格子相对场景的位置，误差要 < 1px
+  const cellBox = () => {
+    const cells = document.querySelectorAll('.garden-scene .garden-plot');
+    const c = cells[0];
+    if (!c) return null;
+    const a = c.getBoundingClientRect();
+    const b = scene.getBoundingClientRect();
+    return {
+      count: cells.length,
+      x: a.left - b.left,
+      y: a.top - b.top,
+      w: a.width,
+      h: a.height,
+      areaW: b.width,
+      areaH: b.height,
+    };
+  };
+  const near = (a, b, tol = 1) => Math.abs(a - b) <= tol;
+  const sameBox = (a, b) => !!a && !!b
+    && a.count === b.count
+    && near(a.x, b.x) && near(a.y, b.y)
+    && near(a.w, b.w) && near(a.h, b.h);
+
+  R.creekBox = cellBox();
+  const navBtn = (label) => document.querySelector('.garden-switch-btn[aria-label="' + label + '"]');
+  const toFlower = navBtn('上一个花园');
+  if (toFlower) { toFlower.click(); await sleep(600); }
+  R.flowerBox = cellBox();
+  const toCreek = navBtn('下一个花园');
+  if (toCreek) { toCreek.click(); await sleep(600); }
+  R.backToCreekClass = (document.querySelector('.garden-scene') || {}).className || '';
+  R.geometryOk = sameBox(R.creekBox, R.flowerBox)
+    && R.backToCreekClass.includes('is-creek')
+    && R.creekBox && R.creekBox.count === 160;
+
   // 左右箭头：四个园的名称循环一圈要能回到原点
   const readName = () => (document.querySelector('.garden-switch-name') || {}).textContent;
   const names = [readName()];
@@ -150,6 +185,7 @@
     && R.lightBgHasCreek
     && R.darkBgHasCreek
     && R.darkHasOverlay
+    && R.geometryOk
     && cycleOk
     && R.prevOk;
 

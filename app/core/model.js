@@ -832,9 +832,10 @@ function normalizeGarden(raw) {
     collection,
     harvests,
     layout: normalizeGardenLayout(g.layout),
-    // placed 是真正的数据源（按园独立）；decor 只是四园 key 的并集，留给旧代码和旧存档读。
+    // placed 是真正的数据源（按园独立）；decor 只是全部园 key 的并集，留给旧代码和旧存档读。
+    // 这里按 GARDEN_KINDS 遍历，以后再加园不用改这行。
     placed,
-    decor: [...placed.flower, ...placed.creek, ...placed.tree, ...placed.grove],
+    decor: Object.keys(GARDEN_KINDS).flatMap((kind) => placed[kind] || []),
     slots: normalizeGardenSlots(g.slots, collection),
     restUntil: num(g.restUntil, 0, 0, 4e12),
     // 最近一次失败的物种：跨天后 daily 会换成新种子，失败卡仍要显示原来那一株
