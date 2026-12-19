@@ -459,6 +459,12 @@ html[data-theme="dark"] .garden-scene.is-flower {
     linear-gradient(180deg, rgba(10, 18, 13, 0.34) 0%, rgba(10, 18, 13, 0.62) 100%),
     url("../assets/gardens/flower-garden.png");
 }
+/* 第四座园：溪畔花圃。新加园必须同时补深色，否则夜里还是白天的亮草地 */
+html[data-theme="dark"] .garden-scene.is-creek {
+  background-image:
+    linear-gradient(180deg, rgba(10, 18, 13, 0.36) 0%, rgba(10, 18, 13, 0.64) 100%),
+    url("../assets/gardens/creek-garden.png");
+}
 html[data-theme="dark"] .garden-scene.is-tree {
   background-image:
     linear-gradient(180deg, rgba(10, 18, 13, 0.32) 0%, rgba(10, 18, 13, 0.60) 100%),

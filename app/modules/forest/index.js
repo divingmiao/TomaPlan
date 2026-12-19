@@ -24,9 +24,9 @@ const seasonDay = (id) => (isSpecialSeason(id) ? SEASON_NAME[id] || '' : (SEASON
 const TYPE_NAME = { flower: '花草', tree: '树木' };
 
 /**
- * 三座花园：花草园 20×8=160 格；两座树木园各 10×6=60 格，共用同一个树木仓库。
- * 花草园之外的园林多一轮摆放，切园靠左右箭头循环。
- * 三座园的格子几何一致（420px 场景、行距 35px），树木花园与树林花园只差背景。
+ * 四座花园：花草园与溪畔花圃各 20×8=160 格；两座树木园各 10×6=60 格。
+ * 同类型的几座园共用一个仓库（花草一间、树木一间），切园靠左右箭头循环。
+ * 花草园与溪畔花圃几何一致（420px 场景、20×8），只差背景；两座树园同理。
  */
 const GARDEN_TABS = [
   {
@@ -39,6 +39,19 @@ const GARDEN_TABS = [
     art: 86,
     ratio: 0.78,
     area: { left: 0.055, right: 0.945, top: 0.30, bottom: 0.95 },
+  },
+  {
+    id: 'creek',
+    type: 'flower',
+    name: GARDEN_KINDS.creek.name,
+    limit: GARDEN_KINDS.creek.cells,
+    cols: 20,
+    rows: 8,
+    art: 86,
+    ratio: 0.78,
+    // 与花草花园同一套格子，只换背景；土壤区从 34% 才开始（溪水在上方 30% 之内），
+    // 否则左上角几格会落到水里，植物看着像浮在水面上。
+    area: { left: 0.055, right: 0.945, top: 0.34, bottom: 0.95 },
   },
   {
     id: 'tree',
@@ -462,9 +475,9 @@ export default {
     function gardenSlotMap(d) {
       if (!d.garden || typeof d.garden !== 'object') d.garden = {};
       if (!d.garden.slots || typeof d.garden.slots !== 'object') d.garden.slots = {};
-      // 三个园都要有独立桶：树叶园 grove 是新加的，旧存档 / 默认值只有 flower、tree，
+      // 每个园都要有独立桶：溪畔花圃 creek 是新加的，旧存档 / 默认值只有 flower、tree、grove，
       // 拖拽保存时少一个桶就会在 Object.entries(undefined) 上直接抛错。
-      for (const kind of ['flower', 'tree', 'grove']) {
+      for (const kind of Object.keys(GARDEN_KINDS)) {
         if (!d.garden.slots[kind] || typeof d.garden.slots[kind] !== 'object') d.garden.slots[kind] = {};
       }
       return d.garden.slots;
@@ -740,11 +753,12 @@ export default {
         gardenSelected = '';
       }
       const placedHere = tabEntries.length;
-      // 仓库文案跟着园类型走：树木园有两座，共用一个仓库，文案里点明。
+      // 仓库文案跟着园类型走：同类型的几座园共用一个仓库，文案里点明数量。
       if (refs.gardenWarehouseLabel) refs.gardenWarehouseLabel.textContent = typeLabel + '仓库';
       if (refs.gardenWarehouseHint) {
-        refs.gardenWarehouseHint.textContent = sameTypeTabs.length > 1
-          ? '两座' + typeLabel + '花园共用这一间仓库；拖到花园里种植，拖回这里收回'
+        const sameCount = sameTypeTabs.length;
+        refs.gardenWarehouseHint.textContent = sameCount > 1
+          ? '共' + sameCount + '座' + typeLabel + '花园，共用这一间仓库；拖到花园里种植，拖回这里收回'
           : '拖到花园里种植；把花园里的植物拖回这里即可收回';
       }
 
@@ -934,7 +948,7 @@ export default {
         return out;
       }
 
-      // decor 退化为三园列表的并集，留给旧存档字段和分享图读。
+      // decor 退化为四园列表的并集，留给旧存档字段和分享图读。
       function saveDecor(nextKeys, placeAt, removeKey) {
         const next = capDecor(nextKeys, placeAt && placeAt.key);
         ctx.save('garden:decor', (d) => {
@@ -942,7 +956,8 @@ export default {
           if (!d.garden.placed || typeof d.garden.placed !== 'object') d.garden.placed = {};
           d.garden.placed[tab] = next.slice();
           d.garden.decor = []
-            .concat(d.garden.placed.flower || [], d.garden.placed.tree || [], d.garden.placed.grove || []);
+            .concat(d.garden.placed.flower || [], d.garden.placed.creek || [],
+              d.garden.placed.tree || [], d.garden.placed.grove || []);
           if (!d.garden.slots || typeof d.garden.slots !== 'object') d.garden.slots = {};
           if (!d.garden.slots[tab] || typeof d.garden.slots[tab] !== 'object') d.garden.slots[tab] = {};
           if (removeKey && d.garden.slots[tab][removeKey] != null) delete d.garden.slots[tab][removeKey];

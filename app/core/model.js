@@ -543,7 +543,7 @@ function normalizeGardenLayout(raw) {
 
 /**
  * 六边形种植格：key = 物种 id + '#' + 第几株；value 是格子序号。
- * 花草园 20×8=160 格、两座树木园各 10×6=60 格（tree / grove，共用树木仓库）；
+ * 花草园 20×8=160 格（flower / creek 两座，共用花草仓库）、两座树木园各 10×6=60 格（tree / grove，共用树木仓库）；
  * 旧存档没有 slots 时按 layout 的 x/y 在渲染层按最近格迁移，不在这里补造坐标。
  */
 function normalizeGardenSlots(raw, collection) {
@@ -586,11 +586,11 @@ function normalizeGardenSlots(raw, collection) {
 
 /**
  * 花园摆放：每座园各存一份列表（garden.placed[tab]），额度按园算。
- * 同一株可以在两座树木园里各摆一次——在树木花园摆过的树拖回仓库，
- * 照样能摆进树林花园的任意格子；花草园只有一座，因此不会重复。
+ * 同一株可以在同类型的几座园里各摆一次——在树木花园摆过的树拖回仓库，
+ * 照样能摆进树林花园的任意格子；花草也一样，花草花园与溪畔花圃各摆一份。
  * 每座园的上限就是它的格子数；仓库（图鉴 count）不设上限，收集多少存多少。
  * 旧存档的 garden.decor 是「全类型平铺的一串 key」，这里一次性分到各园：
- * 花草进花草园，树木先填树木花园、满了再填树林花园。
+ * 花草进花草花园（溪畔花圃留空，等用户自己搬过去），树木先填树木花园、满了再填树林花园。
  */
 function normalizeGardenPlaced(rawPlaced, rawDecor, collection) {
   const counts = new Map();
@@ -608,8 +608,8 @@ function normalizeGardenPlaced(rawPlaced, rawDecor, collection) {
     return { key, type: plant.type };
   };
 
-  const out = { flower: [], tree: [], grove: [] };
-  const seen = { flower: new Set(), tree: new Set(), grove: new Set() };
+  const out = { flower: [], creek: [], tree: [], grove: [] };
+  const seen = { flower: new Set(), creek: new Set(), tree: new Set(), grove: new Set() };
   const add = (tab, rawKey) => {
     const spec = GARDEN_KINDS[tab];
     if (!spec || out[tab].length >= spec.cells) return false;
@@ -625,7 +625,8 @@ function normalizeGardenPlaced(rawPlaced, rawDecor, collection) {
       const list = Array.isArray(rawPlaced[tab]) ? rawPlaced[tab] : [];
       for (const key of list) add(tab, key);
     }
-    if (out.flower.length || out.tree.length || out.grove.length) return out;
+    // 任何一座园里有摆放记录，就说明这份存档已经在用 placed 口径，不能再回落去播种
+    if (Object.keys(out).some((tab) => out[tab].length)) return out;
   }
 
   // decor 是数组就说明这份存档已经有明确的摆放记录（哪怕是空数组 = 用户自己清空了），
@@ -831,9 +832,9 @@ function normalizeGarden(raw) {
     collection,
     harvests,
     layout: normalizeGardenLayout(g.layout),
-    // placed 是真正的数据源（按园独立）；decor 只是三园 key 的并集，留给旧代码和旧存档读。
+    // placed 是真正的数据源（按园独立）；decor 只是四园 key 的并集，留给旧代码和旧存档读。
     placed,
-    decor: [...placed.flower, ...placed.tree, ...placed.grove],
+    decor: [...placed.flower, ...placed.creek, ...placed.tree, ...placed.grove],
     slots: normalizeGardenSlots(g.slots, collection),
     restUntil: num(g.restUntil, 0, 0, 4e12),
     // 最近一次失败的物种：跨天后 daily 会换成新种子，失败卡仍要显示原来那一株

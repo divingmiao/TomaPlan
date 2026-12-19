@@ -23,8 +23,8 @@
   store.commit('qa-garden-hex-seed', (d) => {
     d.settings.ui.gardenTab = 'flower';
     d.garden.collection = entries;
-    d.garden.placed = { flower: keysByType.flower.slice(0, 159), tree: keysByType.tree.slice(0, 60), grove: [] };
-    d.garden.slots = { flower: {}, tree: {}, grove: {} };
+    d.garden.placed = { flower: keysByType.flower.slice(0, 159), creek: [], tree: keysByType.tree.slice(0, 60), grove: [] };
+    d.garden.slots = { flower: {}, creek: {}, tree: {}, grove: {} };
     d.garden.layout = {};
   });
   await sleep(300);
@@ -125,7 +125,10 @@
     debug: dragDebug,
   };
 
-  // 切到树木：恢复 10×6 主网格，共 60 格，同样空格有加号；不应再有左右侧位。
+  // 切到树木：四座园的顺序是 花草 → 溪畔 → 树木 → 树林，所以要点两次。
+  // 树木恢复 10×6 主网格，共 60 格，同样空格有加号；不应再有左右侧位。
+  document.querySelector('[data-ref="gardenNext"]').click();
+  await sleep(600);
   document.querySelector('[data-ref="gardenNext"]').click();
   await sleep(800);
   R.tree = snapshot('tree', 10);

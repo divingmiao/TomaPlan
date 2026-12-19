@@ -267,9 +267,9 @@
   }
   R.warehouseDrop = dropInfo;
 
-  // 切到树木：2+1=3 株，树木贴图明显大于花草
-  document.querySelector('[data-ref="gardenNext"]').click();
-  await sleep(350);
+  // 切到树木：四座园的顺序是 花草 → 溪畔 → 树木 → 树林，所以连点两次
+  [...'12'].forEach(() => document.querySelector('[data-ref="gardenNext"]').click());
+  await sleep(450);
   const treeNodes = [...document.querySelectorAll('.garden-scene .garden-plant')];
   R.gardenTree = {
     tab: store.get().settings.ui.gardenTab,
@@ -292,9 +292,9 @@
     && R.warehouseDrop.placed && R.warehouseDrop.plants === 4
     && Number.isInteger(R.warehouseDrop.slot) && R.warehouseDrop.slot >= 0 && R.warehouseDrop.slot < 160;
 
-  // 再切回花草，并确认记住视图与拖动位置
-  document.querySelector('[data-ref="gardenPrev"]').click();
-  await sleep(300);
+  // 再切回花草（连点两次），并确认记住视图与拖动位置
+  [...'12'].forEach(() => document.querySelector('[data-ref="gardenPrev"]').click());
+  await sleep(450);
   R.gardenRemember = store.get().settings.ui.gardenTab;
   R.dragAfterSwitch = dragKey
     ? document.querySelector('.garden-plant[data-plant-key="' + dragKey + '"]')?.style.left || ''

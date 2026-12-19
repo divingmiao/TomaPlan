@@ -4,17 +4,19 @@
 export const DAY_BUDGET = 180;
 export const DAY_MS = 86400000;
 /**
- * 花园：一座花草园 20×8=160 格；两座树木园各 10×6=60 格，共用同一个树木仓库。
- * 额度按「园」计算：每座园各存一份摆放列表，同一株可以同时在花草园和…不同园里各摆一次，
- * 树木花园摆过的树拖回仓库后，还能再摆进树林花园的任意格子。
+ * 花园：四座园。两座花草园（花草花园 / 溪畔花圃）各 20×8=160 格；
+ * 两座树木园各 10×6=60 格。花草共用同一间花草仓库，树木共用同一间树木仓库。
+ * 额度按「园」计算：每座园各存一份摆放列表，同一株可以在不同园里各摆一次，
+ * 在一座园里摆过的植物拖回仓库后，还能再摆进同类型的另一座园。
  * 仓库（图鉴收集数）不设上限，格子数才是唯一的天花板。
  */
 export const GARDEN_KINDS = Object.freeze({
   flower: { type: 'flower', name: '花草花园', cells: 160 },
+  creek: { type: 'flower', name: '溪畔花圃', cells: 160 },
   tree: { type: 'tree', name: '树木花园', cells: 60 },
   grove: { type: 'tree', name: '树林花园', cells: 60 },
 });
-export const GARDEN_LIMITS = Object.freeze({ flower: 160, tree: 60 });
+export const GARDEN_LIMITS = Object.freeze({ flower: 160, creek: 160, tree: 60 });
 /** 仓库/图鉴的兜底上限：只是防脏数据的保险丝，实际收集多少就能存多少。 */
 export const GARDEN_STORE_MAX = 9999;
 export const GARDEN_LEGACY_SEED_MAX = 80;

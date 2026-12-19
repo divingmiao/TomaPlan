@@ -6,7 +6,7 @@
 import { el, trapTab } from './dom.js';
 import { icon } from './icons.js';
 import { dateKey } from './time.js';
-import { PLANTS, plantById, seasonOf, SEASONS, isSpecialSeason } from '../data/plants.js';
+import { PLANTS, plantById, seasonOf, SEASONS, isSpecialSeason, GARDEN_KINDS } from '../data/plants.js';
 import { corpusPick } from '../data/corpus.js';
 
 export const GIFT_RATES = Object.freeze({ none: 0.70, flower: 0.20, tree: 0.10, special: 0 });
@@ -158,7 +158,12 @@ function showGiftDialog(result, {
       try {
         store.commit('ui:gift-garden', (d) => {
           if (!d.settings.ui) d.settings.ui = {};
-          d.settings.ui.gardenTab = kind === 'tree' ? 'tree' : 'flower';
+          const wanted = kind === 'tree' ? 'tree' : 'flower';
+          const cur = d.settings.ui.gardenTab;
+          // 四座园之后，同类型有好几座：用户正看着同类型的园就别把他切走，
+          // 只有当前园类型对不上时，才跳到该类型的第一座园。
+          const sameKind = cur && GARDEN_KINDS[cur] && GARDEN_KINDS[cur].type === wanted;
+          if (!sameKind) d.settings.ui.gardenTab = wanted;
         });
         registry.activate('forest');
       } catch (e) { /* 页面跳转失败不影响礼物已经到账 */ }

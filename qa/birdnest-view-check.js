@@ -33,8 +33,13 @@
     const next = document.querySelector('[data-ref="gardenNext"]');
     check('garden-switch-exists', !!next, !!next);
     if (next) {
-      next.click();
-      await sleep(700);
+      // 四座园：花草 → 溪畔 → 树木 → 树林，按顺序点到树木花园即可（不写死点几次）
+      for (let i = 0; i < 3; i++) {
+        const cur = data().settings && data().settings.ui && data().settings.ui.gardenTab;
+        if (cur === 'tree') break;
+        next.click();
+        await sleep(700);
+      }
     }
     const tab = data().settings && data().settings.ui && data().settings.ui.gardenTab;
     check('garden-tab-tree', tab === 'tree', tab);
