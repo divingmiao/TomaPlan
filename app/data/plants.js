@@ -16,7 +16,10 @@ export const GARDEN_KINDS = Object.freeze({
   tree: { type: 'tree', name: '树木花园', cells: 60 },
   grove: { type: 'tree', name: '树林花园', cells: 60 },
 });
-export const GARDEN_LIMITS = Object.freeze({ flower: 160, creek: 160, tree: 60 });
+/** 按园导出格子上限，直接取 GARDEN_KINDS.cells，避免再加园时漏掉某一个键。 */
+export const GARDEN_LIMITS = Object.freeze(
+  Object.fromEntries(Object.entries(GARDEN_KINDS).map(([kind, spec]) => [kind, spec.cells])),
+);
 /** 仓库/图鉴的兜底上限：只是防脏数据的保险丝，实际收集多少就能存多少。 */
 export const GARDEN_STORE_MAX = 9999;
 export const GARDEN_LEGACY_SEED_MAX = 80;

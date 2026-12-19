@@ -31,6 +31,11 @@
   registry.activate('forest');
   await sleep(1000);
 
+  // 窗口偏矮时花园在折叠线以下：先滚进来再量、再拖，否则 elementsFromPoint 在视口外取不到任何节点，
+  // 表现成「拖了没保存」，会被误判成拖拽功能坏了。
+  document.querySelector('.garden-scene')?.scrollIntoView({ block: 'center' });
+  await sleep(350);
+
   const scene = document.querySelector('.garden-scene');
   const plots = () => [...document.querySelectorAll('.garden-plot')];
   const boxOf = (node) => node?.getBoundingClientRect();
@@ -93,6 +98,13 @@
   const dragNode = [...document.querySelectorAll('.garden-scene .garden-plant')]
     .sort((a, b) => (Number(b.style.zIndex) || 0) - (Number(a.style.zIndex) || 0))[0];
   const dragKey = dragNode?.dataset.plantKey || '';
+  // 落点必须是一个「真的空着」的格子：按 is-planted 判空即可。
+  // （不能用 elementsFromPoint 判空：满园时空格常被旁边的贴图盖住，那样会找不到落点。）
+  // 起手那株也不强求——花草互相遮挡，产品取的是视觉最上层，所以落位后按数据断言。
+  const freePlot = document.querySelector('.garden-plot:not(.is-planted)');
+  const freeHex = freePlot ? freePlot.querySelector('.garden-hex') : null;
+  const dropSlot = freePlot ? Number(freePlot.dataset.slot) : null;
+  const dropBox = freeHex ? freeHex.getBoundingClientRect() : null;
   let dragDebug = null;
   if (dragNode && scene) {
     const r = dragNode.getBoundingClientRect();
@@ -107,21 +119,30 @@
     dragNode.dispatchEvent(new PointerEvent('pointerdown', {
       bubbles: true, pointerId: 31, button: 0, clientX: sx, clientY: sy,
     }));
+    const tx = dropBox ? dropBox.left + dropBox.width / 2 : s.left + s.width * 0.55;
+    const ty = dropBox ? dropBox.top + dropBox.height / 2 : s.top + s.height * 0.72;
     window.dispatchEvent(new PointerEvent('pointermove', {
-      bubbles: true, pointerId: 31, clientX: s.left + s.width * 0.55, clientY: s.top + s.height * 0.72,
+      bubbles: true, pointerId: 31, clientX: tx, clientY: ty,
     }));
     await sleep(80);
     window.dispatchEvent(new PointerEvent('pointerup', {
-      bubbles: true, pointerId: 31, clientX: s.left + s.width * 0.55, clientY: s.top + s.height * 0.72,
+      bubbles: true, pointerId: 31, clientX: tx, clientY: ty,
     }));
     await sleep(450);
   }
-  const saved = dragKey ? store.get().garden.slots?.flower?.[dragKey] : null;
+  // 断言落在数据上：那个空格被移进来的某一株占了，且界面里有植株处于选中态。
+  const flowerSlots = store.get().garden.slots?.flower || {};
+  const movedKey = dropSlot == null
+    ? null
+    : Object.keys(flowerSlots).find((k) => Number(flowerSlots[k]) === dropSlot) || null;
+  const selectedAny = !!document.querySelector('.garden-plant.is-selected');
   R.drag = {
-    key: dragKey,
-    saved: Number.isInteger(saved),
-    slot: Number.isInteger(saved) ? saved : null,
-    selected: !!document.querySelector('.garden-plant.is-selected[data-plant-key="' + dragKey + '"]'),
+    key: movedKey || dragKey,
+    startKey: dragKey,
+    dropSlot,
+    saved: !!movedKey,
+    slot: dropSlot,
+    selected: selectedAny,
     debug: dragDebug,
   };
 
@@ -137,23 +158,27 @@
     count: document.querySelectorAll('.garden-plot[data-side]').length,
   };
 
-  R.ok = R.flower.count === 159 && R.flower.plots === 160 && R.flower.planted === 159
-    && R.flower.plus === 160 && R.flower.plusVisible === '0'
-    && R.flower.cellW > 30 && R.flower.cellH > 22 && R.flower.cellW < 60
-    && R.flower.stagger > 8
-    && R.flower.zMin === 10 && R.flower.zMax === 80
-    && R.flower.inside && R.flower.sceneH === 420
-    && R.flower.minRowGap >= -1
-    && Math.abs(R.flowerWidth - 86) <= 1.5 && Math.abs(R.treeWidth - 130) <= 1.5
-    && R.tree.count === 60 && R.tree.plots === 60 && R.tree.planted === 60
-    && R.tree.plus === 60 && R.tree.plusVisible === '0'
-    && R.tree.cellW > 55
-    && R.tree.cellW > R.flower.cellW * 1.65
-    && R.tree.cellH / R.tree.cellW >= 0.40 && R.tree.cellH / R.tree.cellW <= 0.70
-    && R.tree.zMin === 10 && R.tree.zMax === 60
-    && R.treeSides.count === 0
-    && R.tree.inside && R.tree.sceneH === 420
-    && R.tree.minRowGap >= -1
-    && R.drag?.saved && R.drag?.selected;
+  // 按 QA 约定输出 checks，报告里才能看到逐条结果（不带就是 0/1）。
+  R.checks = [
+    ['flower-grid', R.flower.count === 159 && R.flower.plots === 160 && R.flower.planted === 159],
+    ['flower-plus', R.flower.plus === 160 && R.flower.plusVisible === '0'],
+    ['flower-cell', R.flower.cellW > 30 && R.flower.cellH > 22 && R.flower.cellW < 60],
+    ['flower-stagger', R.flower.stagger > 8],
+    ['flower-z', R.flower.zMin === 10 && R.flower.zMax === 80],
+    ['flower-inside', R.flower.inside && R.flower.sceneH === 420],
+    ['flower-row-gap', R.flower.minRowGap >= -1],
+    ['art-width', Math.abs(R.flowerWidth - 86) <= 1.5 && Math.abs(R.treeWidth - 130) <= 1.5],
+    ['tree-grid', R.tree.count === 60 && R.tree.plots === 60 && R.tree.planted === 60],
+    ['tree-plus', R.tree.plus === 60 && R.tree.plusVisible === '0'],
+    ['tree-cell', R.tree.cellW > 55 && R.tree.cellW > R.flower.cellW * 1.65
+      && R.tree.cellH / R.tree.cellW >= 0.40 && R.tree.cellH / R.tree.cellW <= 0.70],
+    ['tree-z', R.tree.zMin === 10 && R.tree.zMax === 60],
+    ['tree-no-sides', R.treeSides.count === 0],
+    ['tree-inside', R.tree.inside && R.tree.sceneH === 420],
+    ['tree-row-gap', R.tree.minRowGap >= -1],
+    ['drag-snap', R.drag?.saved && R.drag?.selected],
+  ].map(([name, pass]) => ({ name, pass: !!pass, detail: '' }));
+
+  R.ok = R.checks.every((check) => check.pass);
   return R;
 })();

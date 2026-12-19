@@ -1485,6 +1485,11 @@ export default {
         ctx.toast('这株「' + drag.plant.name + '」已经摆在另一座' + (view.typeLabel || '') + '花园里了，先把它收回来再摆到这里', 2600);
         return;
       }
+      // 满园保护：不拒绝的话 capDecor 会悄悄挤掉列表末尾那株，用户会以为自己的植物丢了。
+      if (view.placedHere >= view.limit) {
+        ctx.toast('这座' + (view.typeLabel || '') + '花园已经摆满 ' + view.limit + ' 格了，先把一株收回来再种', 2600);
+        return;
+      }
       view.saveDecor([...view.selectedKeys, drag.key], { key: drag.key, slot: point.slot });
       ctx.toast('已种下「' + drag.plant.name + '」在第 ' + (point.cell.row + 1) + ' 排第 ' + (point.cell.col + 1) + ' 格', 2200);
     }

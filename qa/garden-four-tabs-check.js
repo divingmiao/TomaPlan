@@ -212,6 +212,24 @@
     && cycleOk
     && R.prevOk;
 
-  R.ok = R.kindsOk && R.placedBothOk && R.guardOk && R.legacyOk && R.uiOk;
+  // 按 QA 约定输出 checks：不带 checks 时报告里会显示「0/1」，看不出到底断了几条。
+  R.checks = [
+    ['data-kinds', R.kindsOk],
+    ['data-placed-both', R.placedBothOk],
+    ['data-guard', R.guardOk],
+    ['data-legacy', R.legacyOk],
+    ['ui-scene', String(R.sceneClass || '').includes('is-creek') && R.gardenName === '溪畔花圃'],
+    ['ui-plants', R.plantCount === 2],
+    ['ui-hint', String(R.hint || '').includes('2座花草花园')],
+    ['ui-light-bg', R.lightBgHasCreek],
+    ['ui-dark-bg', R.darkBgHasCreek],
+    ['ui-dark-overlay', R.darkHasOverlay],
+    ['ui-geometry', R.geometryOk],
+    ['ui-shared-quota', R.sharedQuotaOk],
+    ['ui-cycle', cycleOk],
+    ['ui-cycle-prev', R.prevOk],
+  ].map(([name, pass]) => ({ name, pass: !!pass, detail: '' }));
+
+  R.ok = R.checks.every((check) => check.pass);
   return R;
 })();

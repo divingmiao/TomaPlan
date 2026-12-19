@@ -137,21 +137,33 @@
     await sleep(500);
     const node = pick(treeKey);
     const nr = node ? node.getBoundingClientRect() : null;
+    // 尺寸要在拖拽结束后重新取一次：切园/落位会让卡片重新排版，
+    // 沿用按下前的 sr 会把「页面动了一下」算成「植株跑到画布外面」。
+    const sr2 = scene.getBoundingClientRect();
     const saved = store.get().garden.slots.tree[treeKey];
     topInfo = {
-      nodeTop: nr ? Math.round(nr.top - sr.top) : null,
-      nodeLeft: nr ? Math.round(nr.left - sr.left) : null,
+      nodeTop: nr ? Math.round(nr.top - sr2.top) : null,
+      nodeLeft: nr ? Math.round(nr.left - sr2.left) : null,
       nodeStyleBottom: node ? node.style.bottom : null,
-      sceneH: Math.round(sr.height),
+      sceneH: Math.round(sr2.height),
       nodeH: nr ? Math.round(nr.height) : null,
       slot: Number.isInteger(saved) ? saved : null,
       saved: Number.isInteger(saved),
     };
-    R.insideHoriz = !!nr && nr.left >= sr.left - 1 && nr.right <= sr.right + 1;
-    R.insideVert = !!nr && nr.top >= sr.top - 1 && nr.bottom <= sr.bottom + 1;
+    R.insideHoriz = !!nr && nr.left >= sr2.left - 1 && nr.right <= sr2.right + 1;
+    R.insideVert = !!nr && nr.top >= sr2.top - 1 && nr.bottom <= sr2.bottom + 1;
   }
   R.treeTop = topInfo;
-  R.ok = R.clickKeptSlots && R.clickKeptStyle && R.jump?.ok && R.slotSaved && R.zByRow
-    && R.treeTop?.saved && R.insideHoriz && R.insideVert;
+  R.checks = [
+    ['click-kept-slots', R.clickKeptSlots],
+    ['click-kept-style', R.clickKeptStyle],
+    ['drag-follows', R.jump?.ok],
+    ['drag-slot-saved', R.slotSaved],
+    ['z-by-row', R.zByRow],
+    ['tree-slot-saved', R.treeTop?.saved],
+    ['tree-inside-horiz', R.insideHoriz],
+    ['tree-inside-vert', R.insideVert],
+  ].map(([name, pass]) => ({ name, pass: !!pass, detail: '' }));
+  R.ok = R.checks.every((check) => check.pass);
   return R;
 })();

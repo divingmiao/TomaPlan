@@ -609,7 +609,8 @@ function normalizeGardenPlaced(rawPlaced, rawDecor, collection) {
     return { key, type: plant.type };
   };
 
-  const out = { flower: [], creek: [], tree: [], grove: [] };
+  // 每个园一个列表桶：从 GARDEN_KINDS 推导，以后再加园不用回来改这里。
+  const out = Object.fromEntries(Object.keys(GARDEN_KINDS).map((tab) => [tab, []]));
   // key → 它被摆在哪座园：同一株只能属于一座园（同类型园共用仓库）。
   const owner = new Map();
   const add = (tab, rawKey) => {
