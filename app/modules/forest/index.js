@@ -719,7 +719,8 @@ export default {
       }
 
       // 摆放列表按园独立：garden.placed[tab] 才是这座园里种了什么。
-      // 同一株可以在两座树园各摆一次，因此这里绝不再按“这株归哪座园”去算归属。
+      // 但同类型的几座园共用一间仓库，所以「第 N 株」只能落在其中一座园：
+      // 三株玫瑰可以两株在花草花园、一株在溪畔花圃，绝不能两边各三株。
       const keyIsKnown = (key) => {
         if (typeof key !== 'string') return false;
         const parts = key.split('#');
@@ -745,6 +746,17 @@ export default {
       }
 
       const sameTypeTabs = GARDEN_TABS.filter((spec) => spec.type === tabType);
+      // 同类型其它园里已经摆着的株：这些 key 在本园不能再摆一次（共用一间仓库）。
+      const siblingKeys = new Set();
+      if (placedSource) {
+        for (const spec of sameTypeTabs) {
+          if (spec.id === tab) continue;
+          const list = placedSource[spec.id];
+          if (!Array.isArray(list)) continue;
+          for (const key of list) siblingKeys.add(key);
+        }
+      }
+      const ownedBySibling = (key) => siblingKeys.has(key);
       const tabEntries = selectedKeys
         .map((key) => allByKey.get(key))
         .filter(Boolean);
@@ -949,22 +961,32 @@ export default {
       }
 
       // decor 退化为四园列表的并集，留给旧存档字段和分享图读。
+      // 写盘前再查一次：同类型的别的园如果已经摆了这一株，就不许在本园重复落位。
       function saveDecor(nextKeys, placeAt, removeKey) {
-        const next = capDecor(nextKeys, placeAt && placeAt.key);
+        const placeKey = placeAt && placeAt.key;
         ctx.save('garden:decor', (d) => {
           if (!d.garden || typeof d.garden !== 'object') d.garden = {};
           if (!d.garden.placed || typeof d.garden.placed !== 'object') d.garden.placed = {};
+          let blocked = false;
+          if (placeKey) {
+            for (const spec of sameTypeTabs) {
+              if (spec.id === tab) continue;
+              const list = d.garden.placed[spec.id];
+              if (Array.isArray(list) && list.includes(placeKey)) { blocked = true; break; }
+            }
+          }
+          const source = blocked ? nextKeys.filter((key) => key !== placeKey) : nextKeys;
+          const next = capDecor(source, blocked ? null : placeKey);
           d.garden.placed[tab] = next.slice();
-          d.garden.decor = []
-            .concat(d.garden.placed.flower || [], d.garden.placed.creek || [],
-              d.garden.placed.tree || [], d.garden.placed.grove || []);
+          d.garden.decor = Object.keys(GARDEN_KINDS)
+            .flatMap((kind) => d.garden.placed[kind] || []);
           if (!d.garden.slots || typeof d.garden.slots !== 'object') d.garden.slots = {};
           if (!d.garden.slots[tab] || typeof d.garden.slots[tab] !== 'object') d.garden.slots[tab] = {};
           if (removeKey && d.garden.slots[tab][removeKey] != null) delete d.garden.slots[tab][removeKey];
-          if (placeAt && placeAt.key && next.includes(placeAt.key)) {
+          if (!blocked && placeAt && placeKey && next.includes(placeKey)) {
             const slot = Number(placeAt.slot);
             if (Number.isInteger(slot) && slot >= 0 && slot < geometry.total) {
-              putGardenSlot(d, tab, placeAt.key, slot);
+              putGardenSlot(d, tab, placeKey, slot);
             }
           }
         });
@@ -981,7 +1003,8 @@ export default {
         for (const entry of items) {
           const keys = [];
           for (let i = 0; i < entry.count; i++) keys.push(entry.plant.id + '#' + i);
-          const placed = keys.filter((key) => selectedSet.has(key)).length;
+          // 已摆 = 本园 + 同类型其它园里已经落位的株数：共用一间仓库，额度不按园各算一份。
+          const placed = keys.filter((key) => selectedSet.has(key) || siblingKeys.has(key)).length;
           const full = placedHere >= limit;
           const canPlant = placed < entry.count && !full;
           const hintText = full ? '花园已摆满' : (canPlant ? '拖动种植' : '已全部摆出');
@@ -1005,7 +1028,7 @@ export default {
               event.preventDefault();
               return;
             }
-            const key = keys.find((candidate) => !selectedSet.has(candidate));
+            const key = keys.find((candidate) => !selectedSet.has(candidate) && !siblingKeys.has(candidate));
             if (!key) {
               event.preventDefault();
               return;
@@ -1032,7 +1055,9 @@ export default {
       // 仓库拖拽需要知道当前花园的格子、边界和保存入口；空花园也必须可接收拖放。
       gardenView = {
         tab,
+        typeLabel,
         selectedKeys,
+        ownedBySibling,
         saveDecor,
         placedHere,
         limit,
@@ -1456,6 +1481,10 @@ export default {
       refs.gardenWarehouse.classList.remove('is-picking', 'is-dropping');
       refs.gardenWarehouse.classList.remove('is-drop-target');
       if (!point) return;
+      if (view.ownedBySibling(drag.key)) {
+        ctx.toast('这株「' + drag.plant.name + '」已经摆在另一座' + (view.typeLabel || '') + '花园里了，先把它收回来再摆到这里', 2600);
+        return;
+      }
       view.saveDecor([...view.selectedKeys, drag.key], { key: drag.key, slot: point.slot });
       ctx.toast('已种下「' + drag.plant.name + '」在第 ' + (point.cell.row + 1) + ' 排第 ' + (point.cell.col + 1) + ' 格', 2200);
     }

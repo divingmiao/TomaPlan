@@ -585,12 +585,13 @@ function normalizeGardenSlots(raw, collection) {
 }
 
 /**
- * 花园摆放：每座园各存一份列表（garden.placed[tab]），额度按园算。
- * 同一株可以在同类型的几座园里各摆一次——在树木花园摆过的树拖回仓库，
- * 照样能摆进树林花园的任意格子；花草也一样，花草花园与溪畔花圃各摆一份。
- * 每座园的上限就是它的格子数；仓库（图鉴 count）不设上限，收集多少存多少。
+ * 花园摆放：同类型的几座园共用一间仓库，所以「一株」只能摆在其中的一座园里。
+ * 三株玫瑰最多占三个格子，可以两株摆花草花园、一株摆溪畔花圃，但绝不会两边各三株。
+ * 每座园各存一份列表（garden.placed[tab]），每座园的上限是它的格子数；
+ * 仓库（图鉴 count）不设上限，收集多少存多少。
  * 旧存档的 garden.decor 是「全类型平铺的一串 key」，这里一次性分到各园：
  * 花草进花草花园（溪畔花圃留空，等用户自己搬过去），树木先填树木花园、满了再填树林花园。
+ * 旧存档若在几座同类型园里重复摆了同一株，按 GARDEN_KINDS 的顺序保留前一座，后面的丢掉。
  */
 function normalizeGardenPlaced(rawPlaced, rawDecor, collection) {
   const counts = new Map();
@@ -609,13 +610,15 @@ function normalizeGardenPlaced(rawPlaced, rawDecor, collection) {
   };
 
   const out = { flower: [], creek: [], tree: [], grove: [] };
-  const seen = { flower: new Set(), creek: new Set(), tree: new Set(), grove: new Set() };
+  // key → 它被摆在哪座园：同一株只能属于一座园（同类型园共用仓库）。
+  const owner = new Map();
   const add = (tab, rawKey) => {
     const spec = GARDEN_KINDS[tab];
     if (!spec || out[tab].length >= spec.cells) return false;
     const entry = valid(rawKey);
-    if (!entry || entry.type !== spec.type || seen[tab].has(entry.key)) return false;
-    seen[tab].add(entry.key);
+    if (!entry || entry.type !== spec.type) return false;
+    if (owner.has(entry.key)) return false;
+    owner.set(entry.key, tab);
     out[tab].push(entry.key);
     return true;
   };

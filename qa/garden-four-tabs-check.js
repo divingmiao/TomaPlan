@@ -25,7 +25,8 @@
     { speciesId: tree.id, count: 1 },
   ];
 
-  // 同一株花草在花草花园和溪畔花圃各摆一次：两份列表都要留住
+  // 同类型园共用一间仓库：一株只能摆在其中一座园。这里塞进两座园重复的 key，
+  // 归一化后应按园顺序保留前一座（flower），后面的只留下还没被占用的那一株。
   const both = model.normalizeData({
     garden: {
       collection,
@@ -40,8 +41,10 @@
   }).data.garden;
   R.placedBoth = both.placed;
   R.placedBothOk = both.placed.flower.length === 1
-    && both.placed.creek.length === 2
-    && both.decor.length === 3;
+    && both.placed.flower[0] === flower.id + '#0'
+    && both.placed.creek.length === 1
+    && both.placed.creek[0] === flower.id + '#1'
+    && both.decor.length === 2;
 
   // 溪畔花圃只收花草：树木 key、越界槽位都要被丢掉
   const guard = model.normalizeData({
@@ -140,43 +143,62 @@
 
   R.creekBox = cellBox();
   const navBtn = (label) => document.querySelector('.garden-switch-btn[aria-label="' + label + '"]');
-  const toFlower = navBtn('上一个花园');
-  if (toFlower) { toFlower.click(); await sleep(600); }
+  const readName = () => ((document.querySelector('.garden-switch-name') || {}).textContent || '').trim();
+  // 切园靠点击箭头 + 等名称变化；重负载下 600ms 不一定够，改成「点一次、等名称对上，没对上再点」。
+  const goTo = async (label, expect) => {
+    for (let i = 0; i < 5; i++) {
+      if (readName() === expect) return true;
+      const btn = navBtn(label);
+      if (!btn) return false;
+      btn.click();
+      if (await waitFor(() => readName() === expect, 2500)) return true;
+    }
+    return readName() === expect;
+  };
+
+  R.geometryOk = false;
+  R.toFlowerOk = await goTo('上一个花园', '花草花园');
   R.flowerBox = cellBox();
-  const toCreek = navBtn('下一个花园');
-  if (toCreek) { toCreek.click(); await sleep(600); }
+  R.backToCreekOk = await goTo('下一个花园', '溪畔花圃');
   R.backToCreekClass = (document.querySelector('.garden-scene') || {}).className || '';
   R.geometryOk = sameBox(R.creekBox, R.flowerBox)
     && R.backToCreekClass.includes('is-creek')
+    && R.toFlowerOk && R.backToCreekOk
     && R.creekBox && R.creekBox.count === 160;
 
-  // 左右箭头：四个园的名称循环一圈要能回到原点
-  const readName = () => (document.querySelector('.garden-switch-name') || {}).textContent;
+  // 共用仓库：溪畔花圃已经摆满 2 株（该物种一共 2 株），花草花园里同一物种必须显示
+  // 「已摆 2 / 已全部摆出」，且不可再拖——不能每座园都各摆一份。
+  R.toFlowerShared = await goTo('上一个花园', '花草花园');
+  const stock = document.querySelector('.garden-stock');
+  R.flowerStockText = stock ? ((stock.querySelector('.garden-stock-num') || {}).textContent || '') : '';
+  R.flowerStockHint = stock ? ((stock.querySelector('.garden-stock-hint') || {}).textContent || '') : '';
+  R.flowerStockDraggable = stock ? stock.getAttribute('draggable') : '';
+  R.flowerPlants = document.querySelectorAll('.garden-scene .garden-plant').length;
+  R.sharedQuotaOk = R.toFlowerShared
+    && /已摆 2/.test(R.flowerStockText)
+    && /已全部摆出/.test(R.flowerStockHint)
+    && R.flowerStockDraggable === 'false'
+    && R.flowerPlants === 0;
+  R.backToCreekShared = await goTo('下一个花园', '溪畔花圃');
+
+  // 左右箭头：四个园的名称循环一圈要能回到原点（溪畔 → 树木 → 树林 → 花草 → 溪畔）
   const names = [readName()];
-  const nextBtn = document.querySelector('.garden-switch-btn[aria-label="下一个花园"]');
-  const prevBtn = document.querySelector('.garden-switch-btn[aria-label="上一个花园"]');
-  for (let i = 0; i < 3 && nextBtn; i++) {
-    nextBtn.click();
-    await sleep(420);
+  const stepOk = [];
+  for (const expect of ['树木花园', '树林花园', '花草花园', '溪畔花圃']) {
+    stepOk.push(await goTo('下一个花园', expect));
     names.push(readName());
   }
-  if (nextBtn) { nextBtn.click(); await sleep(420); names.push(readName()); }
   R.cycleNext = names;
+  R.cycleSteps = stepOk;
   const cycleOk = names.length === 5
     && new Set(names.slice(0, 4)).size === 4
     && names[4] === names[0]
-    && names[1] === '树木花园'
+    && stepOk.every(Boolean)
     && names.includes('溪畔花圃');
 
   // 反向：从花草花园往前一次应回到溪畔花圃（最后一个园）
-  if (prevBtn) {
-    // 此刻应已回到溪畔花圃
-    prevBtn.click();
-    await sleep(420);
-  }
-  const backName = readName();
-  R.cyclePrevBack = backName;
-  R.prevOk = !prevBtn || backName === '花草花园';
+  R.prevOk = await goTo('上一个花园', '溪畔花圃');
+  R.cyclePrevBack = readName();
 
   R.uiOk = R.sceneClass.includes('is-creek')
     && R.gardenName === '溪畔花圃'
@@ -186,6 +208,7 @@
     && R.darkBgHasCreek
     && R.darkHasOverlay
     && R.geometryOk
+    && R.sharedQuotaOk
     && cycleOk
     && R.prevOk;
 
