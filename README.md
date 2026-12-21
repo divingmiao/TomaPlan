@@ -10,7 +10,7 @@
 
 ## 下载
 
-免安装的 Windows 压缩包在 [Releases](https://github.com/divingmiao/TomaPlan/releases) 里，解压后双击 `TomaPlan.exe` 即可运行；最新版本见 [v2.5.52-161](https://github.com/divingmiao/TomaPlan/releases/tag/v2.5.52-161)。
+免安装的 Windows 压缩包在 [Releases](https://github.com/divingmiao/TomaPlan/releases) 里，解压后双击 `TomaPlan.exe` 即可运行；最新版本见 [v2.5.53-162](https://github.com/divingmiao/TomaPlan/releases/tag/v2.5.53-162)。
 
 ## 功能
 

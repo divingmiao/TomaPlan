@@ -2,7 +2,19 @@
 
 > 按版本倒序收录每个版本用户可感知的变化。项目简介、构建与协议见 [README.md](README.md)。
 
-## 2026-12-21：2.5.52 当前状态（最新）
+## 2026-12-21：2.5.53 开源版（最新）
+
+| 项 | 内容 |
+|---|---|
+| 内容版本 | **2.5.53** |
+| 阶段 | 开源化与仓库整理；应用行为与 2.5.52 完全一致，没有功能改动 |
+| 正式稳定包 | `dist\TomaPlan-2.5.53-win32-x64-20261221-162.zip`；上一版 `-161`（2.5.52）保留回滚 |
+| 仓库 | MIT 协议，公开在 [github.com/divingmiao/TomaPlan](https://github.com/divingmiao/TomaPlan)；安装包改从 [Releases](https://github.com/divingmiao/TomaPlan/releases) 下载 |
+| QA | 未改代码，沿用 2.5.52 的回归结果：全量 smoke 17/17、语言往返 13/13、数据层词条与弹层覆盖 0 残留 |
+
+这一版不发新功能，只把项目整理成可以公开的样子：补 `LICENSE`（MIT），把原来 73 个版本段落从 README 拆进 `CHANGELOG.md`，README 重写成项目简介并加了英文版 `README.en.md`，四张中文浅色截图进 `docs/screenshots/`。三十余份逐轮 `审计报告-*.md` 收成 `docs/audits.md` 一份履历表后移出仓库（完整报告留在本机 `backup/audits/`），植物图鉴的旧备份也一并移出；200 MB 的安装包走 Releases，不进 Git 历史。
+
+## 2026-12-21：2.5.52
 
 | 项 | 内容 |
 |---|---|

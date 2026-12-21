@@ -10,7 +10,7 @@ Time you focus turns into plants: finish a session, harvest a plant, place it in
 
 ## Download
 
-Unsigned, portable Windows builds live in [Releases](https://github.com/divingmiao/TomaPlan/releases) — unzip and run `TomaPlan.exe`. Latest: [v2.5.52-161](https://github.com/divingmiao/TomaPlan/releases/tag/v2.5.52-161).
+Unsigned, portable Windows builds live in [Releases](https://github.com/divingmiao/TomaPlan/releases) — unzip and run `TomaPlan.exe`. Latest: [v2.5.53-162](https://github.com/divingmiao/TomaPlan/releases/tag/v2.5.53-162).
 
 ## Features
 

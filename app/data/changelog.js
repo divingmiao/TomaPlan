@@ -1,6 +1,17 @@
 // 更新日志：只记用户能感知的变化，按阶段倒序；新阶段加在数组最前面。
 export const CHANGELOG = [
   {
+    version: '2.5.53',
+    date: '2026-12-21',
+    items: [
+      '项目开源：MIT 协议，源码公开在 github.com/divingmiao/TomaPlan，免安装的 Windows 压缩包改从 Releases 下载',
+      '新增 LICENSE、拆分出的 CHANGELOG.md，README 重写为项目简介并提供英文版（README.en.md），四张中文浅色截图随仓库分发',
+      '历次自审整理成 docs/audits.md 一份履历表，只留每轮的日期、主题与结论；完整报告留在作者本机，不随仓库发布',
+      '仓库清理：三十余份逐轮审计报告、植物图鉴的旧备份移出版本控制，安装包走 Releases，不再把 200 MB 的 zip 放进 Git 历史',
+      '应用本身没有任何行为变化，界面、存档与上一版 2.5.52 完全一致',
+    ],
+  },
+  {
     version: '2.5.52',
     date: '2026-12-21',
     items: [
