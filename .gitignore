@@ -56,3 +56,7 @@ qa/asset-backup-*/
 qa/backup-plants-*/
 qa/polish/
 qa/ref-themes/
+
+# 素材历史备份：保留在本机，不进仓库
+*.backup-*.png
+app/assets/**/*.bak*

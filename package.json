@@ -10,8 +10,19 @@
     "dev": "electron . --dev",
     "dist": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoProfile -ExecutionPolicy Bypass -File build-app.ps1 -Shortcut -Zip"
   },
-  "author": "",
+  "author": "divingmiao",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/divingmiao/TomaPlan.git"
+  },
+  "keywords": [
+    "pomodoro",
+    "focus",
+    "electron",
+    "timer",
+    "productivity"
+  ],
   "devDependencies": {
     "electron": "41.7.1"
   }
