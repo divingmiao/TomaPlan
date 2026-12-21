@@ -195,6 +195,27 @@ export const ART_BOTTOM_GAP = {
   "assets/plants/winter/鸟巢/stage07.webp": 0.0854,
   "assets/plants/winter/黄金绿萝/stage04.webp": 0.0479,
   "assets/plants/winter/龟背竹/stage04.webp": 0.0417,
+  // 2.5.54：2.5.21 那批阶段立绘回填后，第二段的留白重新量过
+  "assets/plants/autumn/枫树/stage02.webp": 0.0781,
+  "assets/plants/autumn/银杏/stage02.webp": 0.0781,
+  "assets/plants/special/冬日香料/stage02.webp": 0.0563,
+  "assets/plants/special/姜饼乐园/stage02.webp": 0.0563,
+  "assets/plants/special/巧克力雪境/stage02.webp": 0.0563,
+  "assets/plants/special/木制玩具国/stage02.webp": 0.0563,
+  "assets/plants/special/霜愿树/stage02.webp": 0.0563,
+  "assets/plants/spring/樱花/stage02.webp": 0.0781,
+  "assets/plants/spring/紫藤/stage02.webp": 0.0781,
+  "assets/plants/summer/椰子树/stage02.webp": 0.0781,
+  "assets/plants/winter/三胞胎/stage02.webp": 0.0781,
+  "assets/plants/winter/柠檬树/stage02.webp": 0.0781,
+  "assets/plants/winter/树屋/stage02.webp": 0.0781,
+  "assets/plants/winter/灌木丛/stage02.webp": 0.0781,
+  "assets/plants/winter/猫咪树/stage02.webp": 0.0781,
+  "assets/plants/winter/章鱼树/stage02.webp": 0.0781,
+  "assets/plants/winter/繁茂草/stage02.webp": 0.0781,
+  "assets/plants/winter/花树/stage02.webp": 0.0781,
+  "assets/plants/winter/迎客松/stage02.webp": 0.0781,
+  "assets/plants/winter/鸟巢/stage02.webp": 0.0781,
 };
 
 export function artBottomGap(src) {

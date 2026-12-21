@@ -19,6 +19,7 @@
     { "script": "r128-stats-layout-check.js", "name": "统计页信息架构", "timeout": 90 },
     { "script": "r30-calendar-ddl-check.js", "name": "日历倒数日", "timeout": 60 },
     { "script": "r90-focus-check.js", "name": "专注主流程", "timeout": 120 },
+    { "script": "r141-focus-stage-live-check.js", "name": "专注阶段换图", "timeout": 40 },
     { "script": "r65-plant-check.js", "name": "植物生长", "timeout": 60 },
     { "script": "r19-guide-check.js", "name": "新手引导", "timeout": 60 },
     { "script": "_r19-stats-merge-check.js", "name": "统计合并", "timeout": 90 },
