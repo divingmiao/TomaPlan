@@ -457,25 +457,25 @@ html[data-theme="dark"] .recent-art { background: #16251b; }
 html[data-theme="dark"] .garden-scene.is-flower {
   background-image:
     linear-gradient(180deg, rgba(10, 18, 13, 0.34) 0%, rgba(10, 18, 13, 0.62) 100%),
-    url("../assets/gardens/flower-garden.png");
+    url("../assets/gardens/flower-garden.webp");
 }
 /* 第四座园：溪畔花圃。新加园必须同时补深色，否则夜里还是白天的亮草地 */
 html[data-theme="dark"] .garden-scene.is-creek {
   background-image:
     linear-gradient(180deg, rgba(10, 18, 13, 0.36) 0%, rgba(10, 18, 13, 0.64) 100%),
-    url("../assets/gardens/creek-garden.png");
+    url("../assets/gardens/creek-garden.webp");
 }
 html[data-theme="dark"] .garden-scene.is-tree {
   background-image:
     linear-gradient(180deg, rgba(10, 18, 13, 0.32) 0%, rgba(10, 18, 13, 0.60) 100%),
-    url("../assets/gardens/tree-garden.png");
+    url("../assets/gardens/tree-garden.webp");
 }
 /* 第三座树木园之前漏了深色：夜里还是白天的亮草地，跟两座树园并排就跳出来 */
 html[data-theme="dark"] .garden-scene.is-grove {
   background-position: center 32%;
   background-image:
     linear-gradient(180deg, rgba(8, 16, 11, 0.42) 0%, rgba(8, 16, 11, 0.66) 100%),
-    url("../assets/gardens/grove-garden.png");
+    url("../assets/gardens/grove-garden.webp");
 }
 html[data-theme="dark"] .garden-scene::after {
   box-shadow: inset 0 0 0 1px rgba(184, 220, 196, 0.16), inset 0 -18px 26px rgba(2, 8, 4, 0.18);

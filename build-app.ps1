@@ -80,12 +80,19 @@ if (Test-Path -LiteralPath $qaOut) { Remove-Item -LiteralPath $qaOut -Recurse -F
 $debugOut = Join-Path $OutDir 'debug.log'
 if (Test-Path -LiteralPath $debugOut) { Remove-Item -LiteralPath $debugOut -Force }
 
-# 死重剔除：源码里的历史 .bak 备份、只在打包时用的 rcedit，都不进成品
-$bakFiles = Get-ChildItem -LiteralPath (Join-Path $AppOut 'app') -Recurse -File -Filter '*.bak*'
-if ($bakFiles) {
-  $bakKB = [int](((($bakFiles | Measure-Object Length -Sum).Sum) / 1KB))
-  $bakFiles | Remove-Item -Force
-  Write-Host "   已剔除 app 内历史备份 $($bakFiles.Count) 个（约 $bakKB KB）"
+# 死重剔除：源码里的历史备份图、只在打包时用的 rcedit，都不进成品
+# 历史图命名约定（都带日期或版本尾标，且代码零引用）：
+#   *.bak*  *-garden.backup-20261205.png  scene_pond.pre-land-20261205.webp
+#   scene_pond.fakecircle-20261205.webp   scene_pond.v108-20261205.webp
+# 只认这些尾标 + 日期/版本号，避免误删正常素材。
+$historyPattern = '(?i)(\.bak|\.backup-|\.pre-land-|\.fakecircle-|\.v\d+[a-z]?-)'
+$historyFiles = Get-ChildItem -LiteralPath (Join-Path $AppOut 'app') -Recurse -File |
+  Where-Object { $_.Name -match $historyPattern }
+if ($historyFiles) {
+  $histKB = [int](((($historyFiles | Measure-Object Length -Sum).Sum) / 1KB))
+  $historyFiles | Remove-Item -Force
+  Write-Host "   已剔除 app 内历史备份 $($historyFiles.Count) 个（约 $histKB KB）"
+  $historyFiles | ForEach-Object { Write-Host "     - $($_.FullName.Substring($AppOut.Length + 1))" }
 }
 $rceditInPkg = Join-Path $AppOut 'assets\rcedit-x64.exe'
 if (Test-Path -LiteralPath $rceditInPkg) { Remove-Item -LiteralPath $rceditInPkg -Force; Write-Host "   已剔除成品内的 rcedit-x64.exe（仅打包时需要）" }

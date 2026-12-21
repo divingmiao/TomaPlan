@@ -105,14 +105,14 @@
   R.hint = hintEl ? hintEl.textContent.trim() : '';
   R.plantCount = scene ? scene.querySelectorAll('.garden-plant').length : 0;
   const bg = scene ? getComputedStyle(scene).backgroundImage : '';
-  R.lightBgHasCreek = bg.includes('creek-garden.png');
+  R.lightBgHasCreek = /creek-garden\.(png|webp)/.test(bg);
 
   const html = document.documentElement;
   const prevTheme = html.dataset.theme;
   html.dataset.theme = 'dark';
   await sleep(260);
   const darkBg = scene ? getComputedStyle(scene).backgroundImage : '';
-  R.darkBgHasCreek = darkBg.includes('creek-garden.png');
+  R.darkBgHasCreek = /creek-garden\.(png|webp)/.test(darkBg);
   // 深色那条规则是「暗色渐变 + 同一张图」，浅色那条是「白色淡渐变」
   R.darkHasOverlay = /rgba\(8|rgba\(10|rgba\(11/.test(darkBg);
   html.dataset.theme = prevTheme || 'light';
