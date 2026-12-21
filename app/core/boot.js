@@ -283,7 +283,12 @@ async function boot() {
     applyTheme(store.get().settings.app.theme);
     try { if (window.__syncSidebarTheme) window.__syncSidebarTheme(); } catch (e) { /* 忽略 */ }
     const lang = store.get().settings.app.lang || 'zh';
-    if (lang !== cachedLang()) applyLang(lang);
+    if (lang !== cachedLang()) {
+      applyLang(lang);
+      // i18n 会把改过的文本还原/重译，但「按语言判断要不要渲染」的地方（农历、日期格式、
+      // 数字量词）不会自己刷新，重挂一次当前页最省事，也不会丢数据。
+      try { registry.remount(); } catch (e) { console.error('[boot] remount after lang fail', e); }
+    }
     try { timer.refreshKeepAwake(); } catch (e) { /* 忽略 */ }
   });
   updateFootHint(store);

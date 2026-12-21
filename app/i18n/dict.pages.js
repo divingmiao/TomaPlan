@@ -335,4 +335,52 @@ export const PAGE_DICT = {
     'Air quality is so-so; sensitive people should keep outdoor time short.',
   '能见度较低，出门注意车流，别边走边看手机。':
     'Visibility is low — watch the traffic and stay off your phone while walking.',
+
+  // ---------- 设置页：模块简介 ----------
+  '随手记，可置顶与搜索': 'Quick notes you can pin and search',
+  '随机数、骰子、答案之书和塔罗抽牌；独立小工具，关掉不影响计时':
+    'Random numbers, dice, the answer book and tarot draws — standalone toys; turning them off does not affect timing',
+  '抓取 MSN 天气，给出门前的建议；关掉不影响计时和任务':
+    'Pulls the MSN forecast with advice before you head out — turning it off does not affect timing or tasks',
+  '实验流程与灵感的自由画布': 'A free canvas for experiment flows and stray ideas',
+  '恢复默认分组、名称与顺序': 'Restore default groups, names and order',
+  '点击修改分组名称，留空恢复默认': 'Click to rename the group; leave it empty to restore the default',
+  '在组内上移': 'Move up in group',
+  '在组内下移': 'Move down in group',
+  '新标签，例如「会议」，回车添加': 'New tag, e.g. “Meeting” — press Enter',
+  '更新日志，可上下滚动': 'Changelog, scrollable',
+
+  // ---------- 设置页：任务标签 ----------
+  '任务标签': 'Task tags',
+  '加几个自己用得上的分类，比如「工作」「学习」；最多 12 个':
+    'Add up to 12 categories that fit your day — “Work”, “Study” and so on',
+  '恢复默认标签': 'Restore default tags',
+
+  // ---------- 设置页：数据与备份 ----------
+  '每天第一次保存时会自动留一份当天备份，最多保留 14 天；「立即备份」随时手动存一份。恢复、清空或记录数量大幅减少时，覆盖前会再留一份快照。手动备份和旧版本升级前的快照同样只留最近 14 天，过期会自动删除，误操作仍能捞回来。':
+    'The first save of each day keeps a backup, and backups stay for 14 days. “Back up now” saves one whenever you like. Restoring, clearing or a sharp drop in records takes another snapshot before overwriting. Manual backups and pre-upgrade snapshots also keep the last 14 days, so a wrong click is still recoverable.',
+
+  // ---------- 设置页：关于 ----------
+  '运行方式': 'Runtime',
+  '快捷键': 'Shortcuts',
+  '空格 = 开始 / 暂停；Ctrl+Alt+Space 全局生效；Ctrl+Alt+N = 便签小窗':
+    'Space = start / pause; Ctrl+Alt+Space works globally; Ctrl+Alt+N = note window',
+  'TomaPlan · 面向日常专注与学习工作的模块化工具。没有账号、没有云同步，所有记录都在你自己的电脑里。':
+    'TomaPlan · a modular tool for everyday focus and study. No accounts, no cloud sync — every record stays on your own computer.',
+
+  // ---------- 专注模式浮层 ----------
+  '草地晨光': 'Meadow Morning',
+  '草塘暖阳': 'Sunlit Pond',
+  '海底静水': 'Still Water',
+  '雪原初雪': 'First Snow',
+  '选择专注背景': 'Choose a focus backdrop',
+  '退出专注模式': 'Exit focus mode',
+  '退出专注模式（Esc）': 'Exit focus mode (Esc)',
+  '今天的地还空着，去小森林种一棵吧': 'The ground is empty today — go plant one in the forest',
+  '一株植物，一段安静的时间': 'One plant, one quiet stretch of time',
+
+  // ---------- 设置页：更新日志标题（条目本身按约定不翻译） ----------
+  '更新日志': 'Changelog',
+  '只记能感觉到的变化': 'Only the changes you can feel',
+  '当前': 'Current',
 };

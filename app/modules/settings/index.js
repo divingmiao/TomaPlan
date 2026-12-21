@@ -8,6 +8,14 @@ import { defaultData, normalizeTags } from '../../core/model.js';
 import { showGuide } from '../../core/guide.js';
 import { CHANGELOG } from '../../data/changelog.js';
 import { applyTheme } from '../../core/theme.js';
+import { t as tr } from '../../core/i18n.js';
+
+/** 英文界面下把「没被用户改过的默认分组名」按词条显示；改过的名字属于用户数据，原样保留 */
+function groupTitleForShow(title, fallback) {
+  if (title !== fallback) return title;
+  if (document.documentElement.dataset.lang !== 'en') return title;
+  return tr(title) || title;
+}
 
 export default {
   id: 'settings',
@@ -109,18 +117,19 @@ export default {
       for (const group of groups) {
         const defs = movable.filter(d => ctx.registry.navGroupOf(d.id) === group.id);
         const meta = ctx.registry.navGroupMeta(group.id) || group;
+        const shown = groupTitleForShow(meta.title, group.fallback);
         host.append(el('div', { class: 'nav-group-set', dataset: { navGroupSet: group.id } }, [
           el('div', { class: 'nav-group-set-head' }, [
             el('input', {
               class: 'nav-group-name-input',
               'data-ref': 'nav-group-title-' + group.id,
-              value: meta.title,
+              value: shown,
               maxlength: '12',
               title: '点击修改分组名称，留空恢复默认',
               'aria-label': '重命名分组「' + meta.title + '」',
               onkeydown: (e) => {
                 if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
-                else if (e.key === 'Escape') { e.target.dataset.cancelRename = '1'; e.target.value = meta.title; e.target.blur(); }
+                else if (e.key === 'Escape') { e.target.dataset.cancelRename = '1'; e.target.value = shown; e.target.blur(); }
               },
               onchange: (e) => {
                 if (e.target.dataset.cancelRename) { delete e.target.dataset.cancelRename; return; }
@@ -438,7 +447,7 @@ export default {
       clear(host);
       host.append(head('语言', ''));
       const lang = ctx.data.settings.app.lang === 'en' ? 'en' : 'zh';
-      const seg = el('div', { class: 'seg seg-lang' }, [
+      const seg = el('div', { class: 'seg seg-lang', 'data-i18n-skip': '' }, [
         ['zh', '中文'], ['en', 'English'],
       ].map(([value, label]) => el('button', {
         class: value === lang ? 'is-active' : '',
@@ -844,7 +853,8 @@ export default {
       const host = secs.logs;
       clear(host);
       host.append(head('更新日志', '只记能感觉到的变化'));
-      const list = el('div', { class: 'log-list' });
+      // 更新日志按约定只提供中文：整块标 skip，英文界面也不翻译，切换语言时保持原样。
+      const list = el('div', { class: 'log-list', 'data-i18n-skip': '' });
       CHANGELOG.forEach((entry, i) => {
         const items = el('ul', { class: 'log-items' }, entry.items.map(t => el('li', { text: t })));
         list.append(el('div', { class: 'log-entry' + (i === 0 ? ' is-latest' : '') }, [

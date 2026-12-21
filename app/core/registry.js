@@ -604,11 +604,19 @@ export function createRegistry(deps) {
   bus.on('store:ready', refreshNavBadges);
   if (typeof window !== 'undefined') window.setInterval(refreshNavBadges, 60000);
 
+  /** 强制重挂当前页：语言切换后，按语言分支渲染的地方（农历、日期格式等）要重算一次 */
+  function remount() {
+    if (!activeId) return false;
+    const id = activeId;
+    unmountActive(true);
+    return activate(id);
+  }
+
   Object.assign(api, {
     register, initModules, activate, setEnabled, isEnabled, enabledList,
     list, get, buildNav, refreshNav, navIds, setNavOrder, resetNavOrder,
     navGroupOf, navGroupMeta, navGroupTitle, setNavGroup, resetNavGroups,
-    setNavGroupTitle, resetNavGroupTitles,
+    setNavGroupTitle, resetNavGroupTitles, remount,
   });
   // 注意：Object.assign 会把 getter 求值成"当时"的值，必须用 defineProperty 才能保持实时
   Object.defineProperty(api, 'activeId', { get: () => activeId, enumerable: true });

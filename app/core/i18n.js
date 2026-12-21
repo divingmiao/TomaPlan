@@ -141,10 +141,29 @@ const RULES = [
     (m) => m[1] + ' done today; uncheck repeating tasks above, or use Completed to undo.'],
   [/^「(.+?)」今天已完成，可在重复任务里撤销$/, (m) => '“' + m[1] + '” is done for today — undo it from repeating tasks.'],
   [/^目标\s*(\d+)\s*个番茄，已完成\s*(\d+)\s*个$/, (m) => 'Goal ' + m[1] + ' pomodoros, ' + m[2] + ' done'],
+  // 设置页：分组编辑器与标签的带名字提示（名字本身是用户数据，译不出就整句留中文）
+  [/^重命名分组「(.+?)」$/, (m) => { const n = lookup(m[1]); return n ? 'Rename group “' + n + '”' : null; }],
+  [/^修改「(.+?)」的分组$/, (m) => { const n = lookup(m[1]); return n ? 'Change group of “' + n + '”' : null; }],
+  [/^删掉「(.+?)」$/, (m) => { const n = lookup(m[1]); return n ? 'Delete “' + n + '”' : null; }],
+  [/^上次备份：(.+?) · 共 (\d+) 份(?:（保留 (\d+) 天）)?$/,
+    (m) => {
+      const when = fmtStamp(m[1]);
+      if (!when) return null;
+      return 'Last backup: ' + when + ' · ' + m[2] + (Number(m[2]) === 1 ? ' file' : ' files') + (m[3] ? ' (kept ' + m[3] + ' days)' : '');
+    }],
+  [/^最近一份：(.+)$/, (m) => 'Latest: ' + m[1]],
+  [/^共\s*(\d+)\s*个版本\s*·\s*在框内上下滚动查看更早的记录$/, (m) => m[1] + ' versions · scroll inside the box for older ones'],
   // 通用兜底：已词条化的前缀 + 数字（例：连续 12 → Streak 12）
   [/^([\u4e00-\u9fa5]{2,12})\s*(\d+)$/, (m) => (MAP[m[1]] ? MAP[m[1]] + ' ' + m[2] : null)],
 ];
 const MONTH_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** 「12月21日 10:39」这种带时刻的日期，给备份状态这类句子用 */
+function fmtStamp(s) {
+  const m = /^(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*(\d{1,2}:\d{2})$/.exec(String(s).trim());
+  if (!m) return null;
+  return MONTH_EN[Number(m[1]) - 1] + ' ' + m[2] + ', ' + m[3];
+}
 
 // 分段替换用的键：只取 2 字以上的词条，长键优先，避免「专注」先吃掉「专注模式」
 const PHRASE_KEYS = Object.keys(MAP).filter(k => k.length >= 2).sort((a, b) => b.length - a.length);
@@ -271,6 +290,14 @@ function translateCore(core) {
   return null;
 }
 
+/* 原文台账：翻译是就地改 DOM，切回中文时没有中文源码可再取一次，
+   所以第一次改某个文本节点/属性时把原值记下来，切回中文按台账还原。
+   Set 只用来遍历，WeakMap 存值——节点被模块回收后，下次还原会跳过并自然释放。 */
+const TOUCHED_TEXT = new Set();
+const ORIGINAL_TEXT = new WeakMap();
+const TOUCHED_ATTR = new Set();
+const ORIGINAL_ATTR = new WeakMap();
+
 function translateTextNode(node) {
   const value = node.nodeValue;
   if (!value || !CJK.test(value)) return;
@@ -278,6 +305,10 @@ function translateTextNode(node) {
   if (!m) return;
   const out = translateCore(m[2]);
   if (out == null || out === m[2]) return;
+  // 台账要每次翻译都重新登记：还原过一次的节点，原文还留在 WeakMap 里，
+  // 但 Set 已清空——只按 has() 判断会导致第二次切英文后还原不回来。
+  if (!ORIGINAL_TEXT.has(node)) ORIGINAL_TEXT.set(node, value);
+  TOUCHED_TEXT.add(node);
   node.nodeValue = m[1] + out + m[3];
 }
 
@@ -288,8 +319,33 @@ function translateElement(el) {
     const v = el.getAttribute && el.getAttribute(name);
     if (!v || !CJK.test(v)) continue;
     const out = translateCore(v);
-    if (out != null && out !== v) el.setAttribute(name, out);
+    if (out == null || out === v) continue;
+    let map = ORIGINAL_ATTR.get(el);
+    if (!map) {
+      map = Object.create(null);
+      ORIGINAL_ATTR.set(el, map);
+    }
+    if (map[name] == null) map[name] = v;
+    TOUCHED_ATTR.add(el);
+    el.setAttribute(name, out);
   }
+}
+
+/** 切回中文：按台账把改过的文本与属性还原成中文原文 */
+function restoreOriginals() {
+  for (const node of TOUCHED_TEXT) {
+    if (!node.isConnected) continue;
+    const orig = ORIGINAL_TEXT.get(node);
+    if (orig != null && node.nodeValue !== orig) node.nodeValue = orig;
+  }
+  TOUCHED_TEXT.clear();
+  for (const el of TOUCHED_ATTR) {
+    if (!el.isConnected) continue;
+    const map = ORIGINAL_ATTR.get(el);
+    if (!map) continue;
+    for (const name of Object.keys(map)) el.setAttribute(name, map[name]);
+  }
+  TOUCHED_ATTR.clear();
 }
 
 function skipped(node) {
@@ -380,16 +436,20 @@ export function isEnglish() {
   return currentLang === 'en';
 }
 
-/** 应用语言：写 html 属性、清空旧译文并整页重译一次 */
+/** 应用语言：写 html 属性，英文整页重译一次，中文按台账还原 */
 export function applyLang(value) {
   const lang = normalizeLang(value);
+  const prev = currentLang;
   currentLang = lang;
   document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
   document.documentElement.dataset.lang = lang;
   try { localStorage.setItem(LANG_KEY, lang); } catch (e) { /* 忽略 */ }
   if (lang === 'en') {
-    translateIn(document.body);
     startTranslation();
+    translateIn(document.body);
+  } else if (prev === 'en') {
+    // 只有「英文 → 中文」才需要还原：启动时本来就没有译文可撤
+    restoreOriginals();
   }
   return lang;
 }

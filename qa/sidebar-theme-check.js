@@ -23,5 +23,5 @@
   btn.click();
   await wait(320);
   checks.push({ name: '可往返', pass: document.documentElement.dataset.theme === before, detail: document.documentElement.dataset.theme });
-  return { checks, out: { before, after, stored, labelBefore, labelAfter } };
+  return { ok: checks.every(c => c.pass), errors: checks.filter(c => !c.pass).map(c => ({ name: c.name, detail: c.detail || '' })), checks, out: { before, after, stored, labelBefore, labelAfter } };
 })();
