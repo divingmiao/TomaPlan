@@ -8,6 +8,13 @@ import { PLANTS, STAGE_NAMES, SEASONS, GARDEN_KINDS } from '../data/plants.js';
 import { UI_DICT } from '../i18n/dict.ui.js';
 import { MODULE_DICT } from '../i18n/dict.modules.js';
 import { PAGE_DICT } from '../i18n/dict.pages.js';
+import { PLANT_DESC } from '../i18n/data.plants.js';
+import { TAROT_CARDS, RANKS } from '../data/tarot.js';
+import { TAROT_MAJOR_EN, TAROT_SUIT_EN, TAROT_RANK_EN } from '../i18n/data.tarot.js';
+import { CHALLENGE_CONTENT } from '../data/challenges.js';
+import { CHALLENGE_EN } from '../i18n/data.challenges.js';
+import { BANKS } from '../data/corpus.js';
+import { CORPUS_EN } from '../i18n/data.corpus.js';
 
 export const LANGS = ['zh', 'en'];
 const LANG_KEY = 'yantu.lang';
@@ -34,6 +41,54 @@ const DATA_MAP = (() => {
   for (const k of Object.values(GARDEN_KINDS)) {
     const en = { 花草花园: 'Flower Garden', 溪畔花圃: 'Creekside Bed', 树木花园: 'Tree Garden', 树林花园: 'Grove' }[k.name];
     if (en) m[k.name] = en;
+  }
+  // 186 条植物简介：单独维护在 data.plants.js，键与 desc 原文逐字一致
+  Object.assign(m, PLANT_DESC);
+  // 塔罗：大阿卡纳走词条；小阿卡纳按 tarot.js 同一套规则拼英文，键仍是拼出来的中文原句
+  m['大阿卡纳'] = 'Major Arcana';
+  m['小阿卡纳'] = 'Minor Arcana';
+  Object.assign(m, { 火: 'Fire', 水: 'Water', 风: 'Air', 土: 'Earth' });
+  for (const card of TAROT_CARDS) {
+    if (card.suit === 'major') {
+      const en = TAROT_MAJOR_EN[card.name];
+      if (!en) continue;
+      m[card.name] = en.name;
+      m[card.keywords] = en.keywords;
+      m[card.upright] = en.upright;
+      m[card.reversed] = en.reversed;
+      m[card.advice] = en.advice;
+      continue;
+    }
+    const suit = TAROT_SUIT_EN[card.suitName];
+    const rankZh = (RANKS.find(r => r.mark === card.symbol) || {}).name;
+    const rank = TAROT_RANK_EN[rankZh];
+    if (!suit || !rank) continue;
+    m[card.suitName] = suit.name;
+    m[card.name] = rank.name + ' of ' + suit.name;
+    // 小阿卡纳读法：先讲这一阶的处境，再用牌组的语气补一句，比「A；B；C」顺
+    const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
+    m[card.keywords] = rank.keywords + ' · ' + suit.keywords;
+    m[card.upright] = cap(rank.upright) + ' — ' + suit.upright + '.';
+    m[card.reversed] = cap(rank.reversed) + ' — ' + suit.reversed + '.';
+    m[card.advice] = cap(rank.advice) + ' — ' + suit.advice + '.';
+  }
+  // 挑战中心：段位名、七色、14 类挑战的名称与 summary/content
+  Object.assign(m, CHALLENGE_EN.ranks, CHALLENGE_EN.colors, CHALLENGE_EN.names);
+  for (const id of Object.keys(CHALLENGE_CONTENT)) {
+    const zh = CHALLENGE_CONTENT[id];
+    const en = CHALLENGE_EN.content[id];
+    if (!zh || !en) continue;
+    m[zh.summary] = en.summary;
+    m[zh.content] = en.content;
+  }
+  // 语料库：按 group + 下标对齐取中文原句做键（多出来的英文自动忽略）
+  for (const group of Object.keys(CORPUS_EN)) {
+    for (const slot of Object.keys(CORPUS_EN[group])) {
+      const zhList = (BANKS[group] || {})[slot] || [];
+      CORPUS_EN[group][slot].forEach((en, i) => {
+        if (typeof en === 'string' && zhList[i]) m[zhList[i]] = en;
+      });
+    }
   }
   return m;
 })();
@@ -153,6 +208,57 @@ const RULES = [
     }],
   [/^最近一份：(.+)$/, (m) => 'Latest: ' + m[1]],
   [/^共\s*(\d+)\s*个版本\s*·\s*在框内上下滚动查看更早的记录$/, (m) => m[1] + ' versions · scroll inside the box for older ones'],
+  // 挑战档位（例：累计专注 VIII / 图鉴收集家 III / 第 1 周 · 红色 / 赛季 A）
+  [/^第\s*(\d+)\s*周\s*·\s*(.+)$/, (m) => { const c = lookup(m[2]); return c ? 'Week ' + m[1] + ' · ' + c : null; }],
+  [/^(.+?)\s+(VIII|VII|VI|IV|V|III|II|I)$/, (m) => { const b = lookup(m[1]); return b ? b + ' ' + m[2] : null; }],
+  [/^赛季\s*([A-D])$/, 'Season $1'],
+  [/^第\s*(\d+)\s*步$/, 'Step $1'],
+  [/^(\d+(?:\.\d+)?)\s*小时$/, '$1 h'],
+  // 挑战中心：按档位 / 抽奖 / 礼物队列拼出来的句子
+  // 句子里的变量本身可能是组合串（如「段位 I · 专注小白」「1 周」），
+  // 所以统一走 trAny：先查词条，再走分段，都没有且不含中文就原样保留（"0 min"）。
+  [/^每日礼物\s*×\s*(\d+)$/, '$1 daily gifts'],
+  [/^(.+?)\s+种子包\s*\+\s*每日礼物\s*×\s*(\d+)$/, (m) => {
+    const who = trAny(m[1]);
+    return who ? who + ' seed pack + ' + m[2] + ' daily gifts' : null;
+  }],
+  [/^每\s*(\d+)\s*小时\s*(\d+)\s*份每日礼物$/, (m) => m[2] + (Number(m[2]) === 1 ? ' daily gift' : ' daily gifts') + ' per ' + m[1] + ' h'],
+  [/^种子包\s*\+\s*每日礼物\s*×\s*(\d+)$/, 'seed pack + $1 daily gifts'],
+  [/^下一档\s*(.+)$/, (m) => { const v = trAny(m[1]); return v ? 'Next: ' + v : null; }],
+  [/^距离「(.+?)」还差\s*(.+)$/, (m) => {
+    const t = trAny(m[1]); const d = trAny(m[2]);
+    return t && d ? d + ' to go to “' + t + '”' : null;
+  }],
+  [/^本赛季实际专注\s*(.+?)，达到\s*(.+?)\s*后开启$/, (m) => {
+    const a = trAny(m[1]); const b = trAny(m[2]);
+    return a && b ? a + ' of focus this season; opens at ' + b : null;
+  }],
+  [/^本期已结束 · 最终\s*(.+)$/, (m) => { const v = trAny(m[1]); return v ? 'Ended · final ' + v : null; }],
+  [/^本期已结束 · 有\s*(\d+)\s*个档位可以领取$/, 'Ended · $1 tiers to claim'],
+  [/^本期已结束 · 最终\s*(\d+)\s*个档位可领$/, 'Ended · $1 tiers to claim'],
+  [/^本期已结束，明年\s*(\d+)\s*月\s*(\d+)\s*日再来$/, (m) => 'Ended — back on ' + MONTH_EN[Number(m[1]) - 1] + ' ' + m[2]],
+  [/^已收\s*(\d+)\s*\/\s*(\d+)\s*档$/, '$1 / $2 claimed'],
+  [/^(\d+)\s*份可领$/, '$1 claimable'],
+  [/^(\d+)\s*项待处理$/, '$1 pending'],
+  [/^空\s*([\d.]+)%$/, 'Empty $1%'],
+  [/^当季已拥有花草\s*([\d.]+)%$/, 'Seasonal flowers $1%'],
+  [/^当季已拥有树木\s*([\d.]+)%$/, 'Seasonal trees $1%'],
+  [/^当日仙子\s*([\d.]+)%$/, 'Pixie of the day $1%'],
+  [/^本期累计已抽\s*(\d+)\s*次$/, '$1 draws this event'],
+  [/^已解锁仙子\s*(\d+)\s*\/\s*(\d+)$/, '$1 / $2 pixies unlocked'],
+  [/^当前段位\s*(.+)$/, (m) => { const v = trAny(m[1]); return v ? 'Rank ' + v : null; }],
+  [/^起始\s*(\d+)（上季未入段）$/, 'start $1 (no rank last season)'],
+  [/^起始\s*(.+?)（上季\s*(.+?)掉 5 段，最低 0）$/, (m) => 'start ' + m[1] + ' (was ' + m[2] + ', down 5, floor 0)'],
+  [/^已到段位 VIII，再专注\s*(.+?)\s*获得第 1 份$/, (m) => { const v = trAny(m[1]); return v ? 'At rank VIII; another ' + v + ' of focus earns the next' : null; }],
+  [/^下一份还差\s*(.+)$/, (m) => { const v = trAny(m[1]); return v ? 'Next in ' + v : null; }],
+  [/^已获\s*(\d+)\s*份$/, '$1 earned'],
+  [/^已领\s*(\d+)\s*份$/, '$1 claimed'],
+  [/^待领\s*(\d+)\s*份$/, '$1 pending'],
+  [/^第\s*(\d+)\/(\d+)\s*份$/, '$1 / $2'],
+  [/^打开第\s*(\d+)\/(\d+)\s*份$/, 'Open $1 / $2'],
+  [/^第\s*(\d+)\s*份$/, '#$1'],
+  [/^已领取「(.+?)」，种子包已存好$/, (m) => { const v = trAny(m[1]); return v ? 'Claimed “' + v + '” — the seed pack is stored' : null; }],
+  [/^「(.+?)」种子包已经种下，开始浇水吧$/, (m) => { const v = trAny(m[1]); return v ? '“' + v + '” seed planted — time to water it' : null; }],
   // 通用兜底：已词条化的前缀 + 数字（例：连续 12 → Streak 12）
   [/^([\u4e00-\u9fa5]{2,12})\s*(\d+)$/, (m) => (MAP[m[1]] ? MAP[m[1]] + ' ' + m[2] : null)],
 ];
@@ -179,6 +285,18 @@ function lookup(core) {
     if (v != null) return v;
   }
   return null;
+}
+
+/**
+ * 模板规则里套变量时用：变量本身可能还是「组合串」或纯英文数字。
+ * 依次试 词条 → 分段 → 宽分段；都不行且不含中文就当已经是英文，原样返回。
+ */
+function trAny(value) {
+  const s = String(value == null ? '' : value).trim();
+  if (!s) return '';
+  const hit = lookup(s) || compose(s) || composeWide(s);
+  if (hit) return hit;
+  return CJK.test(s) ? null : s;
 }
 
 /**

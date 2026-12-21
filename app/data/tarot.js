@@ -136,7 +136,7 @@ const MAJORS = [
   },
 ];
 
-const SUITS = [
+export const SUITS = [
   {
     key: 'wands', name: '权杖', element: '火', glyph: '✦',
     keywords: '行动 · 热情 · 创造',
@@ -167,7 +167,7 @@ const SUITS = [
   },
 ];
 
-const RANKS = [
+export const RANKS = [
   {
     name: '首牌', mark: 'A', keywords: '种子 · 机会',
     upright: '一个新的开始正在出现',
@@ -284,3 +284,4 @@ export const TAROT_CARDS = [
 ];
 
 export const TAROT_PICKS = 7;
+

@@ -24,6 +24,9 @@
     { "script": "_r19-stats-merge-check.js", "name": "统计合并", "timeout": 90 },
     { "script": "r132-plant-desc-check.js", "name": "植物简介一致性", "timeout": 60 },
     { "script": "garden-four-tabs-check.js", "name": "四园与溪畔花圃", "timeout": 90 },
+    { "script": "data-i18n-check.js", "name": "数据层英文词条", "timeout": 40 },
+    { "script": "lang-roundtrip-check.js", "name": "中英往返还原", "timeout": 200 },
+    { "script": "overlay-i18n-check.js", "name": "弹层英文覆盖", "timeout": 200 },
     { "script": "pages-check.js", "name": "13 页面挂载", "timeout": 90 }
   ],
   "special": [
