@@ -190,3 +190,12 @@ if ($Zip) {
 
 $size = [math]::Round(((Get-ChildItem -LiteralPath $OutDir -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), 1)
 Write-Host "   体积：$size MB"
+
+# 打完就清 dist：只留最近 2 个安装目录与 4 个 zip（规则见 qa/clean-dist.ps1）
+$cleaner = Join-Path $PSScriptRoot 'qa\clean-dist.ps1'
+if ((Test-Path -LiteralPath $cleaner) -and -not $Qa) {
+  Write-Host ''
+  Write-Host '== 清理 dist =='
+  try { & $cleaner -KeepDirs 2 -KeepZips 4 | ForEach-Object { Write-Host "   $_" } }
+  catch { Write-Host "   清理失败（不影响本次打包）：$($_.Exception.Message)" }
+}

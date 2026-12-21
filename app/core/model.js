@@ -94,6 +94,8 @@ export function defaultData() {
         gpuMode: 'auto',
         // 主题：light / dark / auto（auto = 跟随 Windows 系统）
         theme: 'light',
+        // 界面语言：zh / en；只影响界面文案，不改用户数据
+        lang: 'zh',
       },
       // 界面选择：只记录“上次停在哪儿”，避免重启或切页后回到默认筛选
       ui: {
@@ -271,6 +273,7 @@ function normalizeSettings(raw) {
         ? a.gpuMode
         : (a.gpuAcceleration === true ? 'on' : base.app.gpuMode),
       theme: ['light', 'dark', 'auto'].includes(a.theme) ? a.theme : base.app.theme,
+      lang: a.lang === 'en' || a.lang === 'zh' ? a.lang : base.app.lang,
     },
     ui: {
       // 旧版「周报」已并入统计页：把上次停在周报的用户送到统计的「阶段回顾」视图。

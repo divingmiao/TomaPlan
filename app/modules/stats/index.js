@@ -730,7 +730,7 @@ export default {
       clear(refs.heatDays);
       clear(refs.heatMonths);
 
-      const DOW_LABEL = ['一', '', '三', '', '五', '', '日'];
+      const DOW_LABEL = ['周一', '', '周三', '', '周五', '', '周日'];
       DOW_LABEL.forEach((t, i) => {
         refs.heatDays.append(el('span', { class: 'heat-day' + (i === 0 || i === 6 ? ' is-edge' : ''), text: t }));
       });

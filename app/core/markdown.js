@@ -363,6 +363,9 @@ export function createMarkdownToolbar(textarea, options = {}) {
     button.title = spec.title;
     button.setAttribute('aria-label', spec.title);
     button.textContent = spec.label;
+    // 单字按钮（高/左/右/中/图）在版式上等于图标，英文界面也保留中文单字：
+    // 换成 Left / Center 会把 24px 见方的按钮撑破，英文释义交给 title 与 aria-label。
+    if (/^[\u4e00-\u9fa5]$/.test(spec.label)) button.setAttribute('data-i18n-skip', '');
     button.addEventListener('mousedown', (e) => e.preventDefault());
     button.addEventListener('click', () => {
       if (spec.kind === 'wrap') insertWrap(textarea, spec.before, spec.after, spec.placeholder);

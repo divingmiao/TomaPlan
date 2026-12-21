@@ -73,6 +73,9 @@ export function dayDiff(fromKey, toKey) {
 export const WEEK_CN = ['日', '一', '二', '三', '四', '五', '六'];
 
 export function weekdayCN(ts = Date.now()) {
+  // 英文下返回 Mon…Sun：调用处普遍写成 '周' + weekdayCN()，
+  // 由 i18n 的规则把「周Mon」收成「Mon」，这样调用处一行都不用改。
+  if (uiLang() === 'en') return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(ts).getDay()];
   return WEEK_CN[new Date(ts).getDay()];
 }
 
@@ -84,9 +87,25 @@ export function lastNDays(n, endKey = dateKey()) {
   return out;
 }
 
+/** 当前界面语言：这些纯函数既被界面调用也被数据层调用，直接读根节点标记，避免绕一圈依赖 i18n */
+function uiLang() {
+  try {
+    return document.documentElement.dataset.lang === 'en' ? 'en' : 'zh';
+  } catch (e) {
+    return 'zh';
+  }
+}
+const MONTH_EN_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
 /** 分钟 → 人话 */
 export function humanDuration(minutes) {
   const m = Math.max(0, Math.round(minutes || 0));
+  if (uiLang() === 'en') {
+    if (m < 60) return m + ' min';
+    const h = Math.floor(m / 60);
+    const rest = m % 60;
+    return rest ? h + ' h ' + rest + ' min' : h + ' h';
+  }
   if (m < 60) return m + ' 分钟';
   const h = Math.floor(m / 60);
   const rest = m % 60;
@@ -109,6 +128,7 @@ export function fmtTime(ts) {
 
 export function fmtDay(ts) {
   const d = new Date(ts);
+  if (uiLang() === 'en') return MONTH_EN_SHORT[d.getMonth()] + ' ' + d.getDate();
   return (d.getMonth() + 1) + '月' + d.getDate() + '日';
 }
 
@@ -146,13 +166,14 @@ export function deadlineOccurrence(dateStr, annual = false, todayKey = dateKey()
 export function ddlState(dateStr) {
   const today = dateKey();
   const diff = dayDiff(today, dateStr); // 正数 = 未来
-  if (diff === 0) return { diff, label: '就是今天', tone: 'red' };
-  if (diff === 1) return { diff, label: '明天', tone: 'red' };
+  const en = uiLang() === 'en';
+  if (diff === 0) return { diff, label: en ? 'Today' : '就是今天', tone: 'red' };
+  if (diff === 1) return { diff, label: en ? 'Tomorrow' : '明天', tone: 'red' };
   if (diff > 0) {
     const tone = diff <= 3 ? 'red' : diff <= 7 ? 'amber' : 'green';
-    return { diff, label: '还有 ' + diff + ' 天', tone };
+    return { diff, label: en ? 'in ' + diff + ' days' : '还有 ' + diff + ' 天', tone };
   }
-  return { diff, label: '已过 ' + Math.abs(diff) + ' 天', tone: 'muted' };
+  return { diff, label: en ? Math.abs(diff) + ' days ago' : '已过 ' + Math.abs(diff) + ' 天', tone: 'muted' };
 }
 
 /** 日期键格式化成 2026年11月8日 星期五 */
@@ -160,5 +181,9 @@ export function fmtDateLong(dateStr) {
   const t = keyToTime(dateStr);
   if (!Number.isFinite(t)) return dateStr;
   const d = new Date(t);
+  if (uiLang() === 'en') {
+    const dow = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()];
+    return MONTH_EN_SHORT[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear() + ' · ' + dow;
+  }
   return d.getFullYear() + ' 年 ' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日 星期' + weekdayCN(t);
 }

@@ -17,6 +17,7 @@ import { dateKey } from './time.js';
 import { todayStats } from './selectors.js';
 import { humanDuration } from './time.js';
 import { applyTheme, currentTheme } from './theme.js';
+import { applyLang, cachedLang } from './i18n.js';
 import { installSelectUI } from './select-ui.js';
 import { installDateUI } from './date-ui.js';
 
@@ -79,7 +80,7 @@ function updateFootHint(store) {
   el.title = d;
 }
 
-function setupSidebarActions(registry, focusMode) {
+function setupSidebarActions(registry, focusMode, store, bus) {
   const foot = document.querySelector('.sidebar-foot');
   if (!foot || document.getElementById('sidebarFocus')) return;
 
@@ -128,10 +129,38 @@ function setupSidebarActions(registry, focusMode) {
   focus.innerHTML = '<span class="sidebar-full-ico" aria-hidden="true">' + icon('leaf') + '</span>';
   focus.addEventListener('click', () => { focusMode.open(); });
 
-  acts.append(full, focus);
+  // 浅色 / 深色：一键切换，等价于设置页里选一次「浅色 / 深色」（不再保留 auto 语义）
+  const themeBtn = document.createElement('button');
+  themeBtn.id = 'sidebarTheme';
+  themeBtn.type = 'button';
+  themeBtn.className = 'sidebar-full is-icon sidebar-theme';
+  const syncTheme = () => {
+    const dark = document.documentElement.dataset.theme === 'dark';
+    const label = dark ? '切换到浅色模式' : '切换到深色模式';
+    themeBtn.innerHTML = '<span class="sidebar-full-ico" aria-hidden="true">' + icon(dark ? 'sun' : 'moon') + '</span>';
+    themeBtn.title = label;
+    themeBtn.setAttribute('aria-label', label);
+    themeBtn.setAttribute('aria-pressed', dark ? 'true' : 'false');
+  };
+  themeBtn.addEventListener('click', () => {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    try {
+      store.commit('settings:app', (d) => { d.settings.app.theme = next; });
+      // 设置页、主进程窗口底色都靠 settings:app 这条广播刷新；commit 只发 data 事件
+      if (bus) bus.emit('settings:app');
+    } catch (e) { /* 写盘失败也先把界面切过去，下次点还能再试 */ }
+    applyTheme(next);
+    syncTheme();
+    toast(next === 'dark' ? '已切换到深色模式' : '已切换到浅色模式');
+  });
+
+  acts.append(full, themeBtn, focus);
+  // 主题按钮要和设置页、主进程保持一致：设置页改主题后这里也要换图标
+  window.__syncSidebarTheme = syncTheme;
   foot.insertBefore(acts, foot.firstChild);
   document.addEventListener('fullscreenchange', syncFull);
   syncFull();
+  syncTheme();
   focus.classList.toggle('is-on', focusMode.isOpen());
 }
 
@@ -221,12 +250,14 @@ async function boot() {
 
   // 主题要在页面绘制前应用；缓存只负责首屏不闪白，真实值仍来自 store
   applyTheme(store.get().settings.app.theme);
+  // 语言：先按缓存把 <html lang> 定下来，再以存档里的值为准（存档优先，避免缓存和设置打架）
+  applyLang(store.get().settings.app.lang || cachedLang());
   installSelectUI();
   installDateUI();
 
   registry.initModules();
   registry.refreshNav(store.get().settings.ui.lastPage);
-  setupSidebarActions(registry, focusMode);
+  setupSidebarActions(registry, focusMode, store, bus);
 
   // 2.5) 重复任务：先补齐当天应出现的任务，再恢复计时，任务归属能对上
   try {
@@ -250,6 +281,9 @@ async function boot() {
   bus.on('settings:app', () => {
     applyAppSettings(store.get().settings.app);
     applyTheme(store.get().settings.app.theme);
+    try { if (window.__syncSidebarTheme) window.__syncSidebarTheme(); } catch (e) { /* 忽略 */ }
+    const lang = store.get().settings.app.lang || 'zh';
+    if (lang !== cachedLang()) applyLang(lang);
     try { timer.refreshKeepAwake(); } catch (e) { /* 忽略 */ }
   });
   updateFootHint(store);

@@ -28,7 +28,7 @@ export default {
       ]),
       el('div', { class: 'settings-grid' }, [
         el('div', { class: 'settings-col' }, [cardSection('navOrder'), cardSection('plugins'), cardSection('tags')]),
-        el('div', { class: 'settings-col' }, [cardSection('behavior'), cardSection('data'), cardSection('logs'), cardSection('about')]),
+        el('div', { class: 'settings-col' }, [cardSection('lang'), cardSection('behavior'), cardSection('data'), cardSection('logs'), cardSection('about')]),
       ]),
       el('footer', { class: 'settings-credit', text: 'Director: YAO, Creator: Dou Bao' }),
     ]);
@@ -38,6 +38,7 @@ export default {
       plugins: root.querySelector('[data-sec="plugins"]'),
       navOrder: root.querySelector('[data-sec="navOrder"]'),
       tags: root.querySelector('[data-sec="tags"]'),
+      lang: root.querySelector('[data-sec="lang"]'),
       behavior: root.querySelector('[data-sec="behavior"]'),
       data: root.querySelector('[data-sec="data"]'),
       logs: root.querySelector('[data-sec="logs"]'),
@@ -427,6 +428,40 @@ export default {
     }
 
     ctx.on('settings:app', syncGpuSeg);
+
+    // ---------- 语言 ----------
+    // 只切界面文案：任务名、便签、白板这些用户自己写的内容原样保留，
+    // 更新日志按约定只提供中文，不做翻译。
+    function renderLang() {
+      const host = secs.lang;
+      if (!host) return;
+      clear(host);
+      host.append(head('语言', ''));
+      const lang = ctx.data.settings.app.lang === 'en' ? 'en' : 'zh';
+      const seg = el('div', { class: 'seg seg-lang' }, [
+        ['zh', '中文'], ['en', 'English'],
+      ].map(([value, label]) => el('button', {
+        class: value === lang ? 'is-active' : '',
+        text: label,
+        dataset: { lang: value },
+        onclick: () => {
+          if ((ctx.data.settings.app.lang === 'en' ? 'en' : 'zh') === value) return;
+          ctx.save('settings:app', (d) => { d.settings.app.lang = value; });
+          try { ctx.bus.emit('settings:app'); } catch (e) { /* 忽略：界面已由 applyLang 切换 */ }
+          for (const b of seg.querySelectorAll('button')) {
+            b.classList.toggle('is-active', b.dataset.lang === value);
+          }
+          toast(value === 'en' ? '界面已切换为英文' : '界面已切换为中文');
+        },
+      })));
+      host.append(el('div', { class: 'set-row' }, [
+        el('div', { class: 'set-text' }, [
+          el('p', { class: 'set-label', text: '界面语言' }),
+          el('p', { class: 'set-desc', text: '切换后整个界面立即生效，任务、便签等自己写的内容保持原样；更新日志只提供中文。' }),
+        ]),
+        seg,
+      ]));
+    }
 
     // ---------- 提醒与窗口 ----------
     function renderBehavior() {
@@ -859,6 +894,7 @@ export default {
       renderPlugins();
       renderNavOrder();
       renderTags();
+      renderLang();
       renderBehavior();
       renderData();
       renderLogs();
@@ -881,6 +917,15 @@ export default {
       if (reason === 'settings:modules') { renderPlugins(); renderNavOrder(); }
       if (reason === 'settings:tags') renderTags();
       if (reason === 'ui:navOrder' || reason === 'ui:navGroups' || reason === 'ui:navGroupTitles') renderNavOrder();
+      // 侧边栏也能切主题 / 语言：这里只同步高亮，不整块重绘（避免输入框焦点丢失）
+      if (reason === 'settings:app') {
+        const theme = ctx.data.settings.app.theme;
+        const segTheme = secs.behavior && secs.behavior.querySelector('.seg-theme');
+        if (segTheme) for (const b of segTheme.querySelectorAll('button')) b.classList.toggle('is-active', b.dataset.theme === theme);
+        const lang = ctx.data.settings.app.lang === 'en' ? 'en' : 'zh';
+        const segLang = secs.lang && secs.lang.querySelector('.seg-lang');
+        if (segLang) for (const b of segLang.querySelectorAll('button')) b.classList.toggle('is-active', b.dataset.lang === lang);
+      }
     });
   },
 };

@@ -86,7 +86,9 @@ export default {
           el('span', { class: 'card-sub', 'data-ref': 'calSum', text: '' }),
         ]),
         el('div', { class: 'cal-months', 'data-ref': 'calMonths' }),
-        el('div', { class: 'cal-week' }, ['一', '二', '三', '四', '五', '六', '日'].map(t => el('span', { text: t }))),
+        // 星期用「周一…周日」整词：英文模式下能直接对到 Mon…Sun，
+        // 单字「日」会同时被当成统计页的「日」周期，容易翻错。
+        el('div', { class: 'cal-week' }, ['周一', '周二', '周三', '周四', '周五', '周六', '周日'].map(t => el('span', { text: t }))),
         el('div', { class: 'cal-grid', 'data-ref': 'calGrid' }),
         el('div', { class: 'cal-edit', 'data-ref': 'calEdit', hidden: true }),
       ]),
@@ -337,12 +339,15 @@ export default {
         const ddls = ddlMap.get(key) || [];
         const openTodo = todoOpen.get(key) || 0;
         const lunar = cachedFestival(key);
-        const lunarLine = lunar.solarTerm || lunar.lunar;
+        // 农历 / 节气 / 传统节日只在中文界面显示：英文界面里塞一行汉字农历反而更难看懂
+        const showLunar = document.documentElement.dataset.lang !== 'en';
+        const lunarLine = showLunar ? (lunar.solarTerm || lunar.lunar) : '';
+        const lunarFestival = showLunar ? lunar.festival : '';
         const lv = heatLevel(min);
         const isSelected = selectedDay === key;
         const tip = [key + '：' + humanDuration(min)]
-          .concat(lunar.solarTerm ? ['节气：' + lunar.solarTerm] : (lunar.lunar ? ['农历 ' + lunar.lunar] : []))
-          .concat(lunar.festival ? ['节日：' + lunar.festival] : [])
+          .concat(lunar.solarTerm && showLunar ? ['节气：' + lunar.solarTerm] : (lunar.lunar && showLunar ? ['农历 ' + lunar.lunar] : []))
+          .concat(lunarFestival ? ['节日：' + lunarFestival] : [])
           .concat(noteText ? [noteText] : [])
           .concat(ddls.length ? ['倒数日：' + ddls.map(x => x.text).join(' / ')] : [])
           .concat(openTodo ? ['待办：' + openTodo + ' 条未完成'] : [])
@@ -368,10 +373,10 @@ export default {
         }, [
           el('span', { class: 'cal-num', text: String(d) }),
           lunarLine ? el('span', {
-            class: 'cal-lunar' + (lunar.solarTerm ? ' has-term' : (lunar.festival ? ' has-festival' : '')),
+            class: 'cal-lunar' + (lunar.solarTerm ? ' has-term' : (lunarFestival ? ' has-festival' : '')),
             text: lunarLine,
           }) : null,
-          lunar.festival ? el('span', { class: 'cal-festival', text: lunar.festival }) : null,
+          lunarFestival ? el('span', { class: 'cal-festival', text: lunarFestival }) : null,
           flags.length ? el('span', { class: 'cal-flags' }, flags) : null,
           entry && entry.mood ? el('span', { class: 'cal-mood', text: entry.mood }) : null,
           min ? el('span', { class: 'cal-min num', text: humanDurationShort(min) }) : null,
@@ -477,11 +482,17 @@ export default {
       input.addEventListener('input', () => { draftNote = input.value; });
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveDiary(); });
 
+      // 英文界面不显示农历与节气：二十四节气、农历日期没有对应的英文短名，
+      // 机翻出来（如「Eleventh month, 13th day」）反而比不显示更糟。
+      const showLunarEdit = document.documentElement.dataset.lang !== 'en';
       refs.calEdit.append(el('div', { class: 'cal-edit-head' }, [
-        el('strong', { text: fmtDay(t) + ' 周' + weekdayCN(t) + (info.solarTerm ? ' · ' + info.solarTerm : (info.lunar ? ' · ' + info.lunar : '')) }),
+        el('strong', {
+          text: fmtDay(t) + ' 周' + weekdayCN(t)
+            + (showLunarEdit ? (info.solarTerm ? ' · ' + info.solarTerm : (info.lunar ? ' · ' + info.lunar : '')) : ''),
+        }),
         el('span', {
           class: 'cal-edit-min',
-          text: [info.festival ? '节日：' + info.festival : '', min ? '专注 ' + humanDuration(min) : '这天没有专注记录']
+          text: [showLunarEdit && info.festival ? '节日：' + info.festival : '', min ? '专注 ' + humanDuration(min) : '这天没有专注记录']
             .concat(dayDdl.length ? ['倒数日：' + dayDdl.join(' / ')] : []).filter(Boolean).join(' · '),
         }),
       ]));

@@ -19,6 +19,12 @@
         document.documentElement.dataset.theme = t;
         document.documentElement.style.colorScheme = t;
       }
+      // 语言同理：先用上次的缓存把 <html lang> 定下来，避免英文界面里中文排版字体先闪一下
+      var lang = localStorage.getItem('yantu.lang');
+      if (lang === 'en') {
+        document.documentElement.lang = 'en';
+        document.documentElement.dataset.lang = 'en';
+      }
     } catch (e) {}
   })();
 </script>
