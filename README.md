@@ -50,6 +50,7 @@ app/
   assets/             图标、花园与专注背景图
 build-app.ps1         打包脚本（复制 Electron 运行时 + 写入 exe 图标版本 + 打 zip）
 qa/                   自动化验收脚本与清单（run-smoke / run-eval / 截图工具）
+docs/                 README 截图与审计履历（audits.md）
 ```
 
 ## 本地运行与打包
@@ -72,6 +73,8 @@ npm run dist         # 打包成 dist\TomaPlan-win32-x64-<时间戳>，含 zip �
 ```
 
 冒烟覆盖数据目录隔离、页面生命周期、专注主流程、植物生长、热力图梯度、日历时间轴、统计信息架构、中英往返还原、数据层词条完整性等 18 项。运行时存档指向 `qa/test-data`，跑前跑后都会校验真实存档指纹没被动过。
+
+开发过程中做过多轮自审，每轮发现的缺陷与结论整理在 [docs/audits.md](docs/audits.md)。
 
 ![统计页](docs/screenshots/readme-stats.png)
 
@@ -96,4 +99,4 @@ npm run dist         # 打包成 dist\TomaPlan-win32-x64-<时间戳>，含 zip �
 - [KaTeX](https://katex.org/)（MIT，以 vendor 形式内置）
 - [rcedit](https://github.com/electron/rcedit)（MIT，仅打包时写入 exe 图标与版本信息，不进成品）
 
-更新记录见 [CHANGELOG.md](CHANGELOG.md)，开发过程中的取舍与踩坑见 [开发日志.md](开发日志.md)。
+更新记录见 [CHANGELOG.md](CHANGELOG.md)，历次自审见 [docs/audits.md](docs/audits.md)，开发过程中的取舍与踩坑见 [开发日志.md](开发日志.md)。
