@@ -4,7 +4,7 @@
   "targetSeconds": 200,
   "policy": {
     "smoke": "每次改动后必须跑；脚本必须能独立 seed 数据，或由 fixtures/smoke-store.json 兜底。",
-    "special": "按改动范围单独跑，不进入日常冒烟。带 seed 的按 specialSeeds 传 -Seed（只写 qa\\test-data）；探针类（i18n-coverage / weather-ipc / animation-fps / memory）只出数据不做门槛判断，改动相关代码后手动跑一次看数值。",
+    "special": "按改动范围单独跑，不进入日常冒烟。带 seed 的按 specialSeeds 传 -Seed（只写 qa\\test-data）；纯探针类（weather-ipc / animation-fps / memory）只出数据不做门槛判断，改动相关代码后手动跑一次看数值。**i18n-coverage 已是门槛**：16 条断言要求侧边栏与 13 个页面的中文残留为 0（白名单只放地名与天气动态句），改动任何 UI 文案后必须跑，失败即视为未完成。",
     "audits": "Node 侧静态审计，直接用 node 运行，不走 run-eval.ps1。",
     "quarantine": "已知过期或依赖旧页面结构，不再作为验收依据。",
     "unclassified": "qa 目录下未列入本文件的脚本默认不进入日常回归，需要时单独运行。"

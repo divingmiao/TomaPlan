@@ -181,6 +181,19 @@ const RULES = [
   [/^(\d+)\s*天前$/, '$1 days ago'],
   [/^第\s*(\d+)\s*株$/, 'No. $1'],
   [/^(\d+)\s*种 · 本花园\s*(\d+)\s*\/\s*(\d+)\s*株$/, (m) => m[1] + ' species · ' + m[2] + ' / ' + m[3] + ' in this garden'],
+  // 花园页的动态汇总句（数字与仓库类型都在句子里，按模板替换）
+  [/^共\s*(\d+)\s*种\s*·\s*(\d+)\s*株\s*·\s*长成会收进图鉴$/,
+    (m) => m[1] + ' species · ' + m[2] + ' plants · grown ones join your Catalog'],
+  [/^全图鉴共\s*(\d+)\s*种，已种\s*(\d+)\s*株。种下后按卡上的限时天数完成，超时会回到土里；收下这株后土地立刻空出来，可以接着种下一株。$/,
+    (m) => 'The Catalog holds ' + m[1] + ' species, ' + m[2] + ' planted so far. Each card has its own deadline — miss it and the plant returns to the soil; once harvested the plot frees up for the next seed.'],
+  [/^已摆\s*(\d+)\s*\/\s*(\d+)\s*株\s*·\s*(花草|树木)仓库共\s*(\d+)\s*株$/,
+    (m) => 'Placed ' + m[1] + ' / ' + m[2] + ' · ' + (m[3] === '花草' ? 'plants' : 'trees') + ' warehouse: ' + m[4]],
+  [/^已经收进图鉴，共\s*(\d+)\s*株。土地空出来了，可以接着种下一株。$/,
+    (m) => 'Added to the Catalog — ' + m[1] + ' in total. The plot is free for the next seed.'],
+  [/^挑战奖励已经长成，图鉴株数 \+1。今天的日常种子不受影响。$/,
+    () => 'The challenge reward has grown — Catalog +1 plant. Today’s daily seed is unaffected.'],
+  [/^在种\s*·\s*(.+)$/, (m) => { const s = trAny(m[1]); return s ? 'Growing · ' + s : null; }],
+  [/^挑战奖励\s*·\s*在种$/, () => 'Challenge reward · growing'],
   [/^(\d{4})\s*年\s*(\d{1,2})\s*月$/, (m) => MONTH_EN[Number(m[2]) - 1] + ' ' + m[1]],
   // 风级（例：北风 2级）
   [/^(北|东北|东|东南|南|西南|西|西北)风\s*(\d+)\s*级$/, (m) => (MAP[m[1] + '风'] || m[1] + ' wind') + ' ' + m[2]],
@@ -259,6 +272,13 @@ const RULES = [
   [/^第\s*(\d+)\s*份$/, '#$1'],
   [/^已领取「(.+?)」，种子包已存好$/, (m) => { const v = trAny(m[1]); return v ? 'Claimed “' + v + '” — the seed pack is stored' : null; }],
   [/^「(.+?)」种子包已经种下，开始浇水吧$/, (m) => { const v = trAny(m[1]); return v ? '“' + v + '” seed planted — time to water it' : null; }],
+  // 天气建议句：变量是气温区间或天气描述（描述本身走词条，翻不出就整句留中文）
+  [/^今天\s*(-?\d+)\s*[–—\-]\s*(-?\d+)\s*°，按体感增减衣物，早晚出门带件薄外套。$/,
+    (m) => 'Today ' + m[1] + '–' + m[2] + '° — dress for how it feels, and take a light jacket for morning and evening.'],
+  [/^当前(.+?)，出门前再看一眼实时天气就好。$/,
+    (m) => { const c = lookup(m[1]); return c ? 'Currently ' + c + ' — check live weather before heading out.' : null; }],
+  [/^当前(.+?)，路上留意天气变化，别让自己赶得太急。$/,
+    (m) => { const c = lookup(m[1]); return c ? 'Currently ' + c + ' — watch the weather on the way; no need to rush.' : null; }],
   // 通用兜底：已词条化的前缀 + 数字（例：连续 12 → Streak 12）
   [/^([\u4e00-\u9fa5]{2,12})\s*(\d+)$/, (m) => (MAP[m[1]] ? MAP[m[1]] + ' ' + m[2] : null)],
 ];

@@ -177,6 +177,16 @@ export const MODULE_DICT = {
   '图鉴收集': 'Catalog',
   '这棵已累计': 'This one is already',
   '冬日 · 今日种子': 'Winter · Today’s seed',
+  // 季节标签是「季节名 + 日」拼出来的（春日/夏日/秋日/冬日/特殊），只写一条冬日会漏
+  '春日 · 今日种子': 'Spring · Today’s seed',
+  '夏日 · 今日种子': 'Summer · Today’s seed',
+  '秋日 · 今日种子': 'Autumn · Today’s seed',
+  '特殊 · 今日种子': 'Special · Today’s seed',
+  '今日种子': 'Today’s seed',
+  '春日': 'Spring',
+  '夏日': 'Summer',
+  '秋日': 'Autumn',
+  '冬日': 'Winter',
   '树木': 'Trees',
   '限时 3 天': '3 days only',
   '需要累计': 'Needs',
@@ -355,4 +365,34 @@ export const MODULE_DICT = {
   '最高': 'High',
   '最低': 'Low',
   '后天': 'Day after',
+  // 天气页的建议句（静态那部分；带气温/天气描述的走 i18n.js 的 RULES）
+  '正在从 MSN 天气获取最新数据…': 'Fetching the latest from MSN Weather…',
+  '今天可能有降水，出门带把伞，路上给自己留一点余量。':
+    'Rain is possible today — take an umbrella and leave a little slack in your schedule.',
+  '体感比实际气温高一些，出门穿透气的衣服，别闷出一身汗。':
+    'It feels warmer than the reading — wear something breathable.',
+  '白天偏热，注意补水，尽量避开最晒的时段。':
+    'Hot in the daytime — keep drinking water and avoid the sunniest hours.',
+  '早晚偏凉，出门加一件外套，别让手和脖子受凉。':
+    'Chilly morning and evening — add a layer and keep hands and neck warm.',
+  '早晚温差有点大，带一件薄外套更稳妥。':
+    'Big swing between morning and evening — a light jacket is safer.',
+  '体感偏凉，出门记得穿够，专注前先让自己暖起来。':
+    'It feels cold — dress warmly and get comfortable before you start.',
+  '湿度偏高，室内记得通风，久坐后起来走两步。':
+    'High humidity — air the room and stand up for a moment after long sitting.',
+  '空气偏干，桌上放杯水，隔一会儿喝一口。':
+    'Dry air — keep a glass of water on the desk and sip now and then.',
+  '紫外线较强，外出记得防晒，别在太阳下久站。':
+    'Strong UV — wear sunscreen and avoid standing in direct sun.',
+  '空气质量不太好，减少长时间户外活动，室内可以开净化器。':
+    'Air quality is poor — shorten time outdoors; an air purifier helps indoors.',
+  '空气质量一般，敏感人群少在户外久待。':
+    'Air quality is so-so — sensitive people should keep outdoor time short.',
+  '风有点大，骑车或打伞注意稳住，外套选防风一点的。':
+    'Fairly windy — hold steady when cycling or using an umbrella; pick a windproof jacket.',
+  '能见度较低，出门注意车流，别边走边看手机。':
+    'Low visibility — watch the traffic and keep off your phone while walking.',
+  '天气整体平稳，适合按自己的节奏安排今天的专注。':
+    'Settled weather — a good day to focus at your own pace.',
 };
