@@ -56,7 +56,7 @@ app/
   assets/             图标、花园与专注背景图
 build-app.ps1         打包脚本（复制 Electron 运行时 + 写入 exe 图标版本 + 打 zip）
 qa/                   自动化验收脚本与清单（run-smoke / run-eval / 截图工具）
-docs/                 README 截图与审计履历（audits.md）
+docs/                 README 截图、项目现状（status.md）、审计履历（audits.md）、安卓调研（android/）
 ```
 
 ## 本地运行与打包
@@ -105,4 +105,4 @@ npm run dist         # 打包成 dist\TomaPlan-win32-x64-<时间戳>，含 zip �
 - [KaTeX](https://katex.org/)（MIT，以 vendor 形式内置）
 - [rcedit](https://github.com/electron/rcedit)（MIT，仅打包时写入 exe 图标与版本信息，不进成品）
 
-更新记录见 [CHANGELOG.md](CHANGELOG.md)，历次自审见 [docs/audits.md](docs/audits.md)，开发过程中的取舍与踩坑见 [开发日志.md](开发日志.md)。
+更新记录见 [CHANGELOG.md](CHANGELOG.md)，项目现状见 [docs/status.md](docs/status.md)，历次自审见 [docs/audits.md](docs/audits.md)，开发过程中的取舍与踩坑见 [开发日志.md](开发日志.md)。

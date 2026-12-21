@@ -58,7 +58,7 @@ app/
   assets/             icons, garden and focus backgrounds
 build-app.ps1         packaging script (copies the Electron runtime, stamps the exe, builds the zip)
 qa/                   automated acceptance scripts and manifest (run-smoke / run-eval / screenshot tool)
-docs/                 README screenshots and the audit log (audits.md)
+docs/                 README screenshots, project status (status.md), the audit log (audits.md), Android notes (android/)
 ```
 
 ## Run and package locally
@@ -107,4 +107,4 @@ Every development round also went through its own self-audit; findings and verdi
 - [KaTeX](https://katex.org/) (MIT, vendored)
 - [rcedit](https://github.com/electron/rcedit) (MIT, used only at packaging time to stamp the exe icon and version, never shipped)
 
-Release history lives in [CHANGELOG.md](CHANGELOG.md) (Chinese), the audit log in [docs/audits.md](docs/audits.md), and design trade-offs plus gotchas in [开发日志.md](开发日志.md) (Chinese).
+Release history lives in [CHANGELOG.md](CHANGELOG.md) (Chinese), the current project status in [docs/status.md](docs/status.md), the audit log in [docs/audits.md](docs/audits.md), and design trade-offs plus gotchas in [开发日志.md](开发日志.md) (Chinese).
