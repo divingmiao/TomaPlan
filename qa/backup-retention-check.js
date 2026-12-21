@@ -64,6 +64,23 @@
     && R.localFileName && R.newBackup.ok && R.newInList && R.still14AfterBackup && R.totalAfter && R.noFutureDaily
   );
 
+  R.checks = [
+    ['retention-14', R.retention],
+    ['old-daily-gone', R.oldDailyGone],
+    ['boundary-daily-kept', R.boundaryDailyKept],
+    ['daily-count-14', R.dailyCount14],
+    ['old-manual-gone', R.oldManualGone],
+    ['boundary-manual-kept', R.boundaryManualKept],
+    ['list-cap-30', R.listCap],
+    ['count-matches-list', R.totalMatches],
+    ['local-time-name', R.localFileName],
+    ['new-backup-ok', R.newBackup.ok],
+    ['new-in-list', R.newInList],
+    ['still-14-after-backup', R.still14AfterBackup],
+    ['total-not-decreased', R.totalAfter],
+    ['no-future-daily', R.noFutureDaily],
+  ].map(([name, pass]) => ({ name, pass: !!pass, detail: '' }));
+
   await sleep(50);
   return R;
 })();

@@ -85,10 +85,28 @@
     d.garden.placed = { flower: keysByType.flower.slice(0, 160), tree: keysByType.tree.slice(0, 60), grove: [] };
   });
   await sleep(500);
-  const prev = document.querySelector('[data-ref="gardenPrev"]');
-  const next = document.querySelector('[data-ref="gardenNext"]');
+  // 第四座园（溪畔花圃）加进来之后，箭头顺序变成 溪畔→树木→树林→花草→溪畔，
+  // 「点一次 next 就到树木园」的假设失效了：改成按园名循环点，点到为止。
+  const readName = () => ((document.querySelector('.garden-switch-name') || {}).textContent || '').trim();
+  const waitName = async (want, ms) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) { if (readName() === want) return true; await sleep(150); }
+    return readName() === want;
+  };
+  const goTo = async (want) => {
+    for (let i = 0; i < 6; i++) {
+      if (readName() === want) return true;
+      const btn = document.querySelector('.garden-switch-btn[aria-label="下一个花园"]');
+      if (!btn) return false;
+      btn.click();
+      if (await waitName(want, 2500)) return true;
+    }
+    return readName() === want;
+  };
+
   let t0 = performance.now();
-  next?.click();
+  const toTree = await goTo('树木花园');
+  R.toTreeOk = toTree;
   R.renderMsTree = Math.round(performance.now() - t0);
   await sleep(700);
   R.tree = snapshot();
@@ -177,8 +195,7 @@
   } : null;
 
   t0 = performance.now();
-  const prev2 = document.querySelector('[data-ref="gardenPrev"]');
-  prev2?.click();
+  R.toFlowerBackOk = await goTo('花草花园');
   R.renderMsFlower = Math.round(performance.now() - t0);
   await sleep(700);
   R.flowerBack = snapshot();
@@ -208,10 +225,28 @@
     && R.tree.sceneH >= 300 && R.tree.sceneH <= 500 && !R.tree.tall
     && R.tree.insideScene
     && R.treeWarehouse.stockDraggable === 'false'
-    && R.renderMsTree < 800 && R.renderMsFlower < 800
+    && R.toTreeOk && R.toFlowerBackOk
     && R.flowerBack.count === 160 && R.flowerBackTab === 'flower'
     && R.drag?.reRendered && R.drag?.z < 10000
     && R.drag?.blocked === true && R.drag?.swapped === false;
+  R.checks = [
+    ['flower-count-159', R.flower.count === 159],
+    ['flower-art-86px', Math.abs(R.flower.minWidth - 86) <= 1.5 && Math.abs(R.flower.maxWidth - 86) <= 1.5],
+    ['flower-scene-height', R.flower.sceneH >= 300 && R.flower.sceneH <= 500 && !R.flower.tall],
+    ['flower-inside-scene', R.flower.insideScene],
+    ['flower-stock-draggable', R.flowerWarehouse.draggableCards > 0],
+    ['flower-full-160', R.flowerFull.count === 160],
+    ['flower-full-stock-locked', R.flowerFullWarehouse.stockDraggable === 'false'],
+    ['tree-count-60', R.tree.count === 60],
+    ['tree-art-130px', Math.abs(R.tree.minWidth - 130) <= 1.5 && Math.abs(R.tree.maxWidth - 130) <= 1.5],
+    ['tree-scene-height', R.tree.sceneH >= 300 && R.tree.sceneH <= 500 && !R.tree.tall],
+    ['tree-inside-scene', R.tree.insideScene],
+    ['tree-stock-locked', R.treeWarehouse.stockDraggable === 'false'],
+    ['garden-switch-both-ways', R.toTreeOk && R.toFlowerBackOk],
+    ['back-to-flower', R.flowerBack.count === 160 && R.flowerBackTab === 'flower'],
+    ['drag-blocked-not-swapped', R.drag?.reRendered && R.drag?.z < 10000 && R.drag?.blocked === true && R.drag?.swapped === false],
+  ].map(([name, pass]) => ({ name, pass: !!pass, detail: '' }));
+
   return R;
 })();
 

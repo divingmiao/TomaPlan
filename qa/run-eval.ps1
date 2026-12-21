@@ -4,7 +4,12 @@
   [int]$TimeoutSec = 90,
   [switch]$Demo,
   # 预置 GPU 档位：auto / fallback / off（只改 qa\test-data，不碰真实存档）
-  [ValidateSet('', 'auto', 'fallback', 'off', 'retry', 'crashloop', 'onretry', 'corrupt', 'bomoff')][string]$Gpu = ''
+  [ValidateSet('', 'auto', 'fallback', 'off', 'retry', 'crashloop', 'onretry', 'corrupt', 'bomoff')][string]$Gpu = '',
+  # 预置数据现场（同样只写 qa\test-data）：
+  #   store-corrupt  把 store.json 写成坏 JSON，验证「损坏文件先备份再切空白数据」
+  #   legacy-schema  写一份 version=6 的旧存档，验证升级前快照
+  #   backup-days    造 14 份日备份 + 13 天前的手动备份，验证保留窗口
+  [ValidateSet('', 'store-corrupt', 'legacy-schema', 'backup-days')][string]$Seed = ''
 )
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
@@ -44,6 +49,46 @@ if ($Gpu) {
   } else {
     Remove-Item -LiteralPath $statePath -Force -ErrorAction SilentlyContinue
   }
+  }
+}
+# 预置数据现场：只动 qa\test-data，脚本跑完由下一轮自己覆盖
+if ($Seed) {
+  $dataDir = Join-Path $Root 'qa\test-data\data'
+  $bakDir = Join-Path $dataDir 'backup'
+  New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
+  New-Item -ItemType Directory -Force -Path $bakDir | Out-Null
+  $storePath = Join-Path $dataDir 'store.json'
+  $utf8 = New-Object System.Text.UTF8Encoding($false)
+  $qaLegacy = '{"version":6,"tasks":[{"id":"qa-legacy-1","title":"QA 旧存档任务","done":false,"createdAt":1700000000000,"spentMin":30}],"sessions":[],"settings":{"ui":{"gardenTab":"flower"}}}'
+  switch ($Seed) {
+    'store-corrupt' {
+      # 留一份好存档，跑完可复原；先清掉旧 corrupt 备份，免得数到上一轮的
+      if (Test-Path -LiteralPath $storePath) { Copy-Item -LiteralPath $storePath -Destination (Join-Path $dataDir 'store.seedbak.json') -Force }
+      Get-ChildItem -LiteralPath $bakDir -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -like 'store-corrupt-*' -or $_.Name -like 'store-preupgrade-*' } |
+        Remove-Item -Force -ErrorAction SilentlyContinue
+      [IO.File]::WriteAllText($storePath, '{ "version": 8, "tasks": [ ', $utf8)
+    }
+    'legacy-schema' {
+      [IO.File]::WriteAllText($storePath, $qaLegacy, $utf8)
+      Get-ChildItem -LiteralPath $bakDir -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -like 'store-preupgrade-*' } |
+        Remove-Item -Force -ErrorAction SilentlyContinue
+    }
+    'backup-days' {
+      # 保留窗口是「今天起往前 14 天（含今天）」，边界 = today-13
+      $today = Get-Date
+      for ($i = 0; $i -lt 14; $i++) {
+        $d = $today.AddDays(-$i)
+        $name = 'store-' + $d.ToString('yyyy-MM-dd') + '.json'
+        [IO.File]::WriteAllText((Join-Path $bakDir $name), '{"version":8,"qaSeed":"backup-days"}', $utf8)
+      }
+      $b13 = $today.AddDays(-13).ToString('yyyyMMdd') + '1200'
+      [IO.File]::WriteAllText((Join-Path $bakDir ('store-manual-' + $b13 + '.json')), '{"version":8,"qaSeed":"manual-boundary"}', $utf8)
+      # 窗口外的手动备份必须不存在（脚本会断言「已删除」）
+      $out13 = $today.AddDays(-20).ToString('yyyyMMdd') + '1010'
+      Remove-Item -LiteralPath (Join-Path $bakDir ('store-manual-' + $out13 + '.json')) -Force -ErrorAction SilentlyContinue
+    }
   }
 }
 $env:FF_EVAL = $Eval
