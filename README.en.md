@@ -14,7 +14,7 @@ Unsigned, portable Windows builds live in [Releases](https://github.com/divingmi
 
 ## Features
 
-| Module | What it does |
+| Module | Function |
 |---|---|
 | Pomodoro | Count-up and countdown focus modes, a fullscreen immersive focus view (four backgrounds), loop sets, pause, end-of-session chime |
 | Tasks | Today's task list; unfinished tasks roll into an "Unfinished" archive, completed ones are archived by month; start focusing straight from a row |
