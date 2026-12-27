@@ -66,5 +66,29 @@
   const chipNow = [...document.querySelectorAll('.tl-alarm-chip')].map(c => c.firstChild.textContent).join(',');
   ok('闹钟条跟着刷新', chipNow === '07:40,14:00,20:00', chipNow);
 
+  // 英文模式：闹钟条与 ⏰ 的提示语不能留中文（这些是属性文案，页级扫描扫不到）
+  try {
+    store.commit('settings:app', (s) => { s.settings.app.lang = 'en'; });
+    bus.emit('settings:app');
+    await sleep(900);
+    const CJK = /[\u4e00-\u9fa5]/;
+    const bar2 = document.querySelector('.tl-alarm-bar');
+    const title2 = bar2 ? (bar2.querySelector('.tl-alarm-title') || {}).textContent || '' : '';
+    const hint2 = bar2 ? (bar2.querySelector('.tl-alarm-hint') || {}).textContent || '' : '';
+    ok('英文下闹钟条标题已翻译', !!title2 && !CJK.test(title2) && /alarm/i.test(title2), title2);
+    ok('英文下闹钟条提示已翻译', !!hint2 && !CJK.test(hint2), hint2);
+    const marks2 = [...document.querySelectorAll('.tl-todo-block .tl-todo-alarm')];
+    ok('英文下 ⏰ 悬浮提示已翻译', marks2.length === 4 && marks2.every(m => !CJK.test(m.title || '')),
+      marks2.map(m => m.title).join(' | '));
+    ok('英文下 ⏰ 无障碍名已翻译', marks2.every(m => !CJK.test(m.getAttribute('aria-label') || '')),
+      marks2.map(m => m.getAttribute('aria-label')).join(' | '));
+    const chip2 = document.querySelector('.tl-alarm-chip');
+    ok('英文下 chip 提示已翻译', !!chip2 && !CJK.test(chip2.title || ''), chip2 ? chip2.title : '');
+  } finally {
+    store.commit('settings:app', (s) => { s.settings.app.lang = 'zh'; });
+    bus.emit('settings:app');
+    await sleep(400);
+  }
+
   return { ok: fails.length === 0, fails };
 })()

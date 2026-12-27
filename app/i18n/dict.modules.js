@@ -143,6 +143,8 @@ export const MODULE_DICT = {
   '结束时间要晚于开始时间': 'End time must be after the start time',
   '双击这一列的空白处新建待办；拖动待办上下的把手可以改时间范围':
     'Double-click empty space in a column to add a to-do; drag its handles to change the time range.',
+  '双击卡片编辑；拖动上下的把手可以改时间范围':
+    'Double-click the card to edit; drag the top or bottom handle to change its time span.',
   '按住 Ctrl 在时间轴上滚动：向上放大，向下缩小':
     'Hold Ctrl and scroll the timeline: up to zoom in, down to zoom out.',
   '上一年': 'Previous year',
@@ -242,8 +244,9 @@ export const MODULE_DICT = {
 
   // ---------- 图鉴 ----------
   '未发现': 'Undiscovered',
+  '已收集': 'Collected',
   '共 192 种植物（含 58 种挑战奖励），已收集 0 种 · 累计 0 株。':
-    '186 species (58 from challenges), 0 collected · 0 plants grown.',
+    '192 species (58 from challenges), 0 collected · 0 plants grown.',
   '当季': 'In season',
   '特殊': 'Special',
   '春': 'Spring',
@@ -382,6 +385,7 @@ export const MODULE_DICT = {
   '雨': 'Rain',
   '雪': 'Snow',
   '体感': 'Feels like',
+  '夜间': 'Night',
   '最高': 'High',
   '最低': 'Low',
   '后天': 'Day after',

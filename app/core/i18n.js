@@ -110,7 +110,7 @@ const RULES = [
   [/^(\d+)\s*天$/, '$1 d'],
   [/^(\d+)\s*页$/, '$1 pages'],
   [/^(\d+)\s*格$/, '$1 plots'],
-  [/^(\d+)\s*株$/, '$1 plants'],
+  [/^(\d+)\s*株$/, (m) => Number(m[1]) === 1 ? '1 plant' : m[1] + ' plants'],
   [/^共\s*(\d+)\s*个$/, '$1 total'],
   [/^还有\s*(\d+)\s*天$/, 'in $1 days'],
   [/^已过\s*(\d+)\s*天$/, '$1 days ago'],
@@ -194,6 +194,10 @@ const RULES = [
     () => 'The challenge reward has grown — Catalog +1 plant. Today’s daily seed is unaffected.'],
   [/^在种\s*·\s*(.+)$/, (m) => { const s = trAny(m[1]); return s ? 'Growing · ' + s : null; }],
   [/^挑战奖励\s*·\s*在种$/, () => 'Challenge reward · growing'],
+  // 图鉴卡片：已收集的那株（例：已收集 · 1 株）与其悬浮说明
+  [/^已收集\s*·\s*(\d+)\s*株$/, (m) => 'Collected · ' + (Number(m[1]) === 1 ? '1 plant' : m[1] + ' plants')],
+  [/^已收集\s*·\s*已种\s*(\d+)\s*株\s*·\s*首次长成\s*([\d-]+)\s*·\s*累计专注\s*(\d+)\s*分钟$/,
+    (m) => 'Collected · ' + m[1] + ' planted · first grown ' + m[2] + ' · ' + m[3] + ' min focused'],
   [/^(\d{4})\s*年\s*(\d{1,2})\s*月$/, (m) => MONTH_EN[Number(m[2]) - 1] + ' ' + m[1]],
   // 风级（例：北风 2级）
   [/^(北|东北|东|东南|南|西南|西|西北)风\s*(\d+)\s*级$/, (m) => (MAP[m[1] + '风'] || m[1] + ' wind') + ' ' + m[2]],
@@ -206,6 +210,9 @@ const RULES = [
   // 待办闹钟：设好后的确认句与弹窗标题（闹铃时刻是纯数字，任务名是用户数据，译不出就整句留中文）
   [/^闹铃设好了[：:]\s*(.+)$/, (m) => 'Alarm set for ' + m[1]],
   [/^待办闹钟\s*·\s*「(.+?)」$/, (m) => { const n = trAny(m[1]); return n ? 'To-do alarm · “' + n + '”' : null; }],
+  // 待办卡右上角 ⏰ 的悬浮提示与无障碍名：格式固定，只有时刻是数字
+  [/^闹铃\s*(\d{1,2}:\d{2})\s*·\s*点一下改时间或取消$/, (m) => 'Alarm ' + m[1] + ' · tap to change or remove'],
+  [/^闹铃\s*(\d{1,2}:\d{2})$/, (m) => 'Alarm ' + m[1]],
   [/^有\s*(\d+)\s*个过期任务已归档到「未完成」，可以切过去补做或删除$/,
     (m) => m[1] + ' overdue tasks moved to Unfinished — switch over to catch up or delete them.'],
   [/^今天已完成\s*(\d+)\s*个；重复任务可在上方撤销勾选，切到「已完成」也能撤销$/,
