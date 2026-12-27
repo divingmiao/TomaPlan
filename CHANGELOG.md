@@ -14,7 +14,9 @@
 
 **优化**
 
-- 切回日历、从后台唤醒、拖动窗口大小，时间轴都会把「现在」这条线摆回视野里，不用自己往下滚；自己刚滚过的话 8 秒内不打扰
+- 切回日历、从后台唤醒、拖动窗口大小，时间轴都会把「现在」这条线摆回视野里，不用自己往下滚
+- 时间轴看过历史后不再被定时器拽回此刻：自己滚过就一直停在你放的位置，直到下次进入这一页
+- 切回任意一页都还回原来的滚动位置，长页面（任务、设置、图鉴）不用再从头翻
 - 任务页与设置页改成保活：切回来只按脏标记重画，来回切换从 1 秒级降到 0.1–0.2 秒
 - 设置页屏外的分区改成滚到才绘制，长页面滚动更顺
 
@@ -25,7 +27,9 @@
 
 **Improved**
 
-- Returning to the calendar, waking the window from the background, or resizing it now brings the "now" line back into view by itself (and leaves your own scrolling alone for 8 seconds)
+- Returning to the calendar, waking the window from the background, or resizing it now brings the "now" line back into view by itself
+- The timeline stays where you scrolled it instead of snapping back to the current hour on the next tick; it re-aligns the next time you enter the page
+- Every page remembers its scroll position, so long pages (tasks, settings, catalog) no longer jump back to the top
 - The tasks and settings pages stay alive in the background: switching back repaints only what changed, from about a second down to 0.1–0.2s
 - Off-screen sections of settings are drawn only when scrolled into view
 

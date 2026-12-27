@@ -73,7 +73,8 @@ export default {
     let tlDraft = null; // 时间轴便签编辑器：null 关闭；{ id?, start, end, text, memo, color }
     let autoScrollRaf = 0; // 挂载初期补滚动的下一帧句柄，缩放时要取消，避免把锚点滚回去
     let nowTimer = 0; // 「现在」线与刻度的实时刷新定时器
-    let lastUserScrollAt = 0; // 用户上次自己滚时间轴的时间，用来判断要不要让位
+    let userPinnedTop = false; // 用户自己滚过时间轴：本次停留期间不再抢滚动条，切页 / 回前台重新对准
+    let programmaticTop = -1; // 程序自己设过的落点，scroll 事件停在这里就不算用户操作
     let focusMemoOnRender = false; // 双击便签时，编辑器重绘后把焦点放进备注 / 心得输入框
     let tlEditorAnchor = null; // 编辑器浮层的落点（屏幕坐标）；null 时默认贴卡片右侧
     let moodRow = null; // 200 个心情按钮只建一次，避免每次点日期 / 点心情都重造 200 个节点
@@ -1048,7 +1049,8 @@ export default {
           );
           return earliest * (TL_HOUR_H / 60) - 70;
         };
-        sc.scrollTop = Math.max(0, Math.min(maxScroll(), wantTop()));
+        programmaticTop = Math.max(0, Math.min(maxScroll(), wantTop()));
+        sc.scrollTop = programmaticTop;
         // 挂载 / 切回后的第一帧容器还在长高，直接设的 scrollTop 会被浏览器夹成偏小的值；
         // 之后两拍按最新尺寸再校一次，但这段窗口里用户自己滚了就不抢。
         let userMoved = false;
@@ -1064,7 +1066,8 @@ export default {
           [0, 90, 260].forEach((wait, i) => {
             setTimeout(() => {
               if (!sc.isConnected || userMoved) { if (i === 2) dropWatch(); return; }
-              sc.scrollTop = Math.max(0, Math.min(maxScroll(), wantTop()));
+              programmaticTop = Math.max(0, Math.min(maxScroll(), wantTop()));
+              sc.scrollTop = programmaticTop;
               if (i === 2) dropWatch();
             }, wait);
           });
@@ -1124,9 +1127,11 @@ export default {
       const offset = px - sc.scrollTop;
       // 还在视口里就一点都别动，避免每 20 秒轻微跳一下
       if (offset >= ch * 0.12 && offset <= ch * 0.88) return;
-      // 刚自己滚过：这一会儿让位，等下次打开再说
-      if (Date.now() - lastUserScrollAt < 8000) return;
-      sc.scrollTop = Math.max(0, Math.min(sc.scrollHeight - ch, px - ch * 0.45));
+      // 自己滚过就彻底让位，直到下次切页 / 回前台再对准，避免看历史时被定时器拽走
+      if (userPinnedTop) return;
+      const t = Math.max(0, Math.min(sc.scrollHeight - ch, px - ch * 0.45));
+      programmaticTop = t;
+      sc.scrollTop = t;
     }
 
     // ---------- 待办闹钟 ----------
@@ -2080,6 +2085,7 @@ export default {
     renderTimeline(true);
     // 保活页切回来：先补一次数据（别的页面可能改过记录），再对准现在。
     reshowCalendar = () => {
+      userPinnedTop = false; // 重新进入这一页 = 重新对准
       const freshToday = dateKey();
       if (freshToday !== todayKey) {
         if (!selectedDay || selectedDay === todayKey) {
@@ -2093,15 +2099,22 @@ export default {
       renderTimeline(true);
     };
     nowTimer = setInterval(refreshNowLine, 20000);
-    // 用户自己滚时间轴时记一笔，随后 8 秒内不与「对准现在」抢滚动条
-    const markUserScroll = () => { lastUserScrollAt = Date.now(); };
+    // 用户自己滚时间轴（滚轮 / 拖滚动条 / 键盘 / 触控板惯性）：本次停留期间不再抢滚动条
+    const markUserScroll = () => { userPinnedTop = true; };
+    const onTlScroll = () => {
+      // 程序自己刚刚把滚动条停到某个落点，这种位移不算用户操作
+      if (Math.abs(refs.tlScroll.scrollTop - programmaticTop) <= 2) { programmaticTop = -1; return; }
+      userPinnedTop = true;
+    };
     refs.tlScroll.addEventListener('wheel', markUserScroll, { passive: true });
     refs.tlScroll.addEventListener('pointerdown', markUserScroll, { passive: true });
     refs.tlScroll.addEventListener('keydown', markUserScroll);
+    refs.tlScroll.addEventListener('scroll', onTlScroll, { passive: true });
     // 从最小化恢复 / 切回前台：日历是当前页就把时间轴重新对到此刻
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return;
       if (root.closest('.page-keepalive')) return;
+      userPinnedTop = false; // 从最小化恢复也算「重新打开」，重新对到此刻
       const freshToday = dateKey();
       if (freshToday !== todayKey) {
         if (!selectedDay || selectedDay === todayKey) {
@@ -2132,6 +2145,7 @@ export default {
       refs.tlScroll.removeEventListener('wheel', markUserScroll);
       refs.tlScroll.removeEventListener('pointerdown', markUserScroll);
       refs.tlScroll.removeEventListener('keydown', markUserScroll);
+      refs.tlScroll.removeEventListener('scroll', onTlScroll);
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('resize', onResize);
       refs.tlScroll.removeEventListener('wheel', onTimelineWheel);

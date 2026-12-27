@@ -351,6 +351,9 @@ export function createRegistry(deps) {
     activeRoot.classList.add('page-keepalive');
     activeRoot.setAttribute('aria-hidden', 'true');
     try { activeRoot.inert = true; } catch (e) { /* 老内核忽略 */ }
+    // 所有页面共用 #page-host 这个滚动容器，切走时先把这一页滚到哪儿记下来，
+    // 切回来再还回去，否则保活页虽然秒回画面却总是从顶部开始。
+    // 注意：必须记在加 .page-keepalive 之前——那一步会让页面 display:none、高度塌陷，scrollTop 会被夹成 0。
     entry.keepRoot = activeRoot;
     entry.keepScope = activeViewScope;
     entry.keepCleanup = activeViewCleanup;
@@ -379,6 +382,7 @@ export function createRegistry(deps) {
     const id = activeId;
     const entry = modules.get(id);
     if (entry && entry.def.keepAlive && !force) {
+      try { entry.keepScrollTop = $('#page-host') ? $('#page-host').scrollTop : 0; } catch (e) { entry.keepScrollTop = 0; }
       hideForKeepAlive(entry);
       return;
     }
@@ -431,12 +435,24 @@ export function createRegistry(deps) {
       if (typeof def.show === 'function') {
         try { def.show(makeCtx(def)); } catch (e) { console.error('[registry] show fail', id, e); }
       }
+      // 还回切走时的滚动位置（show 里可能刚重建过内容，高度还在长，多补两拍）
+      if (typeof entry.keepScrollTop === 'number') {
+        const want = entry.keepScrollTop;
+        entry.keepScrollTop = null;
+        const restore = () => {
+          const max = Math.max(0, host.scrollHeight - host.clientHeight);
+          host.scrollTop = Math.min(want, max);
+        };
+        restore();
+        requestAnimationFrame(() => { restore(); setTimeout(restore, 120); });
+      }
       bus.emit('module:active', { id });
       return true;
     }
 
     activeRoot = el('div', { class: 'page-host' });
     host.append(activeRoot);
+    host.scrollTop = 0; // 新打开的页面从顶部开始，别继承上一页的滚动位置
     activeId = id;
     highlightNav();
     // 记录上次页面；放在 mount 之前，避免新模块收到这条 data 事件重复重绘
