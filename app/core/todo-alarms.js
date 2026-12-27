@@ -69,14 +69,14 @@ export function startTodoAlarms({ store, notifier, bus }) {
     if (ringTimer) { try { clearTimeout(ringTimer); } catch (e) { /* 忽略 */ } ringTimer = 0; }
     const had = ringing;
     ringing = false;
-    try { stopAlarmLoop(); } catch (e) { /* 忽略 */ }
+    try { stopAlarmLoop('todo'); } catch (e) { /* 忽略 */ }
     if (had) { try { bus.emit('todo:alarm-stop', { manual: !!manual }); } catch (e) { /* 忽略 */ } }
   }
   ringStop = () => stopRing(true);
 
   function startRing(items) {
     ringing = true;
-    try { startAlarmLoop({ intervalMs: RING_INTERVAL_MS, durationMs: RING_MS }); } catch (e) { /* 音频失败不影响可视提醒 */ }
+    try { startAlarmLoop({ intervalMs: RING_INTERVAL_MS, durationMs: RING_MS, source: 'todo' }); } catch (e) { /* 音频失败不影响可视提醒 */ }
     if (ringTimer) { try { clearTimeout(ringTimer); } catch (e) { /* 忽略 */ } }
     ringTimer = setTimeout(() => stopRing(false), RING_MS);
     try { bus.emit('todo:alarm', { items }); } catch (e) { /* 忽略 */ }
@@ -140,5 +140,21 @@ export function startTodoAlarms({ store, notifier, bus }) {
 
 export function stopTodoAlarm() {
   if (ringStop) { try { ringStop(); } catch (e) { /* 忽略 */ } return; }
-  try { stopAlarmLoop(); } catch (e) { /* 忽略 */ }
+  try { stopAlarmLoop('todo'); } catch (e) { /* 忽略 */ }
+}
+
+/**
+ * 清掉某条待办当天的「已响过」记录。
+ * 改时间 / 取消后重设同一时刻都要能再响一次，否则同一天第二次设同一分钟会永远静音。
+ */
+export function clearTodoAlarmFired(todoId) {
+  const id = String(todoId || '');
+  if (!id) return;
+  const fired = readFired();
+  let changed = false;
+  for (const k of Object.keys(fired)) {
+    const parts = k.split(':');
+    if (parts.length >= 2 && parts[1] === id) { delete fired[k]; changed = true; }
+  }
+  if (changed) writeFired(fired);
 }

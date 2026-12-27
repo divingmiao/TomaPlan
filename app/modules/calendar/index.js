@@ -7,7 +7,7 @@ import {
 } from '../../core/time.js';
 import { festivalInfo } from '../../core/lunar.js';
 import { heatLevel, splitSessionByDay } from '../../core/selectors.js';
-import { fmtAlarmClock, todayTodoAlarms, stopTodoAlarm } from '../../core/todo-alarms.js';
+import { fmtAlarmClock, todayTodoAlarms, stopTodoAlarm, clearTodoAlarmFired } from '../../core/todo-alarms.js';
 import { uid } from '../../core/model.js';
 
 // 月历可查看范围与统计页旧月历保持一致。
@@ -618,8 +618,6 @@ export default {
           memo: String(s.memo || '').trim(),
           pauseBands: merged,
           pauseMin,
-          // 跨天被切开的那一半，界面上可以加个「跨天」提示
-          crossed: startMs < dayStartMs || endMs > dayEndMs,
           session: s,
         });
       }
@@ -1139,6 +1137,8 @@ export default {
         next = item.alarmAt;
       });
       if (!ok || next === null) { ctx.toast('闹铃没保存成功，请再试一次', 2200); return; }
+      // 改时间或取消后重设，都要能把「今天这条已经响过」的清掉，否则同一分钟第二次设不会再响
+      clearTodoAlarmFired(id);
       renderTimeline(false);
       ctx.toast(next >= 0 ? '闹铃设好了：' + fmtAlarmClock(next) : '闹铃已取消', 1600);
     }

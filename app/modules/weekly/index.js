@@ -3,7 +3,7 @@
 import { el, clear, toast } from '../../core/dom.js';
 import { icon } from '../../core/icons.js';
 import { keyToTime, humanDuration, humanDurationShort, dateKey, fmtTime, dayDiff } from '../../core/time.js';
-import { weekReport, weekDelta, rangeReport, weekStartKey } from '../../core/selectors.js';
+import { weekReport, weekDelta, rangeReport, weekStartKey, sessionDayKeys } from '../../core/selectors.js';
 import { weeklyClosing } from '../../data/corpus.js';
 
 const WEEK_RANGE_COUNT = 4;
@@ -790,8 +790,9 @@ export default {
       const list = [];
       for (const s of source.sessions) {
         if (s.kind !== 'focus') continue;
-        const k = dateKey(s.start);
-        if (k >= report.startKey && k <= report.endKey) list.push(s);
+        // 跨天的一条只要有半天落在这段时间里就列出来，不因为起点在上一期而消失
+        const hit = sessionDayKeys(s).some(k => k >= report.startKey && k <= report.endKey);
+        if (hit) list.push(s);
       }
       list.sort((a, b) => b.start - a.start);
       refs.lastTotal.textContent = list.length ? '共 ' + list.length + ' 段' : '';

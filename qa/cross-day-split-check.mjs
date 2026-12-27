@@ -1,5 +1,5 @@
 // 跨天拆分的口径自检：只在 node 里跑数据层，不碰 DOM
-import { splitSessionByDay, todayStats, minutesByDay, weekReport } from '../app/core/selectors.js';
+import { splitSessionByDay, todayStats, minutesByDay, weekReport, taskMinutes, taskPomoCount, taskStats, tagStats } from '../app/core/selectors.js';
 import { keyToTime, dateKey } from '../app/core/time.js';
 
 let fail = 0;
@@ -80,6 +80,23 @@ const t0 = keyToTime(d1);
     if (total !== min) { fail++; console.log('FAIL 守恒', min, 'got', total); }
   }
   console.log('ok   总和守恒（1/3/7/25/47/90/181 分钟）');
+}
+
+// 9) 区间类统计也按段折算：任务分钟 / 任务番茄 / 任务排行 / 标签排行
+{
+  const data = {
+    sessions: [
+      { kind: 'focus', start: t0 + 23 * 3600000 + 30 * 60000, end: t0 + 24 * 3600000 + 30 * 60000, min: 60, completed: true, mode: 'pomodoro', taskId: 't1', taskTitle: '跨天', tag: '学习' },
+    ],
+    tasks: [{ id: 't1', title: '跨天', tag: '学习' }],
+  };
+  const d2Start = keyToTime(d2);
+  eq('taskMinutes 从今天零点起算只有今天那半', taskMinutes(data, 't1', '跨天', d2Start, Infinity), 30);
+  eq('taskMinutes 全区间仍是 60', taskMinutes(data, 't1', '跨天', 0, Infinity), 60);
+  eq('taskPomoCount 归落账日（今天 1 个）', taskPomoCount(data, 't1', '跨天', d2Start, Infinity), 1);
+  eq('taskPomoCount 前一天不算', taskPomoCount(data, 't1', '跨天', 0, d2Start - 1), 0);
+  eq('taskStats 从今天起算', taskStats(data, d2Start, Infinity).total, 30);
+  eq('tagStats 从今天起算', tagStats(data, d2Start, Infinity).total, 30);
 }
 
 console.log(fail ? '\n有 ' + fail + ' 项不通过' : '\n全部通过');

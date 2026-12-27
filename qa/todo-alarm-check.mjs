@@ -1,5 +1,5 @@
 // 待办闹钟的口径自检：只验数据层与触发节流，不碰真实音频
-import { todoAlarmTimeOf, todayTodoAlarms, fmtAlarmClock, startTodoAlarms, stopTodoAlarm } from '../app/core/todo-alarms.js';
+import { todoAlarmTimeOf, todayTodoAlarms, fmtAlarmClock, startTodoAlarms, stopTodoAlarm, clearTodoAlarmFired } from '../app/core/todo-alarms.js';
 import { keyToTime, dateKey } from '../app/core/time.js';
 
 let fail = 0;
@@ -86,6 +86,23 @@ check('按时间升序', list.map(x => x.clock).join(',') === '08:00,09:30,14:00
   const stop5 = startTodoAlarms({ store, notifier, bus: bus2 });
   check('错过窗口不再补响', alarmed === before, String(alarmed));
   stop5();
+}
+
+// ---------- 取消 / 改时间后再设同一时刻，应该能再响一次 ----------
+{
+  let alarmed = 0;
+  const bus = { emit: (t) => { if (t === 'todo:alarm') alarmed++; } };
+  const store = { get: () => data };
+  const notifier = { notify: () => {} };
+  now = dayStart + (9 * 60 + 31) * 60000; // 距 09:30 只差 1 分钟，仍在 5 分钟容忍内
+  const s1 = startTodoAlarms({ store, notifier, bus });
+  s1();
+  check('响过的同一时刻不会重复响', alarmed === 0, String(alarmed));
+  clearTodoAlarmFired('td1');
+  const s2 = startTodoAlarms({ store, notifier, bus });
+  s2();
+  check('清掉「已响过」后同一时刻能再响', alarmed === 1, String(alarmed));
+  s2();
 }
 
 console.log(fail ? '\n有 ' + fail + ' 项不通过' : '\n全部通过');

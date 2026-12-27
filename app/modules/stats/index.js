@@ -5,7 +5,7 @@ import {
   dateKey, keyToTime, addDays, dayDiff, WEEK_CN,
   humanDuration, humanDurationShort,
 } from '../../core/time.js';
-import { tagStats, taskStats, slotStats, rangeReport, splitSessionByDay } from '../../core/selectors.js';
+import { tagStats, taskStats, slotStats, rangeReport, splitSessionByDay, sessionSettleTs } from '../../core/selectors.js';
 import weeklyView from '../weekly/index.js';
 
 const SCOPES = ['day', 'week', 'month', 'quarter', 'year'];
@@ -922,17 +922,46 @@ export default {
 
     function renderTrend(data, range) {
       const buckets = bucketList(scope, range);
-      const values = buckets.map(b => {
-        let min = 0;
-        let count = 0;
-        for (const s of data.sessions || []) {
-          if (s.kind !== 'focus' || !Number.isFinite(s.start)) continue;
-          if (s.start < b.from || s.start > b.to) continue;
-          min += s.min || 0;
-          if (s.completed) count++;
+      const values = buckets.map(b => ({ ...b, min: 0, count: 0 }));
+      // 桶按时间升序铺满整段区间，段落只用从起点所在桶往后扫。
+      // 跨天记录先按 00:00 拆段再按比例折算，跟上方的汇总、热力图同一口径，
+      // 不会再把整段分钟压到起点那一天、让后一天变成 0。
+      const findBucket = (ts) => {
+        let lo = 0;
+        let hi = values.length - 1;
+        let best = -1;
+        while (lo <= hi) {
+          const mid = (lo + hi) >> 1;
+          if (values[mid].from <= ts) { best = mid; lo = mid + 1; } else hi = mid - 1;
         }
-        return { ...b, min, count };
-      });
+        return best;
+      };
+      for (const s of data.sessions || []) {
+        if (s.kind !== 'focus') continue;
+        let hit = false;
+        for (const seg of splitSessionByDay(s)) {
+          const span = seg.to - seg.from;
+          let i = findBucket(seg.from);
+          if (i < 0) i = 0;
+          for (; i < values.length && values[i].from <= seg.to; i++) {
+            const b = values[i];
+            const a = Math.max(seg.from, b.from);
+            const z = Math.min(seg.to, b.to);
+            if (z <= a) continue;
+            b.min += span > 0 ? (seg.min * (z - a)) / span : seg.min;
+            hit = true;
+          }
+        }
+        // 完成数只算一次：整条落在区间外就不计；落在区间里则归落账那一刻所在的桶，
+        // 万一那一刻已经越过区间右端（跨天记录），就并到最后一个桶，不凭空消失。
+        if (s.completed && hit) {
+          let i = findBucket(sessionSettleTs(s));
+          if (i < 0) i = 0;
+          if (i >= values.length) i = values.length - 1;
+          values[i].count++;
+        }
+      }
+      values.forEach(v => { v.min = Math.round(v.min); });
 
       const max = Math.max(60, ...values.map(x => x.min));
       const total = values.reduce((a, x) => a + x.min, 0);

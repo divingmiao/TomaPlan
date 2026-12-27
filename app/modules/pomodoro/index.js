@@ -220,7 +220,8 @@ export default {
         if (s.kind !== 'focus') continue;
         // 跨天的一段只要和今天有交集就列出来，不能因为起点在昨天就整天不显示
         const startMs = Number(s.start) || 0;
-        const endMs = Number(s.end) || startMs;
+        // 老记录可能没写 end，按 start + 分钟数推，否则跨过零点的记录会被判成昨天
+        const endMs = Number(s.end) || startMs + Math.max(0, Number(s.min) || 0) * 60000;
         if (startMs >= todayStart || endMs > todayStart) list.push(s);
       }
       list.sort((a, b) => b.start - a.start);

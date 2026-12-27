@@ -102,6 +102,31 @@ export function sessionDayKeys(s) {
   return splitSessionByDay(s).map(seg => seg.key);
 }
 
+/** 记录的「落账时刻」：有 end 用 end，没有就按 start + min 推，保证一次完成只算在一天里 */
+export function sessionSettleTs(s) {
+  const startMs = Number(s.start) || 0;
+  const endMs = Number(s.end) || 0;
+  if (endMs > 0) return endMs;
+  return startMs + Math.max(0, Number(s.min) || 0) * 60000;
+}
+
+/**
+ * 一条记录落在 [from, to] 里的分钟：先按 00:00 切成当天的段，再按段与区间的重叠比例折算。
+ * 与 splitSessionByDay / minutesByDay 同一口径，避免跨天记录整段记到前一天。
+ */
+export function minutesInRange(s, from, to) {
+  if (!s || !(to > from)) return 0;
+  let n = 0;
+  for (const seg of splitSessionByDay(s)) {
+    const a = Math.max(seg.from, from);
+    const z = Math.min(seg.to, to);
+    if (z <= a) continue;
+    const span = seg.to - seg.from;
+    n += span > 0 ? (seg.min * (z - a)) / span : seg.min;
+  }
+  return n;
+}
+
 export function minutesByDay(data, endKey = dateKey(), days = 7) {
   const keys = lastNDays(days, endKey);
   const map = new Map(keys.map(k => [k, 0]));
@@ -152,7 +177,8 @@ export function totalStats(data) {
 }
 
 /** 连续专注天数：从今天（或昨天）往回数，有记录的天连续累加 */
-export function streakDays(data) {  const days = new Set();
+export function streakDays(data) {
+  const days = new Set();
   for (const s of focusSessions(data)) for (const k of sessionDayKeys(s)) days.add(k);
   if (!days.size) return 0;
 
@@ -207,11 +233,12 @@ export function minutesByTask(data) {
 export function taskMinutes(data, taskId, title, fromTs = 0, toTs = Infinity) {
   let n = 0;
   for (const s of focusSessions(data)) {
-    if (s.start < fromTs || s.start > toTs) continue;
-    if (taskId && s.taskId === taskId) n += s.min;
-    else if (!s.taskId && title && s.taskTitle === title) n += s.min;
+    if (!s.min) continue;
+    const hit = taskId ? s.taskId === taskId : (!s.taskId && !!title && s.taskTitle === title);
+    if (!hit) continue;
+    n += minutesInRange(s, fromTs, toTs);
   }
-  return n;
+  return Math.round(n);
 }
 
 /** 某周的周一日期键（offsetWeeks=0 本周，1 上周） */
@@ -486,24 +513,27 @@ export function tagStats(data, fromTs, toTs = Date.now()) {
   const map = new Map();
   let total = 0;
   for (const s of focusSessions(data)) {
-    if (s.start < fromTs || s.start > toTs) continue;
+    const m = minutesInRange(s, fromTs, toTs);
+    if (!m) continue;
     const task = s.taskId ? taskById.get(s.taskId) : null;
     const tag = s.tag || (task && task.tag) || '未指定';
-    map.set(tag, (map.get(tag) || 0) + s.min);
-    total += s.min;
+    map.set(tag, (map.get(tag) || 0) + m);
+    total += m;
   }
   const tags = Array.from(map.entries())
-    .map(([tag, min]) => ({ tag, min }))
+    .map(([tag, min]) => ({ tag, min: Math.round(min) }))
     .sort((a, b) => b.min - a.min);
-  return { total, tags };
+  return { total: Math.round(total), tags };
 }
 
 /** 某个任务已完成的番茄个数（中途停止的不算），用于「已 3/5 个番茄」 */
 export function taskPomoCount(data, taskId, title, fromTs = 0, toTs = Infinity) {
   let n = 0;
   for (const s of focusSessions(data)) {
-    if (s.start < fromTs || s.start > toTs) continue;
     if (!s.completed) continue;
+    // 一次完成只算一天：按落账时刻归区间，跨天记录不再整条算给起点那天
+    const at = sessionSettleTs(s);
+    if (at < fromTs || at > toTs) continue;
     if (taskId && s.taskId === taskId) { n++; continue; }
     if (!s.taskId && title && s.taskTitle === title) n++;
   }
@@ -519,16 +549,18 @@ export function taskStats(data, fromTs, toTs = Date.now()) {
   const map = new Map();
   let total = 0;
   for (const s of focusSessions(data)) {
-    if (s.start < fromTs || s.start > toTs) continue;
+    // 跨天记录按段折算，和汇总 / 热力图同一口径
+    const m = minutesInRange(s, fromTs, toTs);
+    if (!m) continue;
     const task = s.taskId ? taskById.get(s.taskId) : null;
     const key = taskAggKey(s, task);
-    map.set(key, (map.get(key) || 0) + s.min);
-    total += s.min;
+    map.set(key, (map.get(key) || 0) + m);
+    total += m;
   }
   const tasks = Array.from(map.entries())
-    .map(([key, min]) => ({ task: key.slice(key.indexOf('\u0000') + 1), min }))
+    .map(([key, min]) => ({ task: key.slice(key.indexOf('\u0000') + 1), min: Math.round(min) }))
     .sort((a, b) => b.min - a.min);
-  return { total, tasks };
+  return { total: Math.round(total), tasks };
 }
 
 /** 一天里的四个时段。按开始时间归档，跨时段的记录不拆开，口径保持简单可解释 */

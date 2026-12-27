@@ -35,7 +35,7 @@ export function stopWaitAlarm(manual = true) {
   }
   const had = ringingIds.size > 0;
   ringingIds.clear();
-  try { stopAlarmLoop(); } catch (e) { /* 忽略 */ }
+  try { stopAlarmLoop('wait'); } catch (e) { /* 忽略 */ }
   try { if (window.ff && window.ff.setWaitAlarmActive) window.ff.setWaitAlarmActive(false); } catch (e) { /* 忽略 */ }
   if (had || manual) emitAlarm('wait:alarm-stop', { manual: !!manual });
 }
@@ -46,7 +46,7 @@ function ensureAlarmLoop() {
   }
   try { if (window.ff && window.ff.setWaitAlarmActive) window.ff.setWaitAlarmActive(true); } catch (e) { /* 忽略 */ }
   try {
-    startAlarmLoop({ intervalMs: WAIT_ALARM_INTERVAL_MS, durationMs: WAIT_ALARM_MAX_MS });
+    startAlarmLoop({ intervalMs: WAIT_ALARM_INTERVAL_MS, durationMs: WAIT_ALARM_MAX_MS, source: 'wait' });
   } catch (e) { /* 音频失败不影响可视提醒 */ }
   waitAlarmTimer = setTimeout(() => stopWaitAlarm(false), WAIT_ALARM_MAX_MS);
   emitAlarm('wait:alarm-start', { count: ringingIds.size });

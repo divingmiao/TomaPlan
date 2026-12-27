@@ -45,15 +45,21 @@ export function chimeBreak() {
 
 let alarmTimer = 0;
 let alarmUntil = 0;
+// 谁在响：等待闹钟（wait）和待办闹钟（todo）可能撞在一起，
+// 各自停各自的，只有最后一个来源也停了才真的停声音。
+const alarmSources = new Set();
 
 /**
- * 等待闹钟循环：每 3.4 秒重复一次完成提示音，直到 stopAlarmLoop 或到达上限。
- * 上限只是防止无人值守时无限响；正常使用时由等待闹钟卡片上的“关闭闹铃”停止。
+ * 闹铃循环：每 3.4 秒重复一次完成提示音，直到 stopAlarmLoop 或到达上限。
+ * 上限只是防止无人值守时无限响；正常使用时由卡片上的「关闭闹铃」停止。
+ * source 用来区分来源，不传就当成一个不记名的来源。
  */
-export function startAlarmLoop({ intervalMs = 3400, durationMs = 10 * 60 * 1000 } = {}) {
-  stopAlarmLoop();
+export function startAlarmLoop({ intervalMs = 3400, durationMs = 10 * 60 * 1000, source = 'default' } = {}) {
   const started = Date.now();
-  alarmUntil = started + Math.max(1000, Number(durationMs) || 0);
+  const until = started + Math.max(1000, Number(durationMs) || 0);
+  alarmUntil = Math.max(alarmUntil || 0, until);
+  alarmSources.add(String(source));
+  if (alarmTimer) return; // 已经在响：加进来一起算，不重建定时器
   const beat = () => {
     if (!alarmTimer) return;
     if (Date.now() >= alarmUntil) {
@@ -66,7 +72,11 @@ export function startAlarmLoop({ intervalMs = 3400, durationMs = 10 * 60 * 1000 
   beat();
 }
 
-export function stopAlarmLoop() {
+/** 停掉某个来源；不传 source 表示全部停掉 */
+export function stopAlarmLoop(source) {
+  if (source == null) alarmSources.clear();
+  else alarmSources.delete(String(source));
+  if (alarmSources.size) return;
   if (alarmTimer) {
     try { window.clearInterval(alarmTimer); } catch (e) { /* 忽略 */ }
   }

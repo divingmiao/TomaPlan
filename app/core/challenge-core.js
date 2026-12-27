@@ -2,7 +2,7 @@
 // 全部挑战（含累计专注的 8 棵蛋糕树）都走这里，不再保留旧月份蛋糕树内核。
 import { CHALLENGE_BY_ID, CHALLENGE_DEFINITIONS, RANK_SEASONS } from '../data/challenges.js';
 import { plantById, growDeadlineAt } from '../data/plants.js';
-import { bestFocusStreak, focusDayCount, focusSessions } from './selectors.js';
+import { bestFocusStreak, focusDayCount, focusSessions, sessionSettleTs } from './selectors.js';
 
 const DAY_MS = 86400000;
 const MAX_PENDING = 30;
@@ -163,7 +163,7 @@ export function completedSessionsInWindow(data, win) {
   let count = 0;
   for (const s of focusSessions(data)) {
     if (s.completed === false) continue;
-    const at = Number(s.start) || 0;
+    const at = sessionSettleTs(s);
     if (!at || at < win.start || at > win.end) continue;
     count += 1;
   }
