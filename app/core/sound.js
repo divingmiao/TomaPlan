@@ -43,6 +43,11 @@ export function chimeBreak() {
   tone(520, ac.currentTime, 0.5, 0.16);
 }
 
+/** 只响一遍：给「一天只响一次」的提醒用，不登记闹铃源，也不会被 stopAlarmLoop 牵连 */
+export function playAlarmOnce() {
+  try { chimeDone(); } catch (e) { /* 音频失败不影响可视提醒 */ }
+}
+
 let alarmTimer = 0;
 let alarmUntil = 0;
 // 谁在响：等待闹钟（wait）和待办闹钟（todo）可能撞在一起，

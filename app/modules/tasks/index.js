@@ -9,6 +9,7 @@ import { spawnDueTemplates, pruneDoneTemplateTasks, templateRuleText, isoWeekKey
 const DEFAULT_TAGS = ['工作', '学习', '生活', '创作', '其他'];
 let activeTag = '全部';
 let closeTaskDialog = null;
+let reshowTasks = null; // 保活页切回来时重绘列表的钩子
 
 /** 存档替换 / 恢复的瞬间 tasks 可能还不是数组，所有读取都走这里兜底 */
 const tasksOf = (data) => (data && Array.isArray(data.tasks) ? data.tasks : []);
@@ -151,12 +152,17 @@ export default {
   order: 2,
   canDisable: true,
   styles: ['./modules/tasks/view.css'],
+  // 任务页 DOM 很重（每次重建约 1 秒），切走时留着 DOM，切回来只重绘列表
+  keepAlive: true,
+  show() { if (reshowTasks) reshowTasks(); },
 
   mount(root, ctx) {
     let filter = ctx.ui.get('taskFilter', 'doing');
     if (!['doing', 'pending', 'done', 'all'].includes(filter)) filter = 'doing';
     let query = '';
     let planRange = ctx.ui.get('taskPlanRange', 'all');
+    // 隐藏期间有没有数据变动：切回来时没变就不用重绘（store 是原地修改，只能靠事件记脏）
+    let tasksDirty = false;
     if (!['all', 'week'].includes(planRange)) planRange = 'all';
     let doneRange = ctx.ui.get('taskDoneRange', 'all');
     if (!['all', 'today', '7', 'month', '30'].includes(doneRange)) doneRange = 'all';
@@ -1112,6 +1118,8 @@ export default {
     }
 
     function render() {
+      // 保活页被隐藏时不重绘：记一笔「脏」，等切回来由 show 触发一次，省掉后台整页重建
+      if (root.closest('.page-keepalive')) { tasksDirty = true; return; }
       const data = ctx.data;
       renderTagSelect(data);
       renderTagFilter();
@@ -1210,6 +1218,7 @@ export default {
               + (query ? ' · 匹配 ' + tasks.length : '');
 
       renderSide(data, doneToday);
+      tasksDirty = false;
     }
 
     /** 右栏：今天的三个数字 + 标签分布，避免页面下半截空着 */
@@ -1454,10 +1463,17 @@ export default {
 
     ctx.on('data', render);
     render();
+    // 切回任务页：隐藏期间数据没变就直接复用原样（秒回），变过才重绘一次
+    reshowTasks = () => {
+      if (!root.isConnected) return;
+      if (!tasksDirty) return;
+      render();
+    };
   },
 
   // 页面被关闭或切走时，若编辑弹窗仍开着，一并收起，避免遮罩和键盘监听留在全局。
   unmount() {
+    reshowTasks = null;
     if (closeTaskDialog) {
       const close = closeTaskDialog;
       closeTaskDialog = null;

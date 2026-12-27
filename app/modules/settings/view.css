@@ -372,3 +372,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* 设置页区块多：屏外那一屏先不布局不绘制，打开设置快一大截 */
+.settings-page section[data-sec] {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
+}

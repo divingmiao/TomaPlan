@@ -1,16 +1,15 @@
 // 待办闹钟：给时间轴上某一条待办设一个「几点几分」的闹铃。
 // 和等待闹钟（tools.waits）不同，这里不自己计时，只看那一天的待办时间是否已经过了设定点；
-// 到点只响铃 + 发系统通知，不写 sessions，也不影响专注统计与小森林。
+// 到点只响一声 + 发系统通知，不写 sessions，也不影响专注统计与小森林。
+// 一天只响一次：同一条待办同一天响过就记下来，之后不再响，重启也记得。
 import { dateKey, keyToTime, pad2 } from './time.js';
-import { startAlarmLoop, stopAlarmLoop } from './sound.js';
+import { playAlarmOnce } from './sound.js';
 
 const FIRED_KEY = 'ff:todo-alarm:fired';
 // 迟到的容忍窗口：应用刚好卡一下 / 唤醒晚了几秒，仍然要响；超过就当作错过了
 const LATE_MS = 5 * 60 * 1000;
-const RING_MS = 10 * 60 * 1000;
-const RING_INTERVAL_MS = 3400;
 
-// 响铃中的实例句柄：界面上点「关闭闹铃」时不需要再绕一层事件
+// 当前这条提醒的可视状态：界面上点「关闭」时走它，不碰任何音频源
 let ringStop = null;
 
 function readFired() {
@@ -69,16 +68,17 @@ export function startTodoAlarms({ store, notifier, bus }) {
     if (ringTimer) { try { clearTimeout(ringTimer); } catch (e) { /* 忽略 */ } ringTimer = 0; }
     const had = ringing;
     ringing = false;
-    try { stopAlarmLoop('todo'); } catch (e) { /* 忽略 */ }
     if (had) { try { bus.emit('todo:alarm-stop', { manual: !!manual }); } catch (e) { /* 忽略 */ } }
   }
   ringStop = () => stopRing(true);
 
   function startRing(items) {
     ringing = true;
-    try { startAlarmLoop({ intervalMs: RING_INTERVAL_MS, durationMs: RING_MS, source: 'todo' }); } catch (e) { /* 音频失败不影响可视提醒 */ }
+    // 只响这一声：以前是 3.4 秒一次、连响 10 分钟，听起来像「一直响」。
+    playAlarmOnce();
     if (ringTimer) { try { clearTimeout(ringTimer); } catch (e) { /* 忽略 */ } }
-    ringTimer = setTimeout(() => stopRing(false), RING_MS);
+    // 提示卡自己收起来，不需要用户手动关，但留 20 秒给「我刚响过」的观感
+    ringTimer = setTimeout(() => stopRing(false), 20000);
     try { bus.emit('todo:alarm', { items }); } catch (e) { /* 忽略 */ }
   }
 
@@ -139,8 +139,7 @@ export function startTodoAlarms({ store, notifier, bus }) {
 }
 
 export function stopTodoAlarm() {
-  if (ringStop) { try { ringStop(); } catch (e) { /* 忽略 */ } return; }
-  try { stopAlarmLoop('todo'); } catch (e) { /* 忽略 */ }
+  if (ringStop) { try { ringStop(); } catch (e) { /* 忽略 */ } }
 }
 
 /**

@@ -17,6 +17,8 @@ function groupTitleForShow(title, fallback) {
   return tr(title) || title;
 }
 
+let reshowSettings = null; // 保活页切回来时重绘的钩子
+
 export default {
   id: 'settings',
   title: '设置',
@@ -25,6 +27,9 @@ export default {
   footer: true,
   canDisable: false,
   styles: ['./modules/settings/view.css'],
+  // 设置页区块多、重建一次接近 1 秒，切走时留着，切回来只重绘一次
+  keepAlive: true,
+  show() { if (reshowSettings) reshowSettings(); },
 
   mount(root, ctx) {
     let info = { version: '2.0.0', dataDir: '', electron: '' };
@@ -422,6 +427,8 @@ export default {
 
     // 档位可能由外部写入（恢复备份、同步存档）触发，data 事件里也要跟一次
     ctx.on('data', (reason) => {
+      settingsDirty = true;
+      if (root.closest('.page-keepalive')) return;
       if (reason === 'settings:app' || reason === 'replace') syncGpuSeg();
     });
 
@@ -909,10 +916,11 @@ export default {
       renderData();
       renderLogs();
       renderAbout();
+      settingsDirty = false;
     }
 
+    let settingsDirty = false;
     renderAll();
-
     if (window.ff && typeof window.ff.info === 'function') {
       window.ff.info().then((i) => {
         if (!i) return;
@@ -924,6 +932,8 @@ export default {
 
     // 模块开关变化后同步勾选状态
     ctx.on('data', (reason) => {
+      settingsDirty = true;
+      if (root.closest('.page-keepalive')) return;
       if (reason === 'settings:modules') { renderPlugins(); renderNavOrder(); }
       if (reason === 'settings:tags') renderTags();
       if (reason === 'ui:navOrder' || reason === 'ui:navGroups' || reason === 'ui:navGroupTitles') renderNavOrder();
@@ -937,5 +947,16 @@ export default {
         if (segLang) for (const b of segLang.querySelectorAll('button')) b.classList.toggle('is-active', b.dataset.lang === lang);
       }
     });
+
+    // 切回设置页：隐藏期间数据没变就直接复用原样（秒回），变过才整页重绘一次
+    reshowSettings = () => {
+      if (!root.isConnected) return;
+      if (!settingsDirty) return;
+      renderAll();
+    };
+  },
+
+  unmount() {
+    reshowSettings = null;
   },
 };

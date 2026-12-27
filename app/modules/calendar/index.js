@@ -73,6 +73,7 @@ export default {
     let tlDraft = null; // 时间轴便签编辑器：null 关闭；{ id?, start, end, text, memo, color }
     let autoScrollRaf = 0; // 挂载初期补滚动的下一帧句柄，缩放时要取消，避免把锚点滚回去
     let nowTimer = 0; // 「现在」线与刻度的实时刷新定时器
+    let lastUserScrollAt = 0; // 用户上次自己滚时间轴的时间，用来判断要不要让位
     let focusMemoOnRender = false; // 双击便签时，编辑器重绘后把焦点放进备注 / 心得输入框
     let tlEditorAnchor = null; // 编辑器浮层的落点（屏幕坐标）；null 时默认贴卡片右侧
     let moodRow = null; // 200 个心情按钮只建一次，避免每次点日期 / 点心情都重造 200 个节点
@@ -1102,6 +1103,30 @@ export default {
       line.title = '现在 ' + fmtTime(nowDate);
       const label = line.querySelector('span');
       if (label) label.textContent = fmtTime(nowDate);
+      ensureNowVisible();
+    }
+
+    /**
+     * 「现在」线要是已经挪出视口，就把它拉回视口里（落在偏上的 45% 处）。
+     * 每次打开日历、从别的页面切回来、窗口从最小化恢复都会走这里，
+     * 保证看到的时间轴永远停在此刻所在的刻度附近。
+     */
+    function ensureNowVisible() {
+      const sc = refs.tlScroll;
+      const stage = refs.tlStage;
+      if (!sc || sc.hidden || !stage || !stage.isConnected) return;
+      if (!sc.clientHeight) return;
+      const line = stage.querySelector('.tl-now');
+      if (!line) return; // 不是今天，没有「现在」线，别动用户的位置
+      const px = parseFloat(line.style.top);
+      if (!Number.isFinite(px)) return;
+      const ch = sc.clientHeight;
+      const offset = px - sc.scrollTop;
+      // 还在视口里就一点都别动，避免每 20 秒轻微跳一下
+      if (offset >= ch * 0.12 && offset <= ch * 0.88) return;
+      // 刚自己滚过：这一会儿让位，等下次打开再说
+      if (Date.now() - lastUserScrollAt < 8000) return;
+      sc.scrollTop = Math.max(0, Math.min(sc.scrollHeight - ch, px - ch * 0.45));
     }
 
     // ---------- 待办闹钟 ----------
@@ -2068,10 +2093,47 @@ export default {
       renderTimeline(true);
     };
     nowTimer = setInterval(refreshNowLine, 20000);
+    // 用户自己滚时间轴时记一笔，随后 8 秒内不与「对准现在」抢滚动条
+    const markUserScroll = () => { lastUserScrollAt = Date.now(); };
+    refs.tlScroll.addEventListener('wheel', markUserScroll, { passive: true });
+    refs.tlScroll.addEventListener('pointerdown', markUserScroll, { passive: true });
+    refs.tlScroll.addEventListener('keydown', markUserScroll);
+    // 从最小化恢复 / 切回前台：日历是当前页就把时间轴重新对到此刻
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (root.closest('.page-keepalive')) return;
+      const freshToday = dateKey();
+      if (freshToday !== todayKey) {
+        if (!selectedDay || selectedDay === todayKey) {
+          selectedDay = freshToday;
+          tlDraft = null;
+          syncDraftFromDay();
+        }
+        todayKey = freshToday;
+        renderCalendar();
+        renderTimeline(true);
+        return;
+      }
+      refreshNowLine();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    // 窗口尺寸变了，时间轴可视高度跟着变，现在线可能被挤出视口
+    let resizeTimer = 0;
+    const onResize = () => {
+      if (resizeTimer) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => { resizeTimer = 0; ensureNowVisible(); }, 200);
+    };
+    window.addEventListener('resize', onResize);
     return () => {
       if (autoScrollRaf) cancelAnimationFrame(autoScrollRaf);
       if (nowTimer) { clearInterval(nowTimer); nowTimer = 0; }
+      if (resizeTimer) { clearTimeout(resizeTimer); resizeTimer = 0; }
       reshowCalendar = null;
+      refs.tlScroll.removeEventListener('wheel', markUserScroll);
+      refs.tlScroll.removeEventListener('pointerdown', markUserScroll);
+      refs.tlScroll.removeEventListener('keydown', markUserScroll);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('resize', onResize);
       refs.tlScroll.removeEventListener('wheel', onTimelineWheel);
       window.removeEventListener('keydown', onEditorKeydown);
     };

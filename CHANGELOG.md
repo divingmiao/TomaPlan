@@ -2,7 +2,41 @@
 
 > 按版本倒序收录每个版本用户可感知的变化。正文按「新增 / 优化 / 修复」分组、中英对照；2.5.34 及更早的版本保留原来的详细写法。项目简介、构建与协议见 [README.md](README.md)。
 
-## 2026-12-27：2.5.56 时间轴对准此刻 · 节日问候 · 打开更快（最新）
+## 2026-12-27：2.5.57 时间轴每次对到此刻 · 闹钟只响一次 · 切页更快（最新）
+
+| 项 | 内容 |
+|---|---|
+| 内容版本 | **2.5.57** |
+| 阶段 | 时间轴打开 / 唤醒 / 改窗口都对准现在 + 待办闹钟单次播放 + 任务页与设置页切回提速 |
+| 正式稳定包 | 本轮重新打包（2.5.57，`-165`），本地试用，暂不发布；回滚基准仍是 `...-164.zip`（2.5.55） |
+| QA | 专项 `qa/alarm-once-align-check.js` **6/6**（闹钟一轮只响 1 次、第二轮不再响、三种路径都在视口内）；全量 smoke **19/19** |
+| Git | `main`，本轮改动见紧邻的提交 |
+
+**优化**
+
+- 切回日历、从后台唤醒、拖动窗口大小，时间轴都会把「现在」这条线摆回视野里，不用自己往下滚；自己刚滚过的话 8 秒内不打扰
+- 任务页与设置页改成保活：切回来只按脏标记重画，来回切换从 1 秒级降到 0.1–0.2 秒
+- 设置页屏外的分区改成滚到才绘制，长页面滚动更顺
+
+**修复**
+
+- 待办闹钟不再循环播放：到点只响一次，提示 20 秒后自动收起，同一条闹钟当天只响一次，改过时间才会重新计
+- 修掉待办闹钟停止时会误停等待闹钟的问题
+
+**Improved**
+
+- Returning to the calendar, waking the window from the background, or resizing it now brings the "now" line back into view by itself (and leaves your own scrolling alone for 8 seconds)
+- The tasks and settings pages stay alive in the background: switching back repaints only what changed, from about a second down to 0.1–0.2s
+- Off-screen sections of settings are drawn only when scrolled into view
+
+**Fixed**
+
+- A todo alarm now plays once and stops, hides its notice after 20 seconds, and never rings twice on the same day unless its time is changed
+- Stopping a todo alarm no longer cuts off a running wait alarm
+
+---
+
+## 2026-12-27：2.5.56 时间轴对准此刻 · 节日问候 · 打开更快
 
 | 项 | 内容 |
 |---|---|
