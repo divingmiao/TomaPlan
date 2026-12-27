@@ -1,6 +1,6 @@
 # 更新记录 · TomaPlan
 
-> 按版本倒序收录每个版本用户可感知的变化。项目简介、构建与协议见 [README.md](README.md)。
+> 按版本倒序收录每个版本用户可感知的变化。正文按「新增 / 优化 / 修复」分组、中英对照；2.5.34 及更早的版本保留原来的详细写法。项目简介、构建与协议见 [README.md](README.md)。
 
 ## 2026-12-27：2.5.55 六株新植物 · 待办闹钟 · 跨天拆分（最新）
 
@@ -12,19 +12,37 @@
 | QA | 全量 smoke **19/19**（254.8 秒）；英文覆盖率门槛 **16/16**；闹钟 UI **18/18**；跨天拆分 15/15；正计时关窗 14/14；待办闹钟 15/15；阶段立绘体检 192 株、缺口 0 |
 | Git | `main`，`v2.5.55-164` |
 
-这一版四件事，另加一轮英文修补。
+**新增**
 
-**一、6 株新植物。** 柔粉星愿树（春·树木）、春日枫香（春·树木）、铜钱草（夏·花草）、金灿星愿树（秋·树木）、草莓田（冬·花草）、雾蓝星愿树（冬·树木），共 33 张阶段立绘，按素材源库的段号落到对应季节目录。图鉴与全图鉴计数从 186 种改为 192 种，中英两套文案同步；留白表、植物简介、QA 里的株数分布一并更新。
+- 图鉴新增 6 株植物，总数达到 192 种
+- 待办可以设闹钟，到点响铃
+- 时间轴上方新增「待办闹钟」面板，列出今天全部闹铃
 
-**二、正计时关软件即停。** 以前正计时中途直接关窗口，计时状态留着，下次打开接着往下跑，中间那段时间既没记进统计也不算数。现在关窗口时先按已专注的时长落一条记录（不足 1 分钟不计），再把状态清回空闲——重新打开就是一株停干净的正计时。顺带把「上次非正常退出」的恢复也并到这条路上：崩溃或断电后重开只补记一笔，不再续跑。
+**优化**
 
-**三、跨 0 点按零点拆。** 跨午夜的专注以前整段落在开始那天，日历时间轴也只画在前一天。现在**数据仍是一条记录**（番茄个数不会虚增），在统计侧按 00:00 切成两段：零点前算前一天、零点后算后一天，按毫秒比例分配分钟并把余数补给最长的一段。热力图、周报、连续天数、任务与标签的区间统计、挑战进度、日历时间轴全部改成按拆开的段算；时间轴上一段跨天记录会分成两块，前一天画到 24:00，后一天从 0 起画。
+- 跨 0 点的专注按天拆分统计，日历时间轴也分成两天画
+- 英文界面补齐图鉴数量、夜间天气与闹钟提示
 
-**四、待办闹钟。** 待办行右上角加了铃铛：没设闹铃是一枚淡铃铛，设了就显示 `⏰ 09:15` 并给琥珀底。点铃铛弹输入框，默认填这条待办的开始时间，支持 `9:30`、`0930`、`9：30` 三种写法，越界与格式错各有提示；已经设过的可以直接取消。到点会响铃，同时广播给时间轴上方的「待办闹钟」面板——面板按时间升序列出今天所有闹铃，已完成与已过时各有状态，响铃时面板上直接给「关闭闹铃」。闹钟只在应用运行时检查（20 秒轮询 + 启动先查一次 + 窗口重新可见时补查），迟到 5 分钟内仍会响，超过就不再补。
+**修复**
 
-**五、英文补完。** 图鉴的植物数量还停在 186（中文早改了英文没跟），已改 192；顺手修掉三处页级扫描扫不到的地方：「已收集 · 1 株」这张卡片小字（靠 `·` 分段翻译但左段没词条，整句被放过，现在有整句规则并区分单复数）、天气页的「夜间」标签（只在太阳落山后才渲染，白天跑门槛永远看不到）、待办 ⏰ 的悬浮提示与无障碍名（属性文案不在扫描范围，单独补模板）。英文覆盖率门槛恢复 16/16。
+- 正计时关闭软件后不再自动续跑
+- 等待闹钟与待办闹钟同时响时不再互相打断
 
-**六、修的既有问题。** 等待闹钟与待办闹钟同时响时会互相打断（响铃循环是单例，后开的把先开的停掉），改成按来源登记、最后一个来源停了才真停；待办闹钟改时间后同一时刻不会再静默（按待办清 fired 记录）。
+**Added**
+
+- 6 new plants, bringing the Catalog to 192 species
+- Set an alarm on any to-do and get reminded on time
+- A new "To-do alarms" panel above the timeline lists all of today's alarms
+
+**Improved**
+
+- Focus crossing midnight is now split by day in stats and on the timeline
+- English UI now covers plant counts, night weather and alarm hints
+
+**Fixed**
+
+- Count-up no longer resumes after you quit the app
+- The wait alarm and the to-do alarm no longer cut each other off
 
 ## 2026-12-21：2.5.54 素材与英文补完
 
@@ -36,13 +54,23 @@
 | QA | 全量 smoke **19/19**（256 秒）；英文覆盖率扫描升为门槛并 **16/16**（12 个页面 0 残留，仅省市地名与动态天气句例外）；阶段立绘体检 186 株 / 1008 张，与素材源库错位 0 处 |
 | Git | `main`，`v2.5.54-163` |
 
-这一版三件事。
+**优化**
 
-**一、阶段立绘纠正。** 有反馈说图鉴详情里「冬日香料」标着「第 2/4 阶 · 发芽」，立绘却是挂满彩灯的成品树。查下来数据层映射没错，是图片内容本身错位：2.5.21 一次批量替换把 20 张图的「下一阶 / 最终阶」画塞进了更早的段位，涉及枫树、银杏、樱花、紫藤、椰子树、三胞胎、柠檬树、树屋、灌木丛、猫咪树、章鱼树、繁茂草、花树、迎客松、鸟巢、冬日香料、姜饼乐园、巧克力雪境、木制玩具国、霜愿树。按素材源库的同段号逐张回填，并补上对应的底部留白值。顺带查清了「专注模式跨阶段不换图」的观感来源——出问题那些株的第 2 阶和第 3 阶本来就是同一张画，不是渲染没刷新。
+- 安装包不再打包历史备份图，花园背景改用 webp，体积明显变小
+- 英文界面补完「今日种子」标签、天气加载提示与带数字的建议句
 
-**二、打包瘦身。** 之前的成品包里混进了 11 个历史备份图（约 2.3 MB），因为打包脚本只挡住 `*.bak`，漏掉 `.backup-`、`.pre-land-`、`.fakecircle-`、`.v108-` 这些命名。现在按命名规则一律剔除并逐条打印。四张花园背景从 PNG 转 webp（5.9 MB → 495 KB），同一版包里图片素材从 63 MB 降到 55 MB。
+**修复**
 
-**三、英文补完。** 上一版还剩三处中文漏词：夏季/秋季的「今日种子」标签（词条只写了冬天）、天气页的加载提示、以及「今天 2–8°，按体感增减衣物…」这类带数字的建议句。现在种子标签与季节名补齐，天气的 14 条建议句全部进词条，带变量的句子走模板规则。英文覆盖率扫描也从「跑一下看数值」升级成发布门槛：侧边栏与 13 个页面残留必须为 0，只有省市地名和依赖实时天气的描述句允许保留中文，失败即视为未完成。
+- 20 株植物的生长阶段立绘错位，按素材原图逐段回填
+
+**Improved**
+
+- The installer no longer ships old backup art, and garden backgrounds now use webp — a noticeably smaller download
+- English UI: seed tags for every season, the weather loading hint, and suggestion lines that contain numbers
+
+**Fixed**
+
+- Wrong stage art on 20 plants — refilled stage by stage from the source artwork
 
 ## 2026-12-21：2.5.53 开源版
 
@@ -54,7 +82,15 @@
 | 仓库 | MIT 协议，公开在 [github.com/divingmiao/TomaPlan](https://github.com/divingmiao/TomaPlan)；安装包改从 [Releases](https://github.com/divingmiao/TomaPlan/releases) 下载 |
 | QA | 未改代码，沿用 2.5.52 的回归结果：全量 smoke 17/17、语言往返 13/13、数据层词条与弹层覆盖 0 残留 |
 
-这一版不发新功能，只把项目整理成可以公开的样子：补 `LICENSE`（MIT），把原来 73 个版本段落从 README 拆进 `CHANGELOG.md`，README 重写成项目简介并加了英文版 `README.en.md`，四张中文浅色截图进 `docs/screenshots/`。三十余份逐轮 `审计报告-*.md` 收成 `docs/audits.md` 一份履历表后移出仓库（完整报告留在本机 `backup/audits/`），植物图鉴的旧备份也一并移出；200 MB 的安装包走 Releases，不进 Git 历史。
+**优化**
+
+- 项目开源（MIT 协议），安装包改从 Releases 下载
+- README 重写并补英文版，版本记录拆到单独文件，审计文档整合成一份
+
+**Improved**
+
+- The project is now open source under MIT; installers move to GitHub Releases
+- README rewritten with an English edition, version history split into its own file, audit docs consolidated
 
 ## 2026-12-21：2.5.52
 
@@ -66,7 +102,23 @@
 | QA | 全量 smoke **17/17**；语言往返专项 **13/13**；数据层词条自检 78 张塔罗 / 14 条挑战 / 语料库 4 组全通过；弹层英文覆盖 0 残留；英文覆盖率：13 页仅剩省市地名 |
 | Git | `main`，`v2.5.52-161` |
 
-2.5.52 补的是「数据层长文案」：186 条植物简介写进 `app/i18n/data.plants.js`，塔罗（`data.tarot.js`）只存 22 张大阿卡纳的牌义、4 个牌组与 14 个阶段的零件，56 张小阿卡纳在 `i18n.js` 里按 `tarot.js` 同一套拼接规则拼出英文（`Ace of Wands` / `Minor Arcana · Fire`），挑战中心（`data.challenges.js`）补段位名、七色、14 类挑战的名称与 summary/content，语料库（`data.corpus.js`）按 `BANKS` 的 group + 下标逐句对齐。同时把「点开才有」的塔罗抽牌弹层与挑战中心弹层也翻完：档位文案、进度句子、仙子抽奖、礼物队列、领取提示，覆盖扫描 0 残留。塔罗文案里嵌的变量可能是组合串（`段位 I · 专注小白`、`1 周`），`i18n.js` 新增 `trAny()` 依次走「词条 → 分段 → 宽分段」，纯数字英文原样保留。
+**新增**
+
+- 植物简介、塔罗牌义、挑战中心的名称与说明都有英文了
+- 塔罗抽牌、挑战中心这些「点开才有」的弹层也全部英文化
+
+**优化**
+
+- 带变量的句子（段位、周期、牌名组合）也能正确翻译
+
+**Added**
+
+- Plant descriptions, tarot card meanings, and challenge names and explanations now have English versions
+- Pop-ups you only reach by opening something — the tarot draw and the challenge center — are translated too
+
+**Improved**
+
+- Sentences with variables (tiers, periods, combined card names) now translate correctly
 
 ## 2026-12-21：2.5.51 状态（历史）
 
@@ -78,7 +130,23 @@
 | QA | 全量 smoke **15/15**（238.6 秒）；语言往返专项 **13/13**；侧栏主题 5/5；英文覆盖率：13 页仅剩植物简介与省市地名 |
 | Git | `main`，`v2.5.51-160` |
 
-2.5.51 解决的是 2.5.50 的用户反馈「切回中文后还有英文」。根因是翻译就地改 DOM，中文原文在改成英文时就丢了，`applyLang('zh')` 又没有源码可写回——侧边栏、设置卡片、专注模式浮层这些「只画一次」的区块于是一直停在英文。现在 `i18n.js` 在第一次改写某个文本节点或属性时把原值记进「台账」（`WeakMap` 存值、`Set` 供遍历），`applyLang('zh')` 按台账逐处还原，切几次都不会漏；台账每次翻译都重新登记，避免「还原过一次就再也还不了」。同时 boot 在语言变化后调 `registry.remount()` 重挂当前页，让农历、日期写法、「周几」这些按语言分支渲染的内容跟着换。英文侧补了设置页的模块简介、任务标签区、备份说明与「上次备份」状态、关于页、分组编辑器与悬停提示，以及专注模式的四套背景名与空态文案；更新日志整块标 `data-i18n-skip`，按约定只提供中文；分组名输入框在未改名时按界面语言显示，改过的名字属于个人数据不翻译。分段按钮加 `white-space: nowrap`，「中文 / English」不再折成两行。
+**优化**
+
+- 英文界面补完设置页模块简介、任务标签区、备份说明、关于页、分组编辑器与专注模式背景名
+- 语言切换后会重挂当前页，农历、日期写法这些按语言分支的内容跟着换
+
+**修复**
+
+- 切回中文后侧边栏、设置卡片、专注模式浮层仍显示英文
+
+**Improved**
+
+- English UI now covers module blurbs in Settings, task tag section, backup notes, About page, group editor, and focus-mode scene names
+- Switching language re-mounts the current page, so locale-dependent text (lunar dates, date formats) follows
+
+**Fixed**
+
+- After switching back to Chinese, the sidebar, settings cards and focus overlay stayed English
 
 ## 2026-12-21：2.5.50 状态（历史）
 
@@ -89,7 +157,25 @@
 | 正式稳定包 | `dist\TomaPlan-2.5.50-win32-x64-20261221-159.zip`；上一版 `-158`（2.5.49）保留回滚；dist 现按「留 2 个目录 / 4 个 zip」自动收敛 |
 | Git | `main`，`v2.5.50-159` |
 
-2.5.50 第一次让界面能换语言：`app/core/i18n.js` 在渲染之后统一翻译 DOM（文本节点 + title/placeholder/aria-label），13 个页面里的中文字面量一行没动。词条分三份维护——`dict.ui.js`（公共词与设置页）、`dict.modules.js`（各页正文）、`dict.pages.js`（长段说明与天气/植物等数据文案），植物名与季节直接取 `plants.js` 自带的 `en` 字段。翻译顺序是「精确词条 → 模板规则 → 分隔符分段 → 强分隔符分段（保留段内空格，专治『2026 年 · 下半年 · 1 天有记录』这类表头）→ 短语替换」，出口还有一道硬闸：结果里只要还剩一个汉字就当没翻成，宁可保留原文，也不产出「Ongoing 0 · 今日完成 0」这种半中半英。英文界面不显示农历、节气与传统节日（没有对应英文短名，机翻更难读），更新日志保持中文。侧边栏底部现在并排三枚按钮：全屏 / 深浅色 / 专注模式，点主题按钮立刻切主题并写盘。打包收尾自动跑 `qa/clean-dist.ps1`，只留最近 2 个安装目录与 4 个 zip。
+**新增**
+
+- 界面支持中文 / English 切换，设置里可选
+- 侧边栏底部新增深浅色切换按钮，点一下立刻换主题
+
+**优化**
+
+- 英文界面不显示农历、节气与传统节日
+- 打包后只保留最近 2 个安装目录与 4 个安装包
+
+**Added**
+
+- The UI now switches between Chinese and English in Settings
+- A light/dark toggle at the bottom of the sidebar — one click, applied immediately
+
+**Improved**
+
+- The English UI hides lunar dates, solar terms and traditional festivals
+- Packaging keeps only the latest 2 install folders and 4 archives
 
 ## 2026-12-19：2.5.49 状态（历史）
 
@@ -102,7 +188,13 @@
 | QA | 全量 smoke **15/15**（191 秒）；花园全组：`garden-four-tabs` 14/14、`garden-decor` 8/8、`garden-hex` 16/16、`r94-garden-replant` 12/12、`garden-decor-model` / `garden-pick` / `garden-empty-drop` ok |
 | Git | `main`，`v2.5.49-158` |
 
-2.5.49 是四园这条线的收尾审计：产品侧只补了一处 —— 花园摆满后再从仓库拖植物进去，现在会提示「已经摆满 N 格了，先把一株收回来再种」，不再由 `capDecor` 悄悄挤掉列表末尾那株（用户会误以为植物丢失）。代码侧把 `GARDEN_LIMITS` 改成从 `GARDEN_KINDS` 推导（原值漏了 `grove`）、`normalizeGardenPlaced` 的四个列表桶也改成按园类型表生成，以后再加园不会漏。QA 侧给四园专项、六边形专项、花园交互专项补了逐条 `checks`（此前报告显示「0/1」看不出条数），并修掉两处误判：视口外的拖拽起点（先滚动进视图）、把「拖到已种格子被正确拒绝」当成拖拽失败（改为拖到空格并按数据断言落位）。
+**修复**
+
+- 花园摆满后再从仓库拖植物进去，不再悄悄挤掉已有的一株，改为提示先收回一株
+
+**Fixed**
+
+- Dragging a plant into a full garden no longer silently bumps an existing one off — you're asked to put one back first
 
 ## 2026-12-19：2.5.48 状态（历史）
 
@@ -115,7 +207,13 @@
 | QA | `garden-four-tabs-check` 复跑（共用额度 + 四园循环 + 几何逐像素一致 + 深浅两套背景都取到 `creek-garden.png`） |
 | Git | `main`，`v2.5.48-157` |
 
-2.5.48 是把 2.5.47 的极简背景再往下挪一档：整条小溪（含踏石）落到图高 16%–26%，对岸树线升到 6%–14% 且树冠完整，不再被 `cover` 裁掉；顶部留出一层淡雾天空，26% 以下仍是纯净草地。只换 `app\assets\gardens\creek-garden.png` 一张图，园的几何、共用仓库额度、四园循环、深色压光全部不动。
+**优化**
+
+- 溪畔花圃的小溪与对岸树线整体下移，上方留出淡雾天空，对岸树冠不再被裁掉
+
+**Improved**
+
+- In the creekside bed the stream and far-bank treeline moved down, leaving a misty sky above — tree crowns are no longer cropped
 
 ## 2026-12-19：2.5.47 状态（历史）
 
@@ -128,7 +226,13 @@
 | QA | `garden-four-tabs-check` 复跑（共用额度 + 四园循环 + 几何逐像素一致）；全量 smoke 见本轮日志 |
 | Git | `main`，`v2.5.47-156` |
 
-2.5.47 只改溪畔花圃的背景资产：按最终结论「近岸什么都不要」重画成极简一版——画面上缘一排淡雾树线（在对岸）、一条横贯的浅溪与溪里几块踏石，近岸与 30% 以下的整片种植区都是干净、色调均匀的浅黄绿草地，花丛、石头、栅栏、木桥、花架全部去掉。这样摆上去的花草整片落在空草地上，不会再有背景物件抢视线；深色模式继续用「同一张图 + 暗色压光」覆盖，浅色仍是白色淡渐变。版本号、changelog、README 与开发日志同批更新。
+**优化**
+
+- 溪畔花圃背景改为极简版：只留对岸淡雾树线、一条浅溪与几块踏石，近岸是整片干净草地
+
+**Improved**
+
+- The creekside bed background is now minimal: a misty treeline on the far bank, one shallow stream with stepping stones, and clean grass all the way down
 
 ## 2026-12-19：2.5.46 状态（历史）
 
@@ -141,15 +245,65 @@
 | QA | `garden-four-tabs-check` 改共用额度口径（跨园去重、另一座园显示「已摆 N · 已全部摆出」、几何逐像素一致）；`garden-decor-model` / `garden-decor` / `garden-pick` / `r94-garden-replant` / `garden-empty-drop` / `garden-hex` 全绿；全量 smoke 见本轮日志 |
 | Git | `main`，`v2.5.46-155` |
 
-2.5.46 修的是「共用仓库」的额度口径：`garden.placed` 仍然按园各存一份，但同一个植物 key（第 N 株）现在只能落在其中一座园里。三株玫瑰可以两株在花草花园、一株在溪畔花圃，绝不会两边各三株；两座树木园同理。仓库卡片上的「已摆 N」按同类型所有园合计，摆光的物种直接显示「已全部摆出」且拖不动，硬拖过去会提示先收回再换园。旧存档里重复摆在同一类型两座园的记录，载入时按 `GARDEN_KINDS` 的顺序保留前一座（花草花园优先于溪畔花圃、树木花园优先于树林花园），后面的自动回到仓库。溪畔花圃的背景也补齐了：木栅栏、左右白花灌丛、溪上矮木桥与踏石、右侧木架和水桶，和花草花园同一档淡彩，30% 以下仍是整片空地。
+**新增**
+
+- 溪畔花圃背景补上木栅栏、白花灌丛、溪上木桥与踏石、右侧木架和水桶
+
+**修复**
+
+- 同类型的两座园共用一份仓库额度：同一株花草只能摆在其中一座，不会两边各摆一次
+
+**Added**
+
+- The creekside bed gets a wooden fence, white flowering shrubs, a small bridge over the stream, stepping stones and a wooden rack with a bucket
+
+**Fixed**
+
+- Two gardens of the same kind now share one warehouse quota: a given plant can sit in only one of them, never both
 
 ## 2026-12-19：2.5.45 状态（历史）
 
-2.5.45 只改溪畔花圃：背景重新画成「溪水收在画面上缘一条细流、下方整片留白」的构图，溪流下方 80% 都是干净空地，花草摆上去不再像浮在水面；格子区域也回到与花草花园完全一致（`area.top` 从 0.34 还原为 0.30，左右上下与花草花园同值），两座花草园可以按同一套手摆放。深色规则沿用「同一张图 + 暗色压光」，浅色那条仍是白色淡渐变。顺带把 `model.js` 里 `decor` 的合并从手写四园改成遍历 `GARDEN_KINDS`，以后再加园不会漏。QA 里给 `garden-four-tabs-check` 补了几何一致性断言：切到花草花园量第一个格子的相对坐标与尺寸，再切回溪畔花圃比对，要求误差 ≤1px、两边都是 160 格。
+**优化**
+
+- 溪畔花圃的格子区域与花草花园完全对齐，两座园可以按同一套手摆放
+
+**修复**
+
+- 溪畔花圃的花草看着像浮在水面上：背景重画，溪水只留在画面上缘，下方整片留白
+
+**Improved**
+
+- The creekside bed's plot area now matches the flower garden exactly, so both can be arranged by hand the same way
+
+**Fixed**
+
+- Plants in the creekside bed looked like they were floating on water — the background was redrawn with the stream kept to the top edge and open ground below
 
 ## 2026-12-19：2.5.44 状态（历史）
 
-2.5.44 在小森林里加了第四座园「溪畔花圃」：格子几何与花草花园完全一致（20×8=160、420px 场景、同一套六边形错排），只能种花草，和花草花园共用同一间花草仓库；同一株花草可以在两座园里各摆一次，各自记自己的格子。背景是新画的水彩图 `creek-garden.png`（1400×788，1.96 MB）：上方一条浅溪、踏石、木栅栏与爬着白花的花架，30% 以下整片留空当种植区，与花草花园、两座树木园同一档淡彩；深色模式同步补了「同一张图 + 暗色压光」的覆盖，不会重演树林花园当年夜里还是亮草地的问题。种植区顶部从 30% 下调到 34%，避免左上角几格落进溪水里。配套修了三处口径：左右箭头改成在四座园之间循环（花草 → 溪畔 → 树木 → 树林）；仓库提示改为按同类型园数生成（「共 2 座花草花园，共用这一间仓库」）；领到花草礼物后如果正看着溪畔花圃就留在原地，不再硬跳回花草花园。`gardenSlotMap` 的桶循环改成遍历 `GARDEN_KINDS`，`normalizeGardenPlaced` 的 `out/seen` 与 `decor` 并集都补上 `creek`，以后再加园不会再漏桶。审计里另修了两个会失效的测试：`garden-hex-check`（原来点一次箭头就断言到了树木园）与 `extra-tools-check`/`birdnest-view-check`（同样写死了三园顺序）。
+**新增**
+
+- 小森林新增第四座园「溪畔花圃」：只能种花草，与花草花园共用一间花草仓库
+
+**优化**
+
+- 左右箭头在四座园之间循环；仓库提示按园的类型显示；深色模式同步适配
+
+**修复**
+
+- 溪畔花圃的种植区顶部下调，左上角几格不再落进溪水里
+
+**Added**
+
+- A fourth garden in the forest — "Creekside Bed": plants only, sharing the flower warehouse with the flower garden
+
+**Improved**
+
+- The left/right arrows now cycle through all four gardens; the warehouse hint follows the garden type; dark mode adapted as well
+
+**Fixed**
+
+- The planting area in the creekside bed was lowered so the top-left plots no longer fall into the stream
 
 ## 2026-12-15：2.5.43 状态（历史）
 
@@ -162,7 +316,23 @@
 | QA | 新增 `r140-countup-labels-check` **19/19**；`stats-r59-heat-check` 按线性口径重写 **7/7**；`r139` 27/27、`r138` 43/43、`r69` 24/24、`calendar-timeline-check` 21/21、`r95` 37/37、`r73` 21/21、`r82` 10/10、`r92` 17/17；全量 smoke 14/14（189.5 秒） |
 | Git | `main`，`v2.5.43-152` |
 
-2.5.43 把「正计时」从番茄语义里彻底摘出来。存档里 `session.mode='countup'` 一直都在，问题只在展示层：正计时结束后 `completed=false`，于是时间轴画成橙色的「未完成 / 部分」虚线块、今天记录写「中途」、周报算进「中途停下」。现在时间轴右上角和块内小标签都写「正计时」，今天记录标记「正计时」，周报与分享图单列「正计时 N 段」，`summarize()` 的完成率分母只算完成 + 中途放弃（正计时不进分母、也不计番茄数），总专注时长照旧包含它。热力图同步改成线性：`0 小时 = 0%`、`8 小时 ≈ 99%`，中间按时长在 5 个绿色锚点之间均匀过渡，格子 tooltip 直接写「约 X% 满格」；日历格子的五档也改成每 96 分钟一档。审计中另修两处：`.tl-block-badge` 之前没有基础样式，会继承整块的大字号（用户截图里那个突兀的大「未完成」就是它），现在统一成 9.5px 圆角小标签并补了深色配色；`r69-timeline-focus-check` 与 `calendar-timeline-check` 还停留在「单击编辑」的旧交互，已改成双击；`stats-dist-range-check`、`weekly-range-check` 依赖 2.5.24 重构前的卡片级范围按钮与独立周报页，已移入 `quarantine`。
+**优化**
+
+- 正计时单独成一种口径：时间轴、今日记录、周报都标「正计时」，不再算作「未完成 / 中途停下」
+- 热力图改为线性：0 小时对应 0%，8 小时约 99%，中间按时长均匀过渡
+
+**修复**
+
+- 时间轴色块上的小标签字号异常，已统一成小圆角标签
+
+**Improved**
+
+- Count-up is now its own category: the timeline, today's log and weekly report all say "Count up" instead of "unfinished / stopped midway"
+- The heatmap is linear: 0 h maps to 0%, 8 h to about 99%, spread evenly in between
+
+**Fixed**
+
+- Oddly large labels on timeline blocks, now uniform small rounded badges
 
 ## 2026-12-15：2.5.42 状态（历史）
 
@@ -175,7 +345,23 @@
 | QA | 新增 `r139-task-round-buttons-check` **27/27**；`r90-focus-check` 74/74；`r138` 43/43；`r137` 78/78；全量 smoke 14/14 |
 | Git | `main`，`v2.5.42-151` |
 
-2.5.42 只动任务列表行右侧的操作区：原来的绿色胶囊「专注」缩成 30px 圆形图标按钮，右边新增一个描边圆形「正计时」按钮。正计时走 timer 里本来就有的 `countup` 模式（目标 0、不限时长、结束才按实际分钟记账），专注页会自动切成「正计时中 / 结束并记录」，不用另做一套界面。两条产品口径：番茄轮没结束时点正计时不静默复用，而是提示先结束或放弃当前轮；正计时中点另一条任务的番茄按钮只拆段、不重置模式与已走时间。同时修掉两处测试基础设施问题：`r90` 的 `scene-switch-one-on` 在背景交叉淡入期间会同时看到两层 `is-on`（改为等过渡收尾再断言，原本是偶发误报），以及 smoke 的存档指纹守卫在用户自己开着 App 时会误判「冒烟改动了真实存档」（改为再校验存档里有没有测试数据痕迹，并区分「App 正在运行」这一情形）。
+**新增**
+
+- 任务行的「专注」按钮缩成圆形图标，旁边新增一个「正计时」按钮
+
+**优化**
+
+- 番茄轮没结束时点正计时，会提示先结束或放弃当前轮
+- 正计时中途点另一条任务的番茄按钮只拆段，不重置模式和已走的时间
+
+**Added**
+
+- The "Focus" button on task rows is now a round icon, with a new "Count up" button next to it
+
+**Improved**
+
+- Starting count-up while a pomodoro round is still running asks you to finish or abandon it first
+- Hitting another task's pomodoro button during count-up only splits the segment — mode and elapsed time are kept
 
 ## 2026-12-13：2.5.41 状态（历史）
 
@@ -188,7 +374,31 @@
 | QA | 新增 `r138-task-archive-months-check` **43/43**；`r137-date-picker-check` **78/78**；`r136-unified-select-check` 46/46；`r89-ui-check` 18/18；全量 smoke 14/14 |
 | Git | `main`，`v2.5.41-150` |
 
-2.5.41 把任务页的未完成和已完成重新归档：安排日期已过但还没做完的任务进入「未完成」，按原定日期分组、最近过期优先；「进行中」只显示今天和未来。已完成先按完成月份折叠，当前月默认展开，旧月默认收起，搜索或按完成时间筛选时自动展开相关月份；完成时间筛选新增「本月」。撤销完成时，原定日期已过的任务回到「未完成」。筛选页签与月份展开状态会记住。审计中发现 `pending` 页签、`month` 筛选和月份折叠状态会被存档归一化静默重置，已补进 `model.js` 的白名单并用专项覆盖。
+**新增**
+
+- 任务页新增「未完成」分组：安排日期已过但还没做完的任务单独归档
+- 已完成的任务按完成月份折叠，完成时间筛选新增「本月」
+
+**优化**
+
+- 撤销完成时，原定日期已过的任务会回到「未完成」；筛选页签与月份展开状态会被记住
+
+**修复**
+
+- 筛选页签和月份折叠状态会被存档重置
+
+**Added**
+
+- A new "Unfinished" group on the Tasks page for tasks whose scheduled date has passed
+- Completed tasks fold by completion month, and the completion filter gains "This month"
+
+**Improved**
+
+- Undoing completion sends an overdue task back to "Unfinished"; the active tab and month folding are remembered
+
+**Fixed**
+
+- The task tab and month folding states were being reset when the save file was normalized
 
 ## 2026-12-12：2.5.40 状态（历史）
 
@@ -201,23 +411,83 @@
 | QA | 新增 `r137-date-picker-check` **78/78**；`r136-unified-select-check` 46/46；`r89-ui-check` 18/18；全量 smoke 14/14 |
 | Git | `main`，`v2.5.40-149` |
 
-2.5.40 把任务安排日期、任务编辑、倒数日、统计页阶段回顾、专注补记里的 7 个原生 `input[type=date]` 全部换成应用内日历：原生日期框继续承载 value / min / max / change，可见层统一为按钮 + 卡片式日历，浅色和深色同一套样式。日历支持点按钮开合、上下月、点标题选年份和月份、方向键 / PageUp / PageDown 移动、Enter 选中、Esc 收起并回到按钮；今天有圆点，选中日填绿，最小 / 最大日期外的日子自动禁用。任务编辑弹窗里按 Esc 只收日历，不会把整个弹窗一起关掉。
+**新增**
 
-## 2026-12-12：2.5.39 状态（历史）
+- 7 处原生日期框换成应用内日历：任务安排日期、任务编辑、倒数日、统计阶段回顾、专注补记
+- 日历支持翻月、点标题选年月、方向键与 PageUp / PageDown 移动、Enter 选中、Esc 收起
 
-2.5.38 把专注中退出确认框和专注页任务选择改成应用内 UI：退出确认用卡片弹窗，「继续专注」为默认聚焦的绿色主按钮，Esc、点遮罩按继续专注处理；任务选择用卡片菜单，支持点按钮开合、上下键选择、Esc 收起、当前打勾、重复标签。旧包为 `dist\TomaPlan-2.5.38-win32-x64-20261212-147.zip`，标签 `v2.5.38-147`。
+**优化**
+
+- 今天有圆点、选中日填绿，最小 / 最大日期之外的日子自动禁用
+- 任务编辑弹窗里按 Esc 只收日历，不会把弹窗一起关掉
+
+**Added**
+
+- Seven native date inputs replaced by an in-app calendar: task dates, task editing, countdowns, stats review, focus backfill
+- The calendar supports month paging, picking year/month from the title, arrow keys and PageUp/PageDown, Enter to select, Esc to close
+
+**Improved**
+
+- Today is dotted, the selected day is filled green, and days outside min/max are disabled automatically
+- Inside the task editor, Esc closes only the calendar, not the whole dialog
+
+## 2026-12-12：2.5.39 / 2.5.38 状态（历史）
+
+**新增**
+
+- 专注中退出改为应用内确认弹窗，「继续专注」是默认按钮，Esc 与点遮罩都按继续处理
+- 专注页选择任务改为应用内卡片菜单，支持上下键选择、Esc 收起、当前项打勾、重复标签
+- 全应用的原生下拉框统一换成应用内卡片菜单
+
+**Added**
+
+- Leaving focus mid-session now asks in an in-app dialog; "Keep focusing" is the default, and Esc or clicking the backdrop keeps focusing
+- Picking a task in focus mode uses an in-app card menu with arrow keys, Esc to close, a checkmark on the current task and a repeat tag
+- Native dropdowns across the app were replaced by the in-app card menu
 
 ## 2026-12-12：2.5.37 状态（历史）
 
-2.5.37 只调专注模式两套绿色背景的左上角文字：草地晨光、草塘暖阳里的「当前任务」、任务名和「专注模式 · 植物 · 分钟」整行改为白字，并加一层深色柔光；雪原、海底等背景保持原样。旧包为 `dist\TomaPlan-2.5.37-win32-x64-20261212-146.zip`，标签 `v2.5.37-146`。
+**优化**
+
+- 专注模式「草地晨光」「草塘暖阳」左上角的文字改为白色，并加一层深色柔光
+
+**Improved**
+
+- Top-left text on the "Meadow Dawn" and "Pond Sunlight" focus scenes is now white with a soft dark glow behind it
 
 ## 2026-12-12：2.5.36 状态（历史）
 
-2.5.36 在时间轴右上角「添加便签」右边加了「新建待办」：点一下就直接打开当天的待办编辑窗，默认从当前时刻（非今天则 9:00）起算一小时；没选日期时和「添加便签」一起变灰。右侧列双击空白新建待办的方式保留。旧包为 `dist\TomaPlan-2.5.36-win32-x64-20261212-145.zip`，标签 `v2.5.36-145`。
+**新增**
+
+- 时间轴右上角新增「新建待办」按钮：点一下直接打开当天的待办编辑窗，默认从当前时刻起算一小时
+
+**Added**
+
+- A "New to-do" button at the top right of the timeline opens that day's to-do editor directly, defaulting to one hour from now
 
 ## 2026-12-12：2.5.35 状态（历史）
 
-2.5.35 做了一轮全应用大审计：修掉“已过期任务只改标题也保存不了”；修掉单轮模式终止 / 放弃后 `stopAfterBreak` 没清干净、退出重开可能被误停；时间轴待办 / 便签、日记、专注记录、计数器删除失败时不再假装成功；同名但不同 id 的任务不再在统计和周报里合并；覆盖前快照补上时间轴、日记、白板卡片，误删更容易从备份捞回；天气页切走后慢请求不再回写旧页面。旧包为 `dist\TomaPlan-2.5.35-win32-x64-20261212-144.zip`，标签 `v2.5.35-144`。
+**修复**
+
+- 已过期的任务只改标题也保存不了
+- 单轮模式终止或放弃后，退出重开可能被误停
+- 删除待办、便签、日记、专注记录、计数器失败时不再假装成功
+- 同名但不同 id 的任务在统计和周报里被合并算成一条
+- 覆盖前的自动快照漏了时间轴、日记、白板卡片，误删后不好恢复
+- 切走天气页后，慢请求仍会把旧数据写回页面
+
+**Fixed**
+
+- An overdue task couldn't be saved even when only its title changed
+- After ending or abandoning single-round mode, reopening the app could stop it wrongly
+- Failed deletes of to-dos, notes, diary entries, focus records and counters no longer pretend to succeed
+- Tasks sharing a name but not an id were merged into one in stats and the weekly report
+- The pre-overwrite snapshot missed the timeline, diary and whiteboard cards, making accidental deletes harder to recover
+- After leaving the weather page, a slow request could still write stale data back
+
+---
+
+> 以下为 2.5.34 及更早的版本，沿用原来的详细写法。
 
 ## 2026-12-11：2.5.34 状态（历史）
 
