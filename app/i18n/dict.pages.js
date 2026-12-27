@@ -166,7 +166,7 @@ export const PAGE_DICT = {
   // 花园页的类型短标签（TYPE_NAME）：树木 已在 dict.modules.js 里
   '花草': 'Flowers',
   '花草花园还空着': 'Flower garden is still empty',
-  '全图鉴共 186 种，已种 0 株。种下后按卡上的限时天数完成，超时会回到土里；收下这株后土地立刻空出来，可以接着种下一株。':
+  '全图鉴共 192 种，已种 0 株。种下后按卡上的限时天数完成，超时会回到土里；收下这株后土地立刻空出来，可以接着种下一株。':
     '186 species in the catalog, 0 planted. Planted ones must finish within the days shown on the card; miss it and the plant goes back to the soil. Once harvested, the spot frees up for the next one.',
   '共2座花草花园，共用这一间仓库；拖到花园里种植，拖回这里收回':
     '2 flower gardens share this one warehouse; drag a plant into a garden, drag it back to take it out.',
@@ -181,7 +181,7 @@ export const PAGE_DICT = {
   '限时 2 天': '2 days to finish',
   '限时 4 天': '4 days to finish',
   '限时 1 天': '1 day to finish',
-  '共 186 种植物（含 58 种挑战奖励），已收集 0 种 · 累计 0 株。小森林里长成一棵，这里就多一格；仙子 9 株已并入特殊树木，不再单独成栏。':
+  '共 192 种植物（含 58 种挑战奖励），已收集 0 种 · 累计 0 株。小森林里长成一棵，这里就多一格；仙子 9 株已并入特殊树木，不再单独成栏。':
     '186 species (including 58 challenge rewards), 0 collected · 0 grown in total. Every plant you raise in the forest fills another cell here; the 9 pixie plants are merged into special trees.',
 
   // ---------- 便签 ----------

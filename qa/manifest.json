@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-12-19",
+  "updated": "2026-12-27",
   "targetSeconds": 200,
   "policy": {
     "smoke": "每次改动后必须跑；脚本必须能独立 seed 数据，或由 fixtures/smoke-store.json 兜底。",
@@ -70,6 +70,7 @@
     "schema-backup-check.js",
     "backup-retention-check.js",
     "i18n-coverage-check.js",
+    "todo-alarm-ui-check.js",
     "weather-ipc-check.js",
     "animation-fps-probe.js",
     "memory-probe.js"
@@ -87,6 +88,9 @@
   ],
   "audits": [
     "r86-challenge-plant-audit.js",
-    "weather-parse-check.js"
+    "weather-parse-check.js",
+    "cross-day-split-check.mjs",
+    "countup-exit-stop-check.mjs",
+    "todo-alarm-check.mjs"
   ]
 }

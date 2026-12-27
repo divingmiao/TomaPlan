@@ -62,12 +62,53 @@ export function focusSessions(data) {
   return out;
 }
 
+/**
+ * 把一条专注记录按本地 00:00 切成「当天段」，跨天计时因此能分别落到两天。
+ * 时长按毫秒比例分配，先取整再把余数补到最长的那一段，保证各段之和等于 s.min。
+ * 结束时间正好压在零点时（如 23:40 + 20 分钟 = 次日 00:00）整段算前一天，不凭空多出 0 分钟的天。
+ */
+export function splitSessionByDay(s) {
+  if (!s) return [];
+  const startMs = Number(s.start) || 0;
+  const min = Math.max(0, Number(s.min) || 0);
+  if (!min || !startMs) return [];
+  const endMs = Math.max(startMs, Number(s.end) || startMs + min * 60000);
+  const spanMs = endMs - startMs;
+  const firstKey = dateKey(startMs);
+  const lastKey = dateKey(spanMs > 0 ? endMs - 1 : startMs);
+  if (firstKey === lastKey) return [{ key: firstKey, min, from: startMs, to: endMs }];
+
+  const out = [];
+  let cursor = startMs;
+  while (cursor < endMs) {
+    const segEnd = Math.min(endMs, addDays(startOfDay(cursor), 1));
+    if (segEnd <= cursor) break;
+    out.push({ key: dateKey(cursor), min: spanMs ? (min * (segEnd - cursor)) / spanMs : min, from: cursor, to: segEnd });
+    cursor = segEnd;
+  }
+  let total = 0;
+  for (const seg of out) { seg.min = Math.floor(seg.min); total += seg.min; }
+  const rest = Math.round(min) - total;
+  if (rest > 0 && out.length) {
+    let big = out[0];
+    for (const seg of out) if (seg.to - seg.from > big.to - big.from) big = seg;
+    big.min += rest;
+  }
+  return out.filter(seg => seg.min > 0);
+}
+
+/** 一条记录所占的日期键（跨天会返回两天及以上），用于「哪天有专注」这类判断 */
+export function sessionDayKeys(s) {
+  return splitSessionByDay(s).map(seg => seg.key);
+}
+
 export function minutesByDay(data, endKey = dateKey(), days = 7) {
   const keys = lastNDays(days, endKey);
   const map = new Map(keys.map(k => [k, 0]));
   for (const s of focusSessions(data)) {
-    const k = dateKey(s.start);
-    if (map.has(k)) map.set(k, map.get(k) + s.min);
+    for (const seg of splitSessionByDay(s)) {
+      if (map.has(seg.key)) map.set(seg.key, map.get(seg.key) + seg.min);
+    }
   }
   return { keys, map };
 }
@@ -77,9 +118,11 @@ export function todayStats(data) {
   let minutes = 0;
   let count = 0;
   for (const s of focusSessions(data)) {
-    if (dateKey(s.start) !== today) continue;
-    minutes += s.min;
-    if (s.completed) count++;
+    for (const seg of splitSessionByDay(s)) {
+      if (seg.key === today) minutes += seg.min;
+    }
+    // 番茄个数按「结束在哪天」算：完成的那一刻才算数，跨天只归一天
+    if (s.completed && dateKey(Number(s.end) || Number(s.start) || 0) === today) count++;
   }
   return { minutes, count };
 }
@@ -90,9 +133,10 @@ export function weekStats(data) {
   let minutes = 0;
   let count = 0;
   for (const s of focusSessions(data)) {
-    if (!set.has(dateKey(s.start))) continue;
-    minutes += s.min;
-    if (s.completed) count++;
+    for (const seg of splitSessionByDay(s)) {
+      if (set.has(seg.key)) minutes += seg.min;
+    }
+    if (s.completed && set.has(dateKey(Number(s.end) || Number(s.start) || 0))) count++;
   }
   return { minutes, count };
 }
@@ -109,7 +153,7 @@ export function totalStats(data) {
 
 /** 连续专注天数：从今天（或昨天）往回数，有记录的天连续累加 */
 export function streakDays(data) {  const days = new Set();
-  for (const s of focusSessions(data)) days.add(dateKey(s.start));
+  for (const s of focusSessions(data)) for (const k of sessionDayKeys(s)) days.add(k);
   if (!days.size) return 0;
 
   const today = dateKey();
@@ -129,7 +173,7 @@ export function streakDays(data) {  const days = new Set();
 /** 历史最高连续专注天数：朝朝暮暮用，断档后仍能按最高值领取 */
 export function bestFocusStreak(data) {
   const days = new Set();
-  for (const s of focusSessions(data)) days.add(dateKey(s.start));
+  for (const s of focusSessions(data)) for (const k of sessionDayKeys(s)) days.add(k);
   if (!days.size) return 0;
   const keys = Array.from(days).sort((a, b) => keyToTime(a) - keyToTime(b));
   let best = 1;
@@ -142,10 +186,10 @@ export function bestFocusStreak(data) {
   return best;
 }
 
-/** 累计有专注记录的自然日数量。同一天多段专注只算 1 天，月度挑战按此计算。 */
+/** 累计有专注记录的自然日数量。同一天多段专注只算 1 天，跨天的两头各算一天。月度挑战按此计算。 */
 export function focusDayCount(data) {
   const days = new Set();
-  for (const s of focusSessions(data)) days.add(dateKey(s.start));
+  for (const s of focusSessions(data)) for (const k of sessionDayKeys(s)) days.add(k);
   return days.size;
 }
 
@@ -209,12 +253,12 @@ export function weekReport(data, offsetWeeks = 0) {
 
   for (const s of data.sessions) {
     if (s.kind !== 'focus') continue;
-    const k = dateKey(s.start);
-    if (!set.has(k)) continue;
-    const day = dayOf.get(k);
-    minutes += s.min;
-    day.min += s.min;
-    if (s.completed) { pomodoros++; day.pomodoros++; }
+    const segs = splitSessionByDay(s).filter(seg => set.has(seg.key));
+    if (!segs.length) continue;
+    // 时长按 00:00 切开分给各天；番茄个数只算「完成那一刻」所在的那一天
+    for (const seg of segs) { minutes += seg.min; dayOf.get(seg.key).min += seg.min; }
+    const day = dayOf.get(dateKey(Number(s.end) || Number(s.start) || 0));
+    if (s.completed) { pomodoros++; if (day) day.pomodoros++; }
     else if (s.mode === 'countup') countup++;
     else aborted++;
 
@@ -314,12 +358,11 @@ export function rangeReport(data, startKey, endKey, meta = {}) {
 
   for (const s of data.sessions) {
     if (s.kind !== 'focus') continue;
-    const k = dateKey(s.start);
-    if (!set.has(k)) continue;
-    const day = dayOf.get(k);
-    minutes += s.min;
-    day.min += s.min;
-    if (s.completed) { pomodoros++; day.pomodoros++; }
+    const segs = splitSessionByDay(s).filter(seg => set.has(seg.key));
+    if (!segs.length) continue;
+    for (const seg of segs) { minutes += seg.min; dayOf.get(seg.key).min += seg.min; }
+    const day = dayOf.get(dateKey(Number(s.end) || Number(s.start) || 0));
+    if (s.completed) { pomodoros++; if (day) day.pomodoros++; }
     else if (s.mode === 'countup') countup++;
     else aborted++;
 
@@ -510,12 +553,15 @@ export function slotStats(data, fromTs, toTs = Date.now()) {
   return { slots, total, peak: peak.min ? peak : null };
 }
 
-/** 今日已完成的专注里最后一条的任务名，用于"继续上次" */
+/** 今日已完成的专注里最后一条的任务名，用于"继续上次"（跨天但延续到今天的也算） */
 export function lastFocusTask(data) {
+  const todayStart = keyToTime(dateKey());
   let last = null;
   for (const s of focusSessions(data)) {
-    if (dateKey(s.start) !== dateKey()) continue;
-    if (!last || s.start > last.start) last = s;
+    const startMs = Number(s.start) || 0;
+    const endMs = Number(s.end) || startMs;
+    if (endMs <= todayStart) continue;
+    if (!last || startMs > last.start) last = s;
   }
   return last;
 }

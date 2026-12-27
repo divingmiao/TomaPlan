@@ -26,16 +26,25 @@
 
     const today = time.dateKey();
     const plus = (n) => time.dateKey(time.addDays(time.keyToTime(today), n));
-    const rangeEnd = plus(6);
+    // 月历只画「当月」的格子（上下月只留空白格），所以「今天起 7 天」在月末会跨月，
+    // 只找得到 5 个格子——那不是产品坏了，是这条断言假设太脆。改成让 7 天窗口一定落在当月、
+    // 并且一定包含今天（今天的格子上还要验两个点）：剩余天数够就从今天起排，不够就贴着月末回退。
+    const todayDate = new Date(today + 'T00:00:00');
+    const monthDays = new Date(todayDate.getFullYear(), todayDate.getMonth() + 1, 0).getDate();
+    const rangeStart = (monthDays - todayDate.getDate()) >= 6
+      ? today
+      : time.dateKey(new Date(todayDate.getFullYear(), todayDate.getMonth(), monthDays - 6));
+    const rangeEnd = time.dateKey(time.addDays(time.keyToTime(rangeStart), 6));
+    const rangeAt = (n) => time.dateKey(time.addDays(time.keyToTime(rangeStart), n));
 
     // 1) 范围日数据模型：正常、倒序、非法结束日、年度叠加
-    const range = model.makeDeadline({ title: 'QA考试周', date: today, endDate: rangeEnd });
-    check('deadline-range-create', range && range.date === today && range.endDate === rangeEnd, range && [range.date, range.endDate]);
-    const reversed = model.makeDeadline({ title: 'QA倒序', date: rangeEnd, endDate: today });
-    check('deadline-range-reversed', reversed && reversed.date === today && reversed.endDate === rangeEnd, reversed && [reversed.date, reversed.endDate]);
-    const badEnd = model.makeDeadline({ title: 'QA坏结束', date: today, endDate: '2026-02-31' });
-    check('deadline-range-bad-end-falls-back', badEnd && badEnd.date === today && badEnd.endDate === '', badEnd && badEnd.endDate);
-    const annualRange = model.makeDeadline({ title: 'QA年度范围', date: today, endDate: rangeEnd, annual: true });
+    const range = model.makeDeadline({ title: 'QA考试周', date: rangeStart, endDate: rangeEnd });
+    check('deadline-range-create', range && range.date === rangeStart && range.endDate === rangeEnd, range && [range.date, range.endDate]);
+    const reversed = model.makeDeadline({ title: 'QA倒序', date: rangeEnd, endDate: rangeStart });
+    check('deadline-range-reversed', reversed && reversed.date === rangeStart && reversed.endDate === rangeEnd, reversed && [reversed.date, reversed.endDate]);
+    const badEnd = model.makeDeadline({ title: 'QA坏结束', date: rangeStart, endDate: '2026-02-31' });
+    check('deadline-range-bad-end-falls-back', badEnd && badEnd.date === rangeStart && badEnd.endDate === '', badEnd && badEnd.endDate);
+    const annualRange = model.makeDeadline({ title: 'QA年度范围', date: rangeStart, endDate: rangeEnd, annual: true });
     check('deadline-range-no-annual', annualRange && annualRange.annual === false && annualRange.endDate === rangeEnd, annualRange && [annualRange.annual, annualRange.endDate]);
 
     // 2) 农历与节日：今天、国庆、除夕、春节、闰月
@@ -48,7 +57,6 @@
 
     // 3) 播种一条范围日和一句日记，确认日历同时出现两个点，且每日一句点在倒数日点左侧
     // 月历网格固定含当月 1 号前后的格子；跨月区间按“当前展示月”动态生成，避免写死 2026-11 之后随月份漂移失效。
-    const todayDate = new Date(today + 'T00:00:00');
     const monthStart = new Date(todayDate.getFullYear(), todayDate.getMonth(), 1);
     const crossStart = time.dateKey(new Date(todayDate.getFullYear(), todayDate.getMonth(), 0));
     const crossEnd = time.dateKey(new Date(todayDate.getFullYear(), todayDate.getMonth(), 4));
@@ -56,7 +64,7 @@
     store.replace({
       ...base,
       deadlines: [{
-        id: 'qa-r30-range', title: 'QA考试周', date: today, endDate: rangeEnd, note: '', annual: false, createdAt: Date.now(),
+        id: 'qa-r30-range', title: 'QA考试周', date: rangeStart, endDate: rangeEnd, note: '', annual: false, createdAt: Date.now(),
       }, {
         id: 'qa-r30-cross', title: 'QA跨月', date: crossStart, endDate: crossEnd, note: '', annual: false, createdAt: Date.now(),
       }],
@@ -96,7 +104,7 @@
     let rangeCells = 0;
     let rangeDots = 0;
     for (let i = 0; i < 7; i++) {
-      const key = plus(i);
+      const key = rangeAt(i);
       const cell = document.querySelector('.cal-cell[data-day="' + key + '"]');
       if (cell) rangeCells++;
       if (cell && cell.querySelector('.cal-ddl.is-range')) rangeDots++;
@@ -133,7 +141,9 @@
     check('ddl-range-row-active', !!row && row.classList.contains('is-range-active'), row && row.className);
     const countStrong = row ? ((row.querySelector('.ddl-count strong') || {}).textContent || '') : '';
     const countUnit = row ? ((row.querySelector('.ddl-count span') || {}).textContent || '') : '';
-    check('ddl-range-count', countStrong === '第1天' && countUnit.includes('共 7 天'), [countStrong, countUnit]);
+    // 范围起点可能为了留在当月而回溯，所以「第几天」要按今天在窗口里的位置算，不能写死第 1 天
+    const dayIndex = Math.round((time.keyToTime(today) - time.keyToTime(rangeStart)) / 86400000) + 1;
+    check('ddl-range-count', countStrong === '第' + dayIndex + '天' && countUnit.includes('共 7 天'), [countStrong, countUnit]);
     check('ddl-range-tag', !!row && !!row.querySelector('.ddl-range-tag'), !!row && !!row.querySelector('.ddl-range-tag'));
     check('ddl-range-no-annual-action', !!row && !row.querySelector('[data-act="annual"]'), !!row && !!row.querySelector('[data-act="annual"]'));
 

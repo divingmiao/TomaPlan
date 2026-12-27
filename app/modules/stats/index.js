@@ -5,7 +5,7 @@ import {
   dateKey, keyToTime, addDays, dayDiff, WEEK_CN,
   humanDuration, humanDurationShort,
 } from '../../core/time.js';
-import { tagStats, taskStats, slotStats, rangeReport } from '../../core/selectors.js';
+import { tagStats, taskStats, slotStats, rangeReport, splitSessionByDay } from '../../core/selectors.js';
 import weeklyView from '../weekly/index.js';
 
 const SCOPES = ['day', 'week', 'month', 'quarter', 'year'];
@@ -148,13 +148,21 @@ function summarize(data, start, end) {
   const days = new Set();
   for (const s of data.sessions || []) {
     if (s.kind !== 'focus') continue;
-    if (s.start < start || s.start > end) continue;
-    minutes += s.min || 0;
+    // 跨天记录按 00:00 切开后再判断落没落在这一期里，避免整段前移后一天
+    let hitMin = 0;
+    let hit = false;
+    for (const seg of splitSessionByDay(s)) {
+      if (seg.from < start || seg.from > end) continue;
+      hitMin += seg.min;
+      hit = true;
+      days.add(seg.key);
+    }
+    if (!hit) continue;
+    minutes += hitMin;
     // 正计时是用户自己按停的完整一段：不计入番茄，也不拉低完成率
     if (s.completed) completed++;
     else if (s.mode === 'countup') countup++;
     else aborted++;
-    days.add(dateKey(s.start));
   }
   const totalSessions = completed + aborted;
   return {
@@ -722,8 +730,10 @@ export default {
       const map = new Map();
       for (const s of data.sessions || []) {
         if (s.kind !== 'focus' || !Number.isFinite(s.start)) continue;
-        const k = dateKey(s.start);
-        map.set(k, (map.get(k) || 0) + (s.min || 0));
+        // 跨天记录按 00:00 拆开，两天各自累加自己的时长
+        for (const seg of splitSessionByDay(s)) {
+          map.set(seg.key, (map.get(seg.key) || 0) + seg.min);
+        }
       }
 
       clear(refs.heat);

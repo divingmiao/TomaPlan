@@ -154,7 +154,7 @@ const RULES = [
   [/^共\s*(\d+)\s*株\s*·\s*已摆\s*(\d+)$/, (m) => 'Have ' + m[1] + ' · placed ' + m[2]],
   [/^(.+?)还空着$/, (m) => { const n = lookup(m[1]); return n ? n + ' is still empty' : null; }],
   [/^还没有收进图鉴的(花草|树木)。$/, (m) => 'No ' + (m[1] === '花草' ? 'plants' : 'trees') + ' from the catalog in here yet.'],
-  // 图鉴汇总（例：共 186 种植物（含 58 种挑战奖励），已收集 0 种 · 累计 0 株。…）
+  // 图鉴汇总（例：共 192 种植物（含 58 种挑战奖励），已收集 0 种 · 累计 0 株。…）
   [/^共\s*(\d+)\s*种植物（含\s*(\d+)\s*种挑战奖励），已收集\s*(\d+)\s*种\s*·\s*累计\s*(\d+)\s*株。小森林里长成一棵，这里就多一格；仙子\s*(\d+)\s*株已并入特殊树木，不再单独成栏。$/,
     (m) => m[1] + ' species (incl. ' + m[2] + ' challenge rewards), ' + m[3] + ' collected · ' + m[4] + ' grown in total. Every plant raised in the forest fills another cell here; the ' + m[5] + ' pixie plants are merged into special trees.'],
   // 花园种植说明（两行，列/排数随花园变化）
@@ -203,6 +203,9 @@ const RULES = [
   [/^更新于\s*(.+)$/, (m) => { const r = lookup(m[1]); return r ? 'Updated at ' + r : null; }],
   // 设置页与任务页里带变量/引号的句子
   [/^当前在「(.+?)」$/, (m) => { const n = lookup(m[1]); return n ? 'In “' + n + '”' : null; }],
+  // 待办闹钟：设好后的确认句与弹窗标题（闹铃时刻是纯数字，任务名是用户数据，译不出就整句留中文）
+  [/^闹铃设好了[：:]\s*(.+)$/, (m) => 'Alarm set for ' + m[1]],
+  [/^待办闹钟\s*·\s*「(.+?)」$/, (m) => { const n = trAny(m[1]); return n ? 'To-do alarm · “' + n + '”' : null; }],
   [/^有\s*(\d+)\s*个过期任务已归档到「未完成」，可以切过去补做或删除$/,
     (m) => m[1] + ' overdue tasks moved to Unfinished — switch over to catch up or delete them.'],
   [/^今天已完成\s*(\d+)\s*个；重复任务可在上方撤销勾选，切到「已完成」也能撤销$/,

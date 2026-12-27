@@ -1,4 +1,4 @@
-// 植物简介的英文对照表（186 条）。
+// 植物简介的英文对照表（192 条）。
 // 为什么不直接往 plants.js 里加字段：那份数据被「植物简介一致性」QA 逐条比对，
 // 混进 186 个英文字段会让检查变难读；翻译单独成表，改文案时两边对着改。
 // 键必须与 plants.js 的 desc 原文逐字一致（含全角标点），否则查不到就走原文。
@@ -362,4 +362,16 @@ export const PLANT_DESC = {
     'A sprite of the jacaranda: one shake of its wings and purple rain falls.',
   '天竺葵香气里醒来的精灵，裙摆是层层的粉':
     'A sprite woken by geranium scent, skirt after skirt of pink.',
+  '粉樱似的树冠挂满小星星，许愿时叶子会轻轻发亮':
+    'A blossom-pink crown studded with tiny stars; the leaves glow softly when you make a wish.',
+  '春天先绿后红的枫香，叶子像小手掌，风过时沙沙作响':
+    'Sweetgum turns from green to red through spring; its palm-shaped leaves whisper in the wind.',
+  '圆叶层层叠叠像小铜钱，水边一丛，越长越旺':
+    'Round leaves stacked like little coins at the water’s edge — the more it grows, the fuller it gets.',
+  '满树金色叶片，像把秋天最后一束阳光收了起来':
+    'Golden leaves all over, like the last shaft of autumn sunlight kept in a tree.',
+  '一小片结满红果的草莓田，摘一颗就是甜的休息':
+    'A small field heavy with red berries — picking one is a sweet little rest.',
+  '雾气一样的蓝紫树冠，冬天的星愿落在枝头也不结冰':
+    'A blue-violet crown like mist; winter wishes land on it without freezing.',
 };

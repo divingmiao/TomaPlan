@@ -552,6 +552,33 @@ export function createTimer({ store, bus, notifier, setKeepAwake = () => {} }) {
   }
 
   /**
+   * 正计时「关掉就停」：把已经计到的时长落一笔，然后回到空闲的正计时态。
+   * 用户明确要求关闭软件后不要接着跑，所以这里不做跨会话续跑。
+   * 不足 1 分钟不落账，口径和 abandon 一致。
+   * knownMs 用于重启兜底：那一刻墙钟已经不可信，只能用最后一次自动保存的时长。
+   */
+  function settleCountupOnExit(reason = 'app-exit', knownMs = null) {
+    if (rt.mode !== 'countup' || rt.status === 'idle') return false;
+    if (knownMs == null) cycleCountupIfNeeded();
+    // Number(null) 是 0，不能用 Number 判空，否则正常退出会被当成「已计时 0 毫秒」而漏记
+    const known = knownMs == null ? NaN : Number(knownMs);
+    const total = Number.isFinite(known) && known >= 0 ? known : elapsedMs();
+    const segmentMs = Math.max(0, total - (rt.splitMs || 0));
+    if (rt.kind === 'focus' && segmentMs >= 60000) {
+      const minutes = Math.max(1, Math.floor(segmentMs / 60000));
+      const endAt = Date.now();
+      recordFocus(minutes, false, endAt - segmentMs, endAt);
+      bus.emit('focus:partial', { minutes, reason });
+    }
+    // toIdle 会把模式折回番茄，这里再立回正计时：下次打开还是正计时的空闲态
+    toIdle('focus', targetFor('focus'));
+    rt.mode = 'countup';
+    rt.targetMs = 0;
+    persistState();
+    return true;
+  }
+
+  /**
    * 切换本轮任务：运行/暂停中的专注按切换点拆段，前一段先记到原任务上。
    * 满 1 分钟才落一笔；不满 1 分钟只把时长算进已拆部分，不单独记录。
    */
@@ -642,6 +669,15 @@ export function createTimer({ store, bus, notifier, setKeepAwake = () => {} }) {
     // 休息中途重启：单轮的「休息完就停」标记要一起恢复，否则会误开下一轮
     rt.stopAfterBreak = !!snap.stopAfterBreak;
 
+    // 正计时不跨会话续跑：正常关闭已在 beforeunload 结算并落成空闲态，
+    // 走到这里说明上次是崩溃 / 断电 / 强退（运行中或暂停中都算），
+    // 按最后一次自动保存的时长补记一笔就停，下次打开还是正计时空闲态。
+    if (rt.mode === 'countup') {
+      const savedMs = Number(snap.savedElapsedMs);
+      settleCountupOnExit('app-restored', Number.isFinite(savedMs) && savedMs >= 0 ? savedMs : rt.baseMs);
+      return;
+    }
+
     if (rt.status === 'paused') {
       cycleCountupIfNeeded(Date.now());
       if (!rt.pauses.some((p) => !p.end)) rt.pauses.push({ start: Date.now(), end: 0 });
@@ -695,7 +731,11 @@ export function createTimer({ store, bus, notifier, setKeepAwake = () => {} }) {
     persistState('timer:flush');
     try { store.flush(); } catch (e) { /* 忽略 */ }
   }
-  window.addEventListener('beforeunload', flush);
+  window.addEventListener('beforeunload', () => {
+    // 关窗口才结算正计时；切到后台（visibilitychange）不能停，那只是最小化
+    try { settleCountupOnExit('app-exit'); } catch (e) { console.error('[timer] settle on exit failed', e); }
+    flush();
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') flush();
   });

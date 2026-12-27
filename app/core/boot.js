@@ -12,6 +12,7 @@ import { icon } from './icons.js';
 import { showGuide } from './guide.js';
 import { maybeShowDailyGift, drawDailyGift, giftPools, giftClaimState, giftDebug } from './daily-gift.js';
 import { startDdlReminder } from './reminders.js';
+import { startTodoAlarms } from './todo-alarms.js';
 import { startTaskTemplates, spawnDueTemplates, pruneDoneTemplateTasks } from './task-templates.js';
 import { dateKey } from './time.js';
 import { todayStats } from './selectors.js';
@@ -424,6 +425,9 @@ async function boot() {
 
   // 倒数日提醒：当天 / 前一天 / 前两天各提醒一次
   startDdlReminder(store, notifier);
+
+  // 待办闹钟：时间轴上给某条待办设了闹铃，到点响铃 + 通知（常驻，不依赖日历页是否打开）
+  startTodoAlarms({ store, notifier, bus });
 
   // 首次启动引导：自动化跑测（FF_EVAL / FF_CAPTURE）不弹，避免挡住截图
   (async () => {

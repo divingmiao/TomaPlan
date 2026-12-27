@@ -957,6 +957,9 @@ function normalizeTimelineTodos(raw) {
       const memo = str(t.memo, 600).replace(/\r\n/g, '\n').trim();
       if (start < 0 || end <= start || !text) continue;
       const createdAt = num(t.createdAt, Date.now(), 0, 4e12);
+      // 待办闹钟：只认 0–1439 的当天分钟；没有合法时间就是没设，不补默认值
+      const alarmRaw = Number(t.alarmAt);
+      const alarmAt = Number.isFinite(alarmRaw) && alarmRaw >= 0 && alarmRaw <= 1439 ? Math.round(alarmRaw) : -1;
       todos.push({
         id: str(t.id, 40) || uid('td'),
         start,
@@ -965,6 +968,9 @@ function normalizeTimelineTodos(raw) {
         memo,
         done: t.done === true,
         color: TODO_COLORS.has(String(t.color || '')) ? String(t.color) : 'sage',
+        // 闹钟：alarmAt 是当天的第几分钟；alarmOn=false 表示先留着时间但不响
+        alarmAt,
+        alarmOn: alarmAt >= 0 ? t.alarmOn !== false : false,
         createdAt,
         updatedAt: num(t.updatedAt, createdAt, 0, 4e12),
       });

@@ -1,4 +1,4 @@
-/* R132 植物简介一致性：186 株非空、唯一、无旧物种残留、蛋糕树累计专注月份 */
+/* R132 植物简介一致性：192 株非空、唯一、无旧物种残留、蛋糕树累计专注月份 */
 (async () => {
   const P = await import('app://local/data/plants.js');
   const out = { ok: false, checks: [], errors: [] };
@@ -11,7 +11,7 @@
     const plants = P.PLANTS;
     const byId = new Map(plants.map((p) => [p.id, p]));
 
-    check('count-186', plants.length === 186, String(plants.length));
+    check('count-192', plants.length === 192, String(plants.length));
 
     const empty = plants.filter((p) => !p.desc || !p.desc.trim()).map((p) => p.id);
     check('desc-nonempty', empty.length === 0, empty.join(',') || 'ok');

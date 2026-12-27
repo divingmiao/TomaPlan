@@ -150,6 +150,26 @@ export const MODULE_DICT = {
   '下个月': 'Next month',
   '下一年': 'Next year',
   '标记这一天的心情': 'Mark this day’s mood',
+  // 待办闹钟：时间轴上方的闹钟条 + 待办卡上的 ⏰
+  '⏰ 待办闹钟': '⏰ To-do alarms',
+  '待办闹钟': 'To-do alarm',
+  '闹铃': 'Alarm',
+  '到点响铃并弹一条通知，点待办卡片上的 ⏰ 可改时间':
+    'Rings on time with a notification; tap ⏰ on a to-do card to change it.',
+  '这一天的闹铃只在当天响': 'Alarms only ring on their own day',
+  '关闭闹铃': 'Stop ringing',
+  '还没设闹钟：在右侧待办卡片上点 ⏰ 就能给开始时间加铃':
+    'No alarms yet — tap ⏰ on a to-do card to add one at its start time.',
+  '设置闹铃': 'Set an alarm',
+  '给这条待办的开始时间设个闹铃': 'Add an alarm at this to-do’s start time',
+  '点一下改时间或取消': 'Tap to change or remove',
+  '这条已完成，闹铃不会再响': 'This one is done — the alarm will not ring',
+  '设闹铃': 'Set alarm',
+  '取消闹铃': 'Remove alarm',
+  '闹铃没保存成功，请再试一次': 'The alarm was not saved — please try again',
+  '闹铃已取消': 'Alarm removed',
+  '时间照 09:30 这样写': 'Write the time like 09:30',
+  '时间超出范围了': 'That time is out of range',
 
   // ---------- 倒数日 ----------
   '把截止日期摆在眼前，比在脑子里反复惦记更有用。':
@@ -222,7 +242,7 @@ export const MODULE_DICT = {
 
   // ---------- 图鉴 ----------
   '未发现': 'Undiscovered',
-  '共 186 种植物（含 58 种挑战奖励），已收集 0 种 · 累计 0 株。':
+  '共 192 种植物（含 58 种挑战奖励），已收集 0 种 · 累计 0 株。':
     '186 species (58 from challenges), 0 collected · 0 plants grown.',
   '当季': 'In season',
   '特殊': 'Special',

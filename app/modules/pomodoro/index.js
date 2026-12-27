@@ -1,6 +1,6 @@
 // 番茄钟模块（内核必备）：计时展示与操作入口，所有时间计算都交给 core/timer.js。
 import { el, clear, svg, toast, onClick } from '../../core/dom.js';
-import { fmtCountdownClock, fmtCountupClock, fmtTime, dateKey, humanDuration } from '../../core/time.js';
+import { fmtCountdownClock, fmtCountupClock, fmtTime, dateKey, humanDuration, keyToTime } from '../../core/time.js';
 import { todayStats, streakDays, taskMinutes, taskPomoCount } from '../../core/selectors.js';
 import { markBestStreak } from '../../core/challenge-core.js';
 import { icon } from '../../core/icons.js';
@@ -215,9 +215,13 @@ export default {
     /** 今天的时间线：把页面下半部分的空白换成"看得见的进展" */
     function renderLog(data) {
       const list = [];
+      const todayStart = keyToTime(dateKey());
       for (const s of data.sessions) {
         if (s.kind !== 'focus') continue;
-        if (dateKey(s.start) === dateKey()) list.push(s);
+        // 跨天的一段只要和今天有交集就列出来，不能因为起点在昨天就整天不显示
+        const startMs = Number(s.start) || 0;
+        const endMs = Number(s.end) || startMs;
+        if (startMs >= todayStart || endMs > todayStart) list.push(s);
       }
       list.sort((a, b) => b.start - a.start);
 

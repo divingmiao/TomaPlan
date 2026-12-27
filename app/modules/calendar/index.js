@@ -1,12 +1,13 @@
 // 日历页：上半区是月历与「每日一句」，下半区是 24 小时时间轴。
 // 时间轴上的专注块直接读 sessions，便签存在 data.timelineNotes，按本地日期归档。
-import { el, clear, svg } from '../../core/dom.js';
+import { el, clear, svg, promptDialog } from '../../core/dom.js';
 import { icon } from '../../core/icons.js';
 import {
   dateKey, humanDuration, humanDurationShort, keyToTime, addDays, fmtDay, fmtTime, weekdayCN, annualKeyInYear, dayDiff,
 } from '../../core/time.js';
 import { festivalInfo } from '../../core/lunar.js';
-import { heatLevel } from '../../core/selectors.js';
+import { heatLevel, splitSessionByDay } from '../../core/selectors.js';
+import { fmtAlarmClock, todayTodoAlarms, stopTodoAlarm } from '../../core/todo-alarms.js';
 import { uid } from '../../core/model.js';
 
 // 月历可查看范围与统计页旧月历保持一致。
@@ -111,6 +112,7 @@ export default {
             el('button', { class: 'btn btn-ghost btn-sm', 'data-ref': 'tlAddTodo', text: '+ 新建待办', title: '在当天右侧待办列新建一条待办' }),
           ]),
         ]),
+        el('div', { class: 'tl-alarm-bar', 'data-ref': 'tlAlarmBar', hidden: true }),
         el('div', { class: 'tl-editor', 'data-ref': 'tlEditor', hidden: true }),
         el('div', { class: 'tl-empty-hint', 'data-ref': 'tlEmptyHint', text: '点「添加便签」记下这段时间做了什么；点「新建待办」，或直接在右侧一列双击空白；番茄专注会自动出现在时间轴里。' }),
         el('div', { class: 'tl-scroll', 'data-ref': 'tlScroll', tabindex: '0', 'aria-label': '当天 24 小时时间轴，按住 Ctrl 滚动滚轮可缩放' }, [
@@ -152,6 +154,7 @@ export default {
       tlDay: root.querySelector('[data-ref="tlDay"]'),
       tlSum: root.querySelector('[data-ref="tlSum"]'),
       tlEditor: root.querySelector('[data-ref="tlEditor"]'),
+      tlAlarmBar: root.querySelector('[data-ref="tlAlarmBar"]'),
       tlEmptyHint: root.querySelector('[data-ref="tlEmptyHint"]'),
       tlScroll: root.querySelector('[data-ref="tlScroll"]'),
       tlAxis: root.querySelector('[data-ref="tlAxis"]'),
@@ -266,13 +269,16 @@ export default {
       const recordDays = new Set();
       for (const s of ctx.data.sessions) {
         if (s.kind !== 'focus') continue;
-        const k = dateKey(s.start);
-        if (!k.startsWith(String(calYear) + '-')) continue;
-        const mi = Number(k.slice(5, 7)) - 1;
-        if (mi >= 0 && mi < 12) monthDays[mi].add(k);
-        if (!k.startsWith(prefix)) continue;
-        minMap.set(k, (minMap.get(k) || 0) + s.min);
-        if (s.min > 0) recordDays.add(k);
+        // 跨天记录按 00:00 拆开：两边各自的格子和热力档位都要算上
+        for (const seg of splitSessionByDay(s)) {
+          const k = seg.key;
+          if (!k.startsWith(String(calYear) + '-')) continue;
+          const mi = Number(k.slice(5, 7)) - 1;
+          if (mi >= 0 && mi < 12) monthDays[mi].add(k);
+          if (!k.startsWith(prefix)) continue;
+          minMap.set(k, (minMap.get(k) || 0) + seg.min);
+          if (seg.min > 0) recordDays.add(k);
+        }
       }
       for (const k of Object.keys(ctx.data.diary || {})) {
         if (!k.startsWith(String(calYear) + '-')) continue;
@@ -429,7 +435,10 @@ export default {
     function dayMinutes(data, key) {
       let sum = 0;
       for (const s of data.sessions || []) {
-        if (s.kind === 'focus' && dateKey(s.start) === key) sum += Math.max(0, Number(s.min) || 0);
+        if (s.kind !== 'focus') continue;
+        for (const seg of splitSessionByDay(s)) {
+          if (seg.key === key) sum += Math.max(0, seg.min);
+        }
       }
       return sum;
     }
@@ -553,54 +562,67 @@ export default {
 
     function selectedTimelineBlocks() {
       const taskById = new Map((ctx.data.tasks || []).map(t => [t.id, t]));
-      const focus = (ctx.data.sessions || [])
-        .filter(s => s.kind === 'focus' && dateKey(s.start) === selectedDay)
-        .map((s) => {
-          const start = new Date(Number(s.start) || Date.now());
-          const startMin = start.getHours() * 60 + start.getMinutes() + start.getSeconds() / 60;
-          const minutes = Math.max(1, Number(s.min) || 1);
-          const startMs = Number(s.start) || 0;
-          const endMs = Number(s.end) || startMs + minutes * 60000;
-          const spanMin = Math.max(1, (endMs - startMs) / 60000);
-          const pauseBands = [];
-          for (const p of Array.isArray(s.pauses) ? s.pauses : []) {
-            const ps = Math.max(startMs, Number(p.start) || 0);
-            const pe = Math.min(endMs, Number(p.end) || endMs);
-            if (pe <= ps) continue;
-            pauseBands.push({ start: (ps - startMs) / 60000, end: (pe - startMs) / 60000 });
+      const dayStartMs = keyToTime(selectedDay);
+      const dayEndMs = keyToTime(selectedDay) + 86400000;
+      const focus = [];
+      for (const s of ctx.data.sessions || []) {
+        if (s.kind !== 'focus') continue;
+        const startMs = Number(s.start) || 0;
+        const minutes = Math.max(1, Number(s.min) || 1);
+        const endMs = Math.max(startMs, Number(s.end) || startMs + minutes * 60000);
+        // 跨天的一段按 00:00 裁到当天：前一天画到 24:00 收尾，后一天从 00:00 起画
+        const from = Math.max(startMs, dayStartMs);
+        const to = Math.min(endMs, dayEndMs);
+        if (to <= from) continue;
+
+        const startMin = (from - dayStartMs) / 60000;
+        const endMin = (to - dayStartMs) / 60000;
+        const totalSpan = Math.max(1, endMs - startMs);
+        const spanMin = (to - from) / 60000;
+        const spanRatio = (to - from) / totalSpan;
+        const segMinutes = Math.min(minutes, Math.max(1, Math.round(minutes * spanRatio)));
+
+        const pauseBands = [];
+        for (const p of Array.isArray(s.pauses) ? s.pauses : []) {
+          const ps = Math.max(from, Number(p.start) || 0);
+          const pe = Math.min(to, Number(p.end) || to);
+          if (pe <= ps) continue;
+          pauseBands.push({ start: (ps - from) / 60000, end: (pe - from) / 60000 });
+        }
+        // 老会话只存了起止和有效分钟数，没有逐段暂停记录：
+        // 起止跨度明显大于有效专注时，把多出来的那段标成「暂停 / 离开」，不冒充专注。
+        if (!pauseBands.length && spanMin - segMinutes >= 2) {
+          pauseBands.push({ start: segMinutes, end: spanMin, inferred: true });
+        }
+        pauseBands.sort((a, b) => a.start - b.start);
+        const merged = [];
+        for (const band of pauseBands) {
+          const last = merged[merged.length - 1];
+          if (last && band.start <= last.end + 0.01) {
+            last.end = Math.max(last.end, band.end);
+            last.inferred = last.inferred && band.inferred;
+          } else {
+            merged.push({ ...band });
           }
-          // 老会话只存了起止和有效分钟数，没有逐段暂停记录：
-          // 起止跨度明显大于有效专注时，把多出来的那段标成「暂停 / 离开」，不冒充专注。
-          if (!pauseBands.length && spanMin - minutes >= 2) {
-            pauseBands.push({ start: minutes, end: spanMin, inferred: true });
-          }
-          pauseBands.sort((a, b) => a.start - b.start);
-          const merged = [];
-          for (const band of pauseBands) {
-            const last = merged[merged.length - 1];
-            if (last && band.start <= last.end + 0.01) {
-              last.end = Math.max(last.end, band.end);
-              last.inferred = last.inferred && band.inferred;
-            } else {
-              merged.push({ ...band });
-            }
-          }
-          const pauseMin = merged.reduce((n, band) => n + Math.max(0, band.end - band.start), 0);
-          return {
-            type: 'focus',
-            start: Math.max(0, Math.min(1439, startMin)),
-            end: Math.max(1, Math.min(1440, startMin + Math.max(minutes, spanMin))),
-            minutes,
-            name: taskNameOf(s, taskById),
-            // 正计时是用户自己按停的完整一段，不该被说成「未完成」
-            countup: s.mode === 'countup',
-            partial: s.completed === false && s.mode !== 'countup',
-            memo: String(s.memo || '').trim(),
-            pauseBands: merged,
-            pauseMin,
-            session: s,
-          };
+        }
+        const pauseMin = merged.reduce((n, band) => n + Math.max(0, band.end - band.start), 0);
+        focus.push({
+          type: 'focus',
+          start: Math.max(0, Math.min(1439, startMin)),
+          end: Math.max(1, Math.min(1440, endMin)),
+          minutes: segMinutes,
+          name: taskNameOf(s, taskById),
+          // 正计时是用户自己按停的完整一段，不该被说成「未完成」
+          countup: s.mode === 'countup',
+          partial: s.completed === false && s.mode !== 'countup',
+          memo: String(s.memo || '').trim(),
+          pauseBands: merged,
+          pauseMin,
+          // 跨天被切开的那一半，界面上可以加个「跨天」提示
+          crossed: startMs < dayStartMs || endMs > dayEndMs,
+          session: s,
         });
+      }
 
       const notes = ((ctx.data.timelineNotes || {})[selectedDay] || []).map(n => ({
         type: 'note',
@@ -626,6 +648,9 @@ export default {
           memo: String((t && t.memo) || '').trim(),
           done: !!(t && t.done),
           color: (t && t.color) || 'sage',
+          // 闹铃是 0–1439 的当天分钟，-1 表示没设；不带出来卡片上的 ⏰ 就永远是空铃铛
+          alarmAt: Number.isFinite(Number(t && t.alarmAt)) ? Number(t.alarmAt) : -1,
+          alarmOn: !!(t && t.alarmOn),
         }))
         .filter(t => t.id && Number.isFinite(t.start) && Number.isFinite(t.end) && t.end > t.start && t.text)
         .sort((a, b) => a.start - b.start || a.end - b.end);
@@ -760,15 +785,21 @@ export default {
       const memo = String(t.memo || '').trim();
       const color = NOTE_COLORS.some(c => c.key === t.color) ? t.color : 'sage';
       const timeText = minClock(t.start) + '–' + minClock(t.end);
+      const alarmAt = Number(t.alarmAt);
+      const hasAlarm = Number.isFinite(alarmAt) && alarmAt >= 0 && t.alarmOn !== false;
+      // 闹铃只显示时刻、不显示秒：卡片再短也读得出「几点响」
+      const alarmLabel = hasAlarm ? fmtAlarmClock(alarmAt) : '';
       return el('div', {
         class: 'tl-block tl-todo-block tone-' + color + (t.done ? ' is-done' : '') + (short ? ' is-short' : '')
-          + (height >= 72 ? ' is-tall' : ''),
+          + (height >= 72 ? ' is-tall' : '') + (hasAlarm ? ' has-alarm' : ''),
         style: 'top:' + top.toFixed(2) + 'px;height:' + height.toFixed(2) + 'px;left:0;right:0;',
         dataset: { type: 'todo', id: String(t.id), start: String(t.start), end: String(t.end) },
         tabindex: '0',
         role: 'button',
         'aria-label': '待办：' + t.text + '，' + timeText,
-        title: t.text + ' · ' + timeText + (memo ? '\n备注：' + memo : '') + '\n双击卡片编辑；拖动上下的把手可以改时间范围',
+        title: t.text + ' · ' + timeText + (memo ? '\n备注：' + memo : '')
+          + (hasAlarm ? '\n闹铃：' + alarmLabel : '')
+          + '\n双击卡片编辑；拖动上下的把手可以改时间范围',
       }, [
         el('span', { class: 'tl-todo-grip is-top', 'aria-hidden': 'true', title: '拖动改开始时间' }),
         el('i', {
@@ -782,6 +813,16 @@ export default {
         el('strong', { class: 'tl-block-title', text: t.text, title: t.text }),
         el('span', { class: 'tl-block-meta num', text: timeText }),
         memo && !short ? el('span', { class: 'tl-block-memo', text: memo, title: memo }) : null,
+        // 闹钟：⏰ 表示设了闹铃，后面跟着闹铃时刻；点一下改时间或取消
+        el('span', {
+          class: 'tl-todo-alarm' + (hasAlarm ? ' is-on' : ''),
+          role: 'button',
+          tabindex: '0',
+          text: hasAlarm ? '⏰ ' + alarmLabel : '⏰',
+          title: hasAlarm ? '闹铃 ' + alarmLabel + ' · 点一下改时间或取消' : '给这条待办的开始时间设个闹铃',
+          'aria-label': hasAlarm ? '闹铃 ' + alarmLabel : '设置闹铃',
+          dataset: { id: String(t.id) },
+        }),
         el('span', { class: 'tl-todo-grip is-bottom', 'aria-hidden': 'true', title: '拖动改结束时间' }),
       ]);
     }
@@ -905,6 +946,7 @@ export default {
         clear(refs.tlGrid);
         clear(refs.tlMain);
         clear(refs.tlTodo);
+        if (refs.tlAlarmBar) { clear(refs.tlAlarmBar); refs.tlAlarmBar.hidden = true; }
         return;
       }
       refs.tlScroll.hidden = false;
@@ -962,6 +1004,7 @@ export default {
       } else {
         todos.forEach((t) => refs.tlTodo.append(makeTodoBlock(t)));
       }
+      renderTodoAlarmBar();
 
       // 「现在时刻」线每次渲染都要重画；先清掉上一根，否则每刷新一次就叠一条横线。
       refs.tlStage.querySelectorAll('.tl-now').forEach((node) => node.remove());
@@ -991,6 +1034,113 @@ export default {
           if (refs.tlScroll && refs.tlScroll.isConnected) refs.tlScroll.scrollTop = target;
         });
       }
+    }
+
+    // ---------- 待办闹钟 ----------
+    // 响铃状态放在模块级：切到别的页面再回来，闹钟条仍然显示「正在响」
+    let todoAlarmRinging = false;
+
+    /** 时间轴上方的闹钟条：列出所选那天设了闹铃的待办，响铃时给一个关闭按钮 */
+    function renderTodoAlarmBar() {
+      const bar = refs.tlAlarmBar;
+      if (!bar) return;
+      clear(bar);
+      if (!selectedDay) { bar.hidden = true; return; }
+      const list = todayTodoAlarms(ctx.data, selectedDay);
+      const isToday = selectedDay === todayKey;
+      const ringing = isToday && todoAlarmRinging;
+      if (!list.length && !ringing) {
+        bar.hidden = true;
+        bar.classList.remove('is-ringing');
+        return;
+      }
+      bar.hidden = false;
+      bar.classList.toggle('is-ringing', ringing);
+
+      bar.append(el('div', { class: 'tl-alarm-head' }, [
+        el('span', { class: 'tl-alarm-title', text: '⏰ 待办闹钟' }),
+        el('span', {
+          class: 'tl-alarm-hint',
+          text: isToday ? '到点响铃并弹一条通知，点待办卡片上的 ⏰ 可改时间' : '这一天的闹铃只在当天响',
+        }),
+        ringing ? el('button', {
+          class: 'btn btn-sm tl-alarm-stop',
+          type: 'button',
+          text: '关闭闹铃',
+          onclick: () => stopTodoAlarm(),
+        }) : null,
+      ]));
+
+      if (list.length) {
+        const chips = el('div', { class: 'tl-alarm-chips' });
+        const now = Date.now();
+        list.forEach((a) => {
+          const passed = isToday && a.due <= now;
+          chips.append(el('button', {
+            class: 'tl-alarm-chip' + (a.done ? ' is-done' : '') + (passed ? ' is-pass' : ''),
+            type: 'button',
+            title: (a.done ? '这条已完成，闹铃不会再响' : '点一下改时间或取消') + ' · ' + a.clock,
+            dataset: { id: String(a.id) },
+            onclick: () => openTodoAlarm(a.id),
+          }, [
+            el('span', { class: 'tl-alarm-chip-time num', text: a.clock }),
+            el('span', { class: 'tl-alarm-chip-text', text: a.text }),
+            a.done ? el('span', { class: 'tl-alarm-chip-done', text: '已完成' }) : null,
+          ]));
+        });
+        bar.append(chips);
+      } else {
+        bar.append(el('p', { class: 'tl-alarm-empty', text: '还没设闹钟：在右侧待办卡片上点 ⏰ 就能给开始时间加铃' }));
+      }
+    }
+
+    /** 点 ⏰：弹一个「几点几分」的小窗，默认填这条待办的开始时间；已设闹铃的可直接取消 */
+    function openTodoAlarm(id) {
+      const list = ((ctx.data.timelineTodos || {})[selectedDay] || []);
+      const t = list.find(x => x.id === id);
+      if (!t) return;
+      const has = Number.isFinite(Number(t.alarmAt)) && Number(t.alarmAt) >= 0;
+      promptDialog({
+        title: '待办闹钟 ·「' + String(t.text || '').slice(0, 18) + '」',
+        value: has ? fmtAlarmClock(t.alarmAt) : minClock(Number(t.start)),
+        placeholder: '09:30',
+        okText: has ? '保存' : '设闹铃',
+        maxlength: 5,
+        deleteText: has ? '取消闹铃' : '',
+        onDelete: () => saveTodoAlarm(t.id, null),
+      }).then((v) => {
+        if (v == null) return; // 关掉或取消闹铃，都不在这里改
+        const text = String(v).trim();
+        const m = /^(\d{1,2})\s*[:：]?\s*(\d{2})$/.exec(text);
+        if (!m) { ctx.toast('时间照 09:30 这样写', 2000); return; }
+        const hh = Number(m[1]);
+        const mm = Number(m[2]);
+        if (hh > 23 || mm > 59) { ctx.toast('时间超出范围了', 2000); return; }
+        saveTodoAlarm(t.id, hh * 60 + mm);
+      });
+    }
+
+    function saveTodoAlarm(id, minutes) {
+      if (!id) return;
+      const day = selectedDay;
+      let next = null;
+      const ok = ctx.save('calendar:todo-alarm', (d) => {
+        const list = Array.isArray(d.timelineTodos && d.timelineTodos[day]) ? d.timelineTodos[day] : [];
+        const item = list.find(t => t.id === id);
+        if (!item) return;
+        if (minutes == null) {
+          item.alarmAt = -1;
+          item.alarmOn = false;
+        } else {
+          item.alarmAt = Math.max(0, Math.min(1439, Math.round(minutes)));
+          item.alarmOn = true;
+        }
+        item.updatedAt = Date.now();
+        next = item.alarmAt;
+      });
+      if (!ok || next === null) { ctx.toast('闹铃没保存成功，请再试一次', 2200); return; }
+      renderTimeline(false);
+      ctx.toast(next >= 0 ? '闹铃设好了：' + fmtAlarmClock(next) : '闹铃已取消', 1600);
     }
 
     function renderFocusMemoEditor(draft) {
@@ -1702,6 +1852,11 @@ export default {
 
     refs.tlStage.addEventListener('click', (e) => {
       if (!(e.target instanceof Element)) return;
+      const alarmBtn = e.target.closest('.tl-todo-alarm');
+      if (alarmBtn) {
+        openTodoAlarm(alarmBtn.dataset.id);
+        return;
+      }
       const check = e.target.closest('.tl-todo-check');
       if (check) {
         const block = check.closest('.tl-block');
@@ -1750,8 +1905,9 @@ export default {
     // 双击左侧便签列 / 右侧待办列的空白处：按落点所在时间新建一条便签 / 待办。
     refs.tlStage.addEventListener('dblclick', (e) => {
       if (!(e.target instanceof Element)) return;
-      // 双击勾选圈 / 拖拽把手不应该顺带打开编辑窗（勾选圈会连点两次反而把完成态翻回去）。
-      if (e.target.closest('.tl-todo-check') || e.target.closest('.tl-todo-grip') || e.target.closest('.tl-note-grip')) return;
+      // 双击勾选圈 / 拖拽把手 / 闹钟按钮不应该顺带打开编辑窗（勾选圈会连点两次反而把完成态翻回去）。
+      if (e.target.closest('.tl-todo-check') || e.target.closest('.tl-todo-grip')
+        || e.target.closest('.tl-note-grip') || e.target.closest('.tl-todo-alarm')) return;
       const block = e.target.closest('.tl-block');
       if (block) {
         openBlockEditor(block);
@@ -1780,6 +1936,12 @@ export default {
       if (!(e.target instanceof Element)) return;
       // 正在编辑器里输入时不要抢键：否则标题里的空格会被拦掉、回车会重新打开浮层。
       if (e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      const alarmBtn = e.target.closest('.tl-todo-alarm');
+      if (alarmBtn) {
+        e.preventDefault();
+        openTodoAlarm(alarmBtn.dataset.id);
+        return;
+      }
       const check = e.target.closest('.tl-todo-check');
       if (check) {
         e.preventDefault();
@@ -1806,6 +1968,16 @@ export default {
       if (String(reason || '').startsWith('calendar:')) return;
       renderCalendar();
       renderTimeline(false);
+    });
+
+    // 待办闹钟响铃 / 手点关闭：只刷闹钟条，不动整条时间轴
+    ctx.on('todo:alarm', () => {
+      todoAlarmRinging = true;
+      renderTodoAlarmBar();
+    });
+    ctx.on('todo:alarm-stop', () => {
+      todoAlarmRinging = false;
+      renderTodoAlarmBar();
     });
 
     syncDraftFromDay();

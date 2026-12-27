@@ -45,8 +45,8 @@
     winter: plants.PLANTS.filter((p) => p.season === 'winter').length,
   };
   check('plant-totals',
-    totals.total === 186 && totals.special === 65 && totals.flower === 89
-      && totals.tree === 97 && totals.autumn === 24 && totals.winter === 36, totals);
+    totals.total === 192 && totals.special === 65 && totals.flower === 91
+      && totals.tree === 101 && totals.autumn === 25 && totals.winter === 38, totals);
 
   // 4) 中秋/圣诞窗口口径（两周）与分钟累计。
   const ts = (y, m, d, h = 10) => new Date(y, m - 1, d, h, 0, 0, 0).getTime();
