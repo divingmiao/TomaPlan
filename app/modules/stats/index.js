@@ -220,6 +220,8 @@ export default {
     let scope = SCOPES.includes(ctx.ui.get('statsScope', 'week')) ? ctx.ui.get('statsScope', 'week') : 'week';
     let anchor = validKey(ctx.ui.get('statsAnchor', '')) ? ctx.ui.get('statsAnchor', '') : todayKey;
     if (!validKey(anchor) || keyToTime(anchor) > todayTs) anchor = todayKey;
+    // 打开统计就对准「现在」所在的这一段：上次停在过去的周 / 月，进来先回到当前周期。
+    if (!periodOf(scope, anchor).current) anchor = todayKey;
 
     let donutGroup = ['tag', 'task'].includes(ctx.ui.get('statsDonutGroup', 'tag'))
       ? ctx.ui.get('statsDonutGroup', 'tag') : 'tag';
@@ -1153,9 +1155,25 @@ export default {
       }
     }
 
+    // 停在「当前这一段」时跟着时间走：跨周（或跨月 / 跨日）自动切到新周期，不用手动点一下。
+    // 用户自己翻到过去某一段时不打扰，下次打开统计会重新对准现在。
+    let followTimer = setInterval(() => {
+      const range = periodOf(scope, anchor);
+      if (range.current) return;
+      const y = new Date().getFullYear();
+      if (scope === 'year' && heatYear !== y) {
+        heatYear = y;
+        ctx.ui.set({ statsHeatYear: heatYear });
+      }
+      anchor = dateKey();
+      ctx.ui.set({ statsAnchor: anchor });
+      render();
+    }, 60000);
+
     ctx.on('data', render);
     render();
     return () => {
+      if (followTimer) { clearInterval(followTimer); followTimer = 0; }
       if (!reviewCtl) return;
       try { weeklyView.unmount(); } catch (e) { /* 忽略分享层收尾失败 */ }
       reviewCtl = null;

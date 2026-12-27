@@ -42,13 +42,25 @@ const TL_HOUR_MIN = 26;
 const TL_HOUR_MAX = 203; // 58 × 350%：给密集记录留出足够展开空间
 let TL_HOUR_H = TL_HOUR_DEFAULT; // Ctrl + 滚轮会改这个值；跨页面保留本次缩放
 
+// 保活页：切到别的页面时只隐藏不销毁，切回来零重建。
+// 月历 + 时间轴一次要建四百多个节点，每次重挂都有一次能感觉到的首帧延迟。
+// 「切回来要做什么」挂在模块作用域，供 def.show 调用。
+let reshowCalendar = null;
+
 export default {
   id: 'calendar',
   title: '日历',
   icon: 'calendar',
   order: 3.1,
   canDisable: true,
+  keepAlive: true,
   styles: ['./modules/calendar/view.css'],
+
+  show() {
+    if (typeof reshowCalendar === 'function') {
+      try { reshowCalendar(); } catch (e) { /* 保活页刷新失败不影响切页 */ }
+    }
+  },
 
   mount(root, ctx) {
     let todayKey = dateKey();
@@ -60,6 +72,7 @@ export default {
     let draftNote = (ctx.data.diary[selectedDay] && ctx.data.diary[selectedDay].note) || '';
     let tlDraft = null; // 时间轴便签编辑器：null 关闭；{ id?, start, end, text, memo, color }
     let autoScrollRaf = 0; // 挂载初期补滚动的下一帧句柄，缩放时要取消，避免把锚点滚回去
+    let nowTimer = 0; // 「现在」线与刻度的实时刷新定时器
     let focusMemoOnRender = false; // 双击便签时，编辑器重绘后把焦点放进备注 / 心得输入框
     let tlEditorAnchor = null; // 编辑器浮层的落点（屏幕坐标）；null 时默认贴卡片右侧
     let moodRow = null; // 200 个心情按钮只建一次，避免每次点日期 / 点心情都重造 200 个节点
@@ -1017,21 +1030,78 @@ export default {
       }
 
       if (autoScroll !== false) {
-        const earliest = Math.min(
-          ...focus.map(b => b.start),
-          ...notes.map(b => b.start),
-          ...todos.map(b => b.start),
-          selectedDay === todayKey ? (new Date().getHours() * 60 + new Date().getMinutes()) : 9 * 60,
-        );
-        const target = Math.max(0, earliest * (TL_HOUR_H / 60) - 70);
-        refs.tlScroll.scrollTop = target;
-        // 挂载初期容器可能还没有完成布局，直接设 scrollTop 会被夹回 0；
-        // 等下一帧尺寸稳定后再补一次，时间轴一进来就落在当天最早的记录附近。
+        // 打开日历默认落在「现在」：今天这一页把当前时刻放在视口中部偏上，
+        // 一眼就能看到此刻前后的一段时间；看别的日期时仍落在当天最早的记录附近。
+        const sc = refs.tlScroll;
+        const maxScroll = () => Math.max(0, sc.scrollHeight - sc.clientHeight);
+        const wantTop = () => {
+          if (selectedDay === todayKey) {
+            const d = new Date();
+            return (d.getHours() * 60 + d.getMinutes()) * (TL_HOUR_H / 60) - sc.clientHeight * 0.45;
+          }
+          const earliest = Math.min(
+            ...focus.map(b => b.start),
+            ...notes.map(b => b.start),
+            ...todos.map(b => b.start),
+            9 * 60,
+          );
+          return earliest * (TL_HOUR_H / 60) - 70;
+        };
+        sc.scrollTop = Math.max(0, Math.min(maxScroll(), wantTop()));
+        // 挂载 / 切回后的第一帧容器还在长高，直接设的 scrollTop 会被浏览器夹成偏小的值；
+        // 之后两拍按最新尺寸再校一次，但这段窗口里用户自己滚了就不抢。
+        let userMoved = false;
+        const markMoved = () => { userMoved = true; };
+        const dropWatch = () => {
+          sc.removeEventListener('wheel', markMoved);
+          sc.removeEventListener('pointerdown', markMoved);
+        };
+        sc.addEventListener('wheel', markMoved, { passive: true });
+        sc.addEventListener('pointerdown', markMoved, { passive: true });
         autoScrollRaf = requestAnimationFrame(() => {
           autoScrollRaf = 0;
-          if (refs.tlScroll && refs.tlScroll.isConnected) refs.tlScroll.scrollTop = target;
+          [0, 90, 260].forEach((wait, i) => {
+            setTimeout(() => {
+              if (!sc.isConnected || userMoved) { if (i === 2) dropWatch(); return; }
+              sc.scrollTop = Math.max(0, Math.min(maxScroll(), wantTop()));
+              if (i === 2) dropWatch();
+            }, wait);
+          });
         });
       }
+    }
+
+    // 时间轴上的「现在」线要自己走：不切页面也得跟着时间挪，跨天时把整页翻到新的一天。
+    function refreshNowLine() {
+      // 保活页被隐藏时不重画，等切回来由 reshowCalendar 刷新，省掉后台白跑。
+      if (!refs.tlStage || !refs.tlStage.isConnected) return;
+      if (root.closest('.page-keepalive')) return;
+      const newToday = dateKey();
+      if (newToday !== todayKey) {
+        const wasToday = !selectedDay || selectedDay === todayKey;
+        todayKey = newToday;
+        if (wasToday) {
+          selectedDay = newToday;
+          tlDraft = null;
+          syncDraftFromDay();
+        }
+        renderCalendar();
+        renderTimeline(wasToday);
+        return;
+      }
+      if (!selectedDay || selectedDay !== todayKey || refs.tlScroll.hidden) return;
+      const nowDate = new Date();
+      const nowMin = nowDate.getHours() * 60 + nowDate.getMinutes();
+      let line = refs.tlStage.querySelector('.tl-now');
+      if (!line) {
+        line = el('div', { class: 'tl-now' }, [el('span', { text: fmtTime(nowDate) })]);
+        line.title = '现在 ' + fmtTime(nowDate);
+        refs.tlStage.append(line);
+      }
+      line.style.top = (nowMin * TL_HOUR_H / 60).toFixed(2) + 'px';
+      line.title = '现在 ' + fmtTime(nowDate);
+      const label = line.querySelector('span');
+      if (label) label.textContent = fmtTime(nowDate);
     }
 
     // ---------- 待办闹钟 ----------
@@ -1983,8 +2053,25 @@ export default {
     syncDraftFromDay();
     renderCalendar();
     renderTimeline(true);
+    // 保活页切回来：先补一次数据（别的页面可能改过记录），再对准现在。
+    reshowCalendar = () => {
+      const freshToday = dateKey();
+      if (freshToday !== todayKey) {
+        if (!selectedDay || selectedDay === todayKey) {
+          selectedDay = freshToday;
+          tlDraft = null;
+          syncDraftFromDay();
+        }
+        todayKey = freshToday;
+      }
+      renderCalendar();
+      renderTimeline(true);
+    };
+    nowTimer = setInterval(refreshNowLine, 20000);
     return () => {
       if (autoScrollRaf) cancelAnimationFrame(autoScrollRaf);
+      if (nowTimer) { clearInterval(nowTimer); nowTimer = 0; }
+      reshowCalendar = null;
       refs.tlScroll.removeEventListener('wheel', onTimelineWheel);
       window.removeEventListener('keydown', onEditorKeydown);
     };

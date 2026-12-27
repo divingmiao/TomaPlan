@@ -11,6 +11,7 @@ import { toast, confirmDialog, promptDialog } from './dom.js';
 import { icon } from './icons.js';
 import { showGuide } from './guide.js';
 import { maybeShowDailyGift, drawDailyGift, giftPools, giftClaimState, giftDebug } from './daily-gift.js';
+import { maybeShowFestivalGreeting, scheduleFestivalGreeting, festivalGreeting, showFestivalGreeting } from './festival-greet.js';
 import { startDdlReminder } from './reminders.js';
 import { startTodoAlarms } from './todo-alarms.js';
 import { startTaskTemplates, spawnDueTemplates, pruneDoneTemplateTasks } from './task-templates.js';
@@ -431,6 +432,14 @@ async function boot() {
 
   // 首次启动引导：自动化跑测（FF_EVAL / FF_CAPTURE）不弹，避免挡住截图
   (async () => {
+      // 打开软件后的每日弹窗顺序：先礼物，再节日问候（两者共用 #dialog-host）。
+      // 节日问候自带轮询，礼物没弹或被引导挡住时会自己等下去。
+      const dailyPopups = () => {
+        setTimeout(() => {
+          maybeShowDailyGift({ store, registry, qa: false });
+          scheduleFestivalGreeting({ store });
+        }, 120);
+      };
       if (qaMode) return;
       try {
         if (store.get().settings.app.notesAutoOpen && window.ff && typeof window.ff.setNotesMini === 'function') {
@@ -442,12 +451,12 @@ async function boot() {
         showGuide({
           onDone: () => {
             store.commit('settings:guide', (d) => { d.settings.app.guideSeen = true; });
-            setTimeout(() => maybeShowDailyGift({ store, registry, qa: false }), 120);
+            dailyPopups();
           },
         });
         return;
       }
-      setTimeout(() => maybeShowDailyGift({ store, registry, qa: false }), 120);
+      dailyPopups();
     })();
 
   // 5) 调试入口：只有开发态 / QA 包才允许外部切换页面用于自动化截图
@@ -474,6 +483,7 @@ async function boot() {
       store, bus, timer, registry, theme: { apply: applyTheme, current: currentTheme },
       focusMode,
       dailyGift: { show: maybeShowDailyGift, draw: drawDailyGift, pools: giftPools, claimState: giftClaimState, debug: giftDebug },
+      festival: { of: festivalGreeting, show: maybeShowFestivalGreeting, popup: showFestivalGreeting },
       bootMs: Math.round((performance.now() - bootStartedAt) * 10) / 10,
     };
 

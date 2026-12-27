@@ -2,7 +2,49 @@
 
 > 按版本倒序收录每个版本用户可感知的变化。正文按「新增 / 优化 / 修复」分组、中英对照；2.5.34 及更早的版本保留原来的详细写法。项目简介、构建与协议见 [README.md](README.md)。
 
-## 2026-12-27：2.5.55 六株新植物 · 待办闹钟 · 跨天拆分（最新）
+## 2026-12-27：2.5.56 时间轴对准此刻 · 节日问候 · 打开更快（最新）
+
+| 项 | 内容 |
+|---|---|
+| 内容版本 | **2.5.56** |
+| 阶段 | 时间轴对准现在并实时走动 + 闹钟图标放大 + 日历页打开更快 + 统计对准当周 + 节日 / 节气 / 元旦问候 |
+| 正式稳定包 | 待打包（回滚基准仍为 `dist\TomaPlan-2.5.55-win32-x64-20261227-164.zip`） |
+| QA | 专项 `qa/festival-timeline.js` **12/12**；全量 smoke **19/19**；英文门槛 16/16；节日文案门槛 **3/3** |
+| Git | `main`，本轮改动见紧邻的提交 |
+
+**新增**
+
+- 元旦、节日和节气当天会弹一张问候卡，排在每日礼物之后，同一天只弹一次
+- 时间轴上的「现在」线和整点刻度会自己走，凌晨过了 0 点整页自动翻到新的一天
+
+**优化**
+
+- 打开日历默认停在当前时刻，此刻前后一眼看得见
+- 统计页打开就停在当前这一周，跨周自动跟到新周
+- 日历页打开更顺：屏外的 200 个心情表情改成滚动到才绘制，切回日历几乎瞬间
+
+**修复**
+
+- 待办卡上的闹钟图标太小，现已放大到 13px 并提高对比
+
+**Added**
+
+- A greeting card shows up on New Year's Day, festivals and solar terms, right after the daily gift, once per day
+- The "now" line and hour ticks on the timeline keep moving on their own; past midnight the page flips to the new day by itself
+
+**Improved**
+
+- The calendar opens right at the current moment, so the hours around now are visible at a glance
+- The stats page opens on the current week and follows along when the week changes
+- The calendar opens faster: the 200 mood emojis off screen are drawn only when scrolled into view
+
+**Fixed**
+
+- The alarm badge on todo cards was too small; it is now 13px with stronger contrast
+
+---
+
+## 2026-12-27：2.5.55 六株新植物 · 待办闹钟 · 跨天拆分
 
 | 项 | 内容 |
 |---|---|

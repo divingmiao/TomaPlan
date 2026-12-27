@@ -191,6 +191,11 @@
   font-size: 17px;
   line-height: 1;
   cursor: pointer;
+  /* 200 个表情一次都画出来，打开日历的首帧会明显慢一拍；
+     滚动区里绝大部分按钮本来在视口外，交给浏览器跳过绘制，
+     滚到哪画到哪，尺寸用 contain-intrinsic-size 兜住，布局不跳。 */
+  content-visibility: auto;
+  contain-intrinsic-size: 34px 34px;
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 .cal-mood-btn:hover { border-color: var(--brand-mid); }
@@ -789,15 +794,15 @@
    2) 时间轴上方的闹钟条：列出所选那天的闹铃，响铃时整条变琥珀色并给一个关闭按钮。 */
 .tl-todo-alarm {
   position: absolute;
-  top: 1px;
+  top: 0;
   right: 4px;
   z-index: 4;
-  padding: 0 3px;
-  border-radius: 5px;
-  font-size: 10.5px;
-  line-height: 1.55;
+  padding: 1px 4px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.45;
   color: var(--text-3);
-  opacity: 0.55;
+  opacity: 0.82;
   white-space: nowrap;
   cursor: pointer;
   transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease;
@@ -815,9 +820,9 @@
   box-shadow: inset 0 0 0 1px rgba(224, 165, 60, 0.38);
   font-weight: 600;
 }
-.tl-todo-block.has-alarm .tl-block-title { padding-right: 48px; }
-.tl-todo-block.is-short .tl-todo-alarm { font-size: 9.5px; }
-.tl-todo-block.is-short.has-alarm .tl-block-title { padding-right: 42px; }
+.tl-todo-block.has-alarm .tl-block-title { padding-right: 56px; }
+.tl-todo-block.is-short .tl-todo-alarm { font-size: 11.5px; }
+.tl-todo-block.is-short.has-alarm .tl-block-title { padding-right: 50px; }
 
 .tl-alarm-bar {
   display: flex;

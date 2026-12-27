@@ -15,6 +15,7 @@ import { CHALLENGE_CONTENT } from '../data/challenges.js';
 import { CHALLENGE_EN } from '../i18n/data.challenges.js';
 import { BANKS } from '../data/corpus.js';
 import { CORPUS_EN } from '../i18n/data.corpus.js';
+import { FESTIVAL_EN } from '../i18n/data.festivals.js';
 
 export const LANGS = ['zh', 'en'];
 const LANG_KEY = 'yantu.lang';
@@ -90,6 +91,8 @@ const DATA_MAP = (() => {
       });
     }
   }
+  // 节日 / 节气名与问候弹窗文案
+  Object.assign(m, FESTIVAL_EN);
   return m;
 })();
 
