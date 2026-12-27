@@ -222,6 +222,9 @@ export default {
     if (!validKey(anchor) || keyToTime(anchor) > todayTs) anchor = todayKey;
     // 打开统计就对准「现在」所在的这一段：上次停在过去的周 / 月，进来先回到当前周期。
     if (!periodOf(scope, anchor).current) anchor = todayKey;
+    // 是否还跟着「当前这一段」走。用户自己翻到过去时置 false，翻回当前周期再恢复；
+    // 否则 60s 的跟随定时器会把用户正在看的旧数据一把拉回来。
+    let followPinned = true;
 
     let donutGroup = ['tag', 'task'].includes(ctx.ui.get('statsDonutGroup', 'tag'))
       ? ctx.ui.get('statsDonutGroup', 'tag') : 'tag';
@@ -471,6 +474,7 @@ export default {
       if (s === scope && a === anchor) return;
       scope = s;
       anchor = a;
+      followPinned = periodOf(scope, anchor).current;
       const patch = { statsScope: scope, statsAnchor: anchor };
       if (s === 'year') {
         const y = new Date(keyToTime(a)).getFullYear();
@@ -1159,7 +1163,7 @@ export default {
     // 用户自己翻到过去某一段时不打扰，下次打开统计会重新对准现在。
     let followTimer = setInterval(() => {
       const range = periodOf(scope, anchor);
-      if (range.current) return;
+      if (range.current || !followPinned) return;
       const y = new Date().getFullYear();
       if (scope === 'year' && heatYear !== y) {
         heatYear = y;
