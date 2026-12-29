@@ -170,18 +170,24 @@
 .template-clean { margin-left: auto; color: var(--text-3); }
 .template-form {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 64px 54px 64px 68px auto auto;
+  /* 第一行标题独占，第二行放标签 / 番茄数 / 频率 / 周几 + 保存取消，
+     每格都留出能显示两个字以上的宽度，别让下拉被压成「论...」 */
+  grid-template-columns: 90px 76px 80px 76px minmax(0, 1fr) auto auto;
   gap: 6px;
   align-items: center;
   margin-top: 10px;
 }
-.template-form .template-title { min-width: 0; }
+.template-form .template-title { grid-column: 1 / -1; min-width: 0; }
 .template-form .template-est { text-align: center; padding-left: 6px; padding-right: 6px; }
 .template-form .template-est::-webkit-inner-spin-button,
 .template-form .template-est::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .template-form .select,
 .template-form .input,
 .template-form .btn { font-size: 11.5px; padding-left: 8px; padding-right: 6px; }
+.template-form .select { padding-left: 7px; padding-right: 3px; }
+/* 参数靠左、按钮靠右：填充列把保存/取消顶到最右边，别让按钮被拉成一条 */
+.template-form .template-save { grid-column: 6; justify-self: end; }
+.template-form .template-cancel { grid-column: 7; justify-self: end; }
 
 .task-list-card { padding: 10px 8px 10px; }
 
@@ -424,6 +430,12 @@
 }
 
 @media (max-width: 760px) {
-  .template-form { grid-template-columns: minmax(0, 1fr) 1fr 1fr; }
-  .template-form .template-title { grid-column: 1 / -1; }
+  /* 窄窗口：标题一行，其余控件按最小 72px 自动换行，不再硬塞成三列 */
+  .template-form { display: flex; flex-wrap: wrap; }
+  .template-form .template-title { flex: 1 1 100%; }
+  .template-form .template-tag,
+  .template-form .template-est,
+  .template-form .template-repeat,
+  .template-form .template-weekday { flex: 1 1 76px; min-width: 76px; }
+  .template-form .template-est { flex: 0 0 68px; min-width: 68px; }
 }

@@ -250,8 +250,8 @@ export default {
               el('select', { class: 'select template-weekday', 'data-ref': 'tplWeekday' },
                 WEEK_CN.map((w, i) => el('option', { value: String(i), text: '周' + w }))
               ),
-              el('button', { class: 'btn btn-primary btn-sm', 'data-ref': 'tplSave', text: '保存' }),
-              el('button', { class: 'btn btn-ghost btn-sm', 'data-ref': 'tplCancel', text: '取消' }),
+              el('button', { class: 'btn btn-primary btn-sm template-save', 'data-ref': 'tplSave', text: '保存' }),
+              el('button', { class: 'btn btn-ghost btn-sm template-cancel', 'data-ref': 'tplCancel', text: '取消' }),
             ]),
             el('div', { class: 'template-foot' }, [
               el('button', { class: 'btn btn-ghost btn-sm template-add', 'data-ref': 'tplAdd' }, [
