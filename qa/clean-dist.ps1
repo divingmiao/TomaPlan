@@ -18,17 +18,32 @@ $Root = Split-Path -Parent $PSScriptRoot
 $Dist = Join-Path $Root 'dist'
 if (-not (Test-Path -LiteralPath $Dist)) { "dist 不存在，跳过清理"; exit 0 }
 
-# 目录名里的时间戳是打包时间，比 LastWriteTime 可靠（复制/解压会改写入时间）
-function Stamp-Of([string]$name) {
-  $m = [regex]::Match($name, '(\d{8})-(\d{3})')
-  if ($m.Success) { return $m.Value }
-  return '00000000-000'
+# 排序：以写入时间为主（打包当下生成的就是最新的），再按名字里的版本号兜底。
+# 名字形态现在有两套——「日期-包号」（164.3）和「应用版本-包号」（2.5.59-164.5），
+# 直接按名字排序会把刚打好的新包判成最旧而删掉，所以名字只用来做同时间的次序。
+function Ver-Score([string]$text) {
+  $nums = @()
+  foreach ($p in $text.Split('.')) {
+    $v = 0
+    if ([int]::TryParse($p, [ref]$v)) { $nums += $v }
+  }
+  if ($nums.Count -eq 0) { return 0 }
+  # 应用版本 2.5.59 → 259；包号 164.5 → 1645，两种都单调递增即可，只用于同时间的先后
+  $score = 0
+  for ($i = 0; $i -lt $nums.Count -and $i -lt 3; $i += 1) { $score = $score * 100 + $nums[$i] }
+  return $score
+}
+
+function Sort-Key($item) {
+  $tail = [regex]::Match($item.Name, '-(\d{8}-\d{3}(?:\.\d+)?|\d+\.\d+\.\d+-\d+(?:\.\d+)?)(?:\.zip)?$')
+  $score = if ($tail.Success) { Ver-Score ($tail.Groups[1].Value) } else { 0 }
+  return ('{0}-{1:000000000}' -f $item.LastWriteTime.ToString('yyyyMMddHHmmss'), $score)
 }
 
 $dirs = Get-ChildItem -LiteralPath $Dist -Directory -Filter 'TomaPlan-win32-x64-*' |
-  Sort-Object { Stamp-Of $_.Name } -Descending
+  Sort-Object { Sort-Key $_ } -Descending
 $zips = Get-ChildItem -LiteralPath $Dist -File -Filter 'TomaPlan-*-win32-x64-*.zip' |
-  Sort-Object { Stamp-Of $_.Name } -Descending
+  Sort-Object { Sort-Key $_ } -Descending
 
 $killDirs = @($dirs | Select-Object -Skip $KeepDirs)
 $killZips = @($zips | Select-Object -Skip $KeepZips)

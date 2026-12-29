@@ -8,7 +8,7 @@
 |---|---|
 | 内容版本 | **2.5.59** |
 | 阶段 | 四套专注背景各配一张夜间版 + 夜间土地托盘 + 只在深色主题启用 + 深色专注页配色 |
-| 正式稳定包 | `dist\TomaPlan-2.5.59-win32-x64-20261229-164.5.zip`（本地试用版，暂不发布；回滚基准 `...-164.3.zip`（2.5.58）） |
+| 正式稳定包 | `dist\TomaPlan-2.5.59-win32-x64-164.5.zip`（199.6 MB，本地试用版，暂不发布；回滚基准 `...-164.3.zip`（2.5.58）） |
 | QA | 专项 `qa/night-scene-check.js` **27/27**、`qa/night-scene-edge-check.js` **10/10**、`qa/r90-focus-check.js` **74/74**；回归 `r90-focus-empty`、`r141-focus-stage-live`、`r18-land-size`、`theme-check`、`theme-light-check`、`pages-check`、`i18n-coverage`、`week-goal`、`todo-alarm-ui`、`scroll-align` **5/5**、`calendar-timeline` 全通过 |
 | Git | `main`，本轮改动见紧邻的提交 |
 
