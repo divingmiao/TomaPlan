@@ -23,11 +23,11 @@
     task: dailyTask ? { title: dailyTask.title, tag: dailyTask.tag, est: dailyTask.estPomodoros, date: dailyTask.templateDate } : null,
   };
 
-  // 2) 每周模板：非当天不生成，当天生成一次
+  // 2) 每周 N 天模板：周内任意一天都能生成（不再固定星期几），一天只生成一条
   const todayDow = new Date().getDay();
   const otherDow = (todayDow + 3) % 7;
-  const weeklyOther = model.makeTemplate({ title: '周日复盘', tag: '杂务', repeat: 'weekly', weekday: otherDow });
-  const weeklyToday = model.makeTemplate({ title: '每周整理实验记录', tag: '实验', repeat: 'weekly', weekday: todayDow });
+  const weeklyOther = model.makeTemplate({ title: '周日复盘', tag: '杂务', weekGoal: 1, weekday: otherDow });
+  const weeklyToday = model.makeTemplate({ title: '每周整理实验记录', tag: '实验', weekGoal: 1, weekday: todayDow });
   store.commit('template:add', (d) => { d.taskTemplates.push(weeklyOther, weeklyToday); });
   R.weekly = {
     otherSpawn: tpl.spawnDueTemplates(store),

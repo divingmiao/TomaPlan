@@ -141,16 +141,17 @@
   position: relative;
   display: inline-block;
   box-sizing: border-box;
-  width: 12px;
-  height: 12px;
+  width: 13px;
+  height: 13px;
   border-radius: 50%;
   border: 1px solid var(--line-strong);
   background: var(--bg-tint);
-  flex: 0 0 12px;
+  flex: 0 0 13px;
 }
 .template-dot.is-open { border: 2px solid var(--brand); background: transparent; }
 .template-dot.is-done { border-color: var(--brand); background: var(--brand); }
-.template-dot.is-done::after {
+.template-dot.is-done::after,
+.template-dot.is-extra::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -161,6 +162,20 @@
   border-bottom: 1.5px solid var(--text-invert);
   transform: rotate(-45deg) translateY(-0.5px);
 }
+/* 超额完成：超出每周目标的那几天用金色勾，和正常达成的绿勾区分 */
+.template-dot.is-extra {
+  border-color: #c9971f;
+  background: linear-gradient(150deg, #e2b23e 0%, #c9971f 100%);
+  box-shadow: 0 0 0 2px rgba(201, 151, 31, 0.16);
+}
+.template-week-count {
+  margin-left: 2px;
+  font-size: 10px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.template-week-count.is-met { color: var(--brand); }
 .template-empty { margin: 2px 0 6px; font-size: 11.5px; line-height: 1.7; color: var(--text-3); }
 .template-edit .ico { width: 14px; height: 14px; }
 .template-del .ico { width: 14px; height: 14px; }
@@ -170,9 +185,9 @@
 .template-clean { margin-left: auto; color: var(--text-3); }
 .template-form {
   display: grid;
-  /* 第一行标题独占，第二行放标签 / 番茄数 / 频率 / 周几 + 保存取消，
+  /* 第一行标题独占，第二行放标签 / 番茄数 / 每周天数 + 保存取消，
      每格都留出能显示两个字以上的宽度，别让下拉被压成「论...」 */
-  grid-template-columns: 90px 76px 80px 76px minmax(0, 1fr) auto auto;
+  grid-template-columns: 90px 76px 96px minmax(0, 1fr) auto auto;
   gap: 6px;
   align-items: center;
   margin-top: 10px;
@@ -186,8 +201,8 @@
 .template-form .btn { font-size: 11.5px; padding-left: 8px; padding-right: 6px; }
 .template-form .select { padding-left: 7px; padding-right: 3px; }
 /* 参数靠左、按钮靠右：填充列把保存/取消顶到最右边，别让按钮被拉成一条 */
-.template-form .template-save { grid-column: 6; justify-self: end; }
-.template-form .template-cancel { grid-column: 7; justify-self: end; }
+.template-form .template-save { grid-column: 5; justify-self: end; }
+.template-form .template-cancel { grid-column: 6; justify-self: end; }
 
 .task-list-card { padding: 10px 8px 10px; }
 
@@ -435,7 +450,6 @@
   .template-form .template-title { flex: 1 1 100%; }
   .template-form .template-tag,
   .template-form .template-est,
-  .template-form .template-repeat,
-  .template-form .template-weekday { flex: 1 1 76px; min-width: 76px; }
+  .template-form .template-goal { flex: 1 1 76px; min-width: 76px; }
   .template-form .template-est { flex: 0 0 68px; min-width: 68px; }
 }

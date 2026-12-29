@@ -206,6 +206,8 @@ const RULES = [
   [/^(北|东北|东|东南|南|西南|西|西北)风\s*(\d+)\s*级$/, (m) => (MAP[m[1] + '风'] || m[1] + ' wind') + ' ' + m[2]],
   // 空气质量 / 紫外线等级（例：28 · 优 由分隔符分段处理，这里兜「空气优 28」）
   [/^空气(优|良|轻度污染|中度污染|重度污染|严重污染)\s*(\d+)$/, (m) => (MAP[m[1]] || m[1]) + ' ' + m[2]],
+  // 「空气质量中等 51」这类把等级词写在前面的拼法
+  [/^空气质量(.+?)\s*(\d+)$/, (m) => { const q = lookup(m[1]); return q ? 'Air quality ' + q + ' ' + m[2] : null; }],
   // 更新于 + 时间（例：更新于 12月21日 10:10）
   [/^更新于\s*(.+)$/, (m) => { const r = lookup(m[1]); return r ? 'Updated at ' + r : null; }],
   // 设置页与任务页里带变量/引号的句子
@@ -221,6 +223,23 @@ const RULES = [
   [/^今天已完成\s*(\d+)\s*个；重复任务可在上方撤销勾选，切到「已完成」也能撤销$/,
     (m) => m[1] + ' done today; uncheck repeating tasks above, or use Completed to undo.'],
   [/^「(.+?)」今天已完成，可在重复任务里撤销$/, (m) => '“' + m[1] + '” is done for today — undo it from repeating tasks.'],
+  // 任务行的安排 / 完成时间（日期与时刻本身是变量）
+  [/^原定\s*(.+)$/, (m) => { const d = lookup(m[1]); return d ? 'Planned ' + d : null; }],
+  [/^完成于\s*(\d{1,2}:\d{2})$/, 'Done at $1'],
+  // 重复任务：每周完成 N 天（规则文字 / 圈组提示 / 操作后的提示）
+  [/^每周\s*(\d+)\s*天$/, (m) => m[1] + (Number(m[1]) === 1 ? ' day' : ' days') + ' a week'],
+  [/^本周第\s*(\d+)\s*天已完成$/, (m) => 'Day ' + m[1] + ' done this week'],
+  [/^本周还差\s*(\d+)\s*天$/, (m) => m[1] + (Number(m[1]) === 1 ? ' day' : ' days') + ' left this week'],
+  [/^超额完成，第\s*(\d+)\s*次$/, (m) => 'Extra day, No. ' + m[1]],
+  [/^「(.+?)」今天已完成，本周超额，金色勾！$/, (m) => '“' + m[1] + '” is done — extra day this week, gold tick!'],
+  [/^「(.+?)」今天已完成，本周目标达成$/, (m) => '“' + m[1] + '” is done — weekly goal reached.'],
+  [/^「(.+?)」今天已完成，本周还有\s*(\d+)\s*天$/, (m) => '“' + m[1] + '” is done — ' + m[2] + (Number(m[2]) === 1 ? ' more day' : ' more days') + ' this week.'],
+  [/^已补上「(.+?)」今天这一次，勾一下就算完成$/, (m) => 'Added “' + m[1] + '” for today — tick it to finish.'],
+  [/^已添加，本周还有\s*(\d+)\s*天要做$/, (m) => 'Added — ' + m[1] + (Number(m[1]) === 1 ? ' day' : ' days') + ' to do this week'],
+  [/^已跳过今天，这一条任务已移除；明天自动恢复$/, () => 'Skipped today and removed the task; it returns tomorrow.'],
+  [/^已跳过今天；明天自动恢复$/, () => 'Skipped today; it returns tomorrow.'],
+  [/^已恢复今天的生成，任务已补回$/, () => 'Today’s task is back.'],
+  [/^已恢复今天的生成$/, () => 'Today’s task is back.'],
   [/^目标\s*(\d+)\s*个番茄，已完成\s*(\d+)\s*个$/, (m) => 'Goal ' + m[1] + ' pomodoros, ' + m[2] + ' done'],
   // 设置页：分组编辑器与标签的带名字提示（名字本身是用户数据，译不出就整句留中文）
   [/^重命名分组「(.+?)」$/, (m) => { const n = lookup(m[1]); return n ? 'Rename group “' + n + '”' : null; }],

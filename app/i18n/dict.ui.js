@@ -92,6 +92,7 @@ export const UI_DICT = {
   '每天': 'Daily',
   '每周': 'Weekly',
   '每年': 'Yearly',
+  '下次': 'Next',
   '回到今天': 'Back to today',
   '选择日期': 'Pick a date',
   '未选择日期': 'No date selected',

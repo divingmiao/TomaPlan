@@ -51,14 +51,13 @@
     await sleep(500);
     const addTag = tasksPage.querySelector('[data-ref="tag"]');
     const tplTag = tasksPage.querySelector('[data-ref="tplTag"]');
-    const tplRepeat = tasksPage.querySelector('[data-ref="tplRepeat"]');
-    const tplWeekday = tasksPage.querySelector('[data-ref="tplWeekday"]');
+    const tplGoal = tasksPage.querySelector('[data-ref="tplGoal"]');
     const doneRange = tasksPage.querySelector('[data-ref="doneRange"]');
     const taskSelects = Array.from(tasksPage.querySelectorAll('select'));
-    check('tasks-native-count', taskSelects.length === 5, taskSelects.length);
+    check('tasks-native-count', taskSelects.length === 4, taskSelects.length);
     check('tasks-all-wrapped', taskSelects.every(isWrapped), taskSelects.filter((x) => !isWrapped(x)).length);
     check('tasks-add-tag-wrapped', isWrapped(addTag));
-    check('tasks-template-repeat-wrapped', isWrapped(tplRepeat));
+    check('tasks-template-goal-wrapped', isWrapped(tplGoal));
     check('tasks-archive-range-wrapped', isWrapped(doneRange));
     check('native-not-visible', getComputedStyle(addTag).opacity === '0' && addTag.tabIndex === -1,
       { o: getComputedStyle(addTag).opacity, tab: addTag.tabIndex });

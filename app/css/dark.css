@@ -239,6 +239,10 @@ html[data-theme="dark"] .template-check:disabled:hover { background: #111a14; }
 html[data-theme="dark"] .template-dot { background: #22352a; border-color: rgba(184, 220, 196, 0.24); }
 html[data-theme="dark"] .template-dot.is-open { background: rgba(124, 199, 154, 0.10); border-color: var(--brand); }
 html[data-theme="dark"] .template-dot.is-done { background: var(--brand); border-color: var(--brand-deep); box-shadow: 0 0 0 2px rgba(124, 199, 154, 0.12); }
+/* 超额完成的第 N 天：深色下用明亮一点的金色，勾换成深棕保证对比 */
+html[data-theme="dark"] .template-dot.is-extra { background: linear-gradient(150deg, #f7cf6a 0%, #dcae3c 100%); border-color: #e8bd52; box-shadow: 0 0 0 2px rgba(232, 189, 82, 0.18); }
+html[data-theme="dark"] .template-dot.is-extra::after { border-left-color: #3a2a08; border-bottom-color: #3a2a08; }
+html[data-theme="dark"] .template-week-count.is-met { color: #9fd6b2; }
 html[data-theme="dark"] .task-edit-dialog .task-edit-note { background: #1a261e; color: var(--text-2); }
 html[data-theme="dark"] .task-edit-dialog .task-edit-error { color: #f19a92 !important; }
 html[data-theme="dark"] .task-row:hover { background: rgba(124, 199, 154, 0.09); }

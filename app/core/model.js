@@ -426,18 +426,27 @@ function normalizeTask(raw) {
   };
 }
 
-/** 重复任务模板：repeat=daily 每天；repeat=weekly 每周 weekday（0=周日）生成一次 */
+/**
+ * 重复任务模板：weekGoal = 每周要做满几天（1–7，7 即每天）。
+ * 周内哪天做都算一天，旧数据按 repeat 兜底：daily 视作 7 天，weekly 视作 1 天。
+ */
 function normalizeTemplate(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const title = str(raw.title, 120).trim();
   if (!title) return null;
+  const repeat = raw.repeat === 'weekly' ? 'weekly' : 'daily';
+  const goalRaw = Number(raw.weekGoal);
+  const weekGoal = Number.isFinite(goalRaw) && goalRaw >= 1
+    ? Math.min(7, Math.max(1, Math.round(goalRaw)))
+    : (repeat === 'weekly' ? 1 : 7);
   return {
     id: str(raw.id, 40) || uid('r'),
     title,
     tag: str(raw.tag, 12) || '其他',
     estPomodoros: num(raw.estPomodoros, 0, 0, 99),
-    repeat: raw.repeat === 'weekly' ? 'weekly' : 'daily',
+    repeat,
     weekday: Math.round(num(raw.weekday, 1, 0, 6)),
+    weekGoal,
     enabled: bool(raw.enabled, true),
     createdAt: num(raw.createdAt, Date.now(), 0, 4e12),
     lastSpawnKey: str(raw.lastSpawnKey, 24),
@@ -1277,10 +1286,10 @@ export function makeTask({ title, tag = '其他', estPomodoros = 0, focusMin = 0
   });
 }
 
-export function makeTemplate({ title, tag = '其他', estPomodoros = 0, repeat = 'daily', weekday = 1, enabled = true }) {
+export function makeTemplate({ title, tag = '其他', estPomodoros = 0, repeat = 'daily', weekday = 1, weekGoal = 0, enabled = true }) {
   return normalizeTemplate({
     id: uid('r'), title, tag, estPomodoros: num(estPomodoros, 0, 0, 99),
-    repeat, weekday, enabled, createdAt: Date.now(), lastSpawnKey: '', skipKey: '',
+    repeat, weekday, weekGoal: num(weekGoal, 0, 0, 7), enabled, createdAt: Date.now(), lastSpawnKey: '', skipKey: '',
   });
 }
 

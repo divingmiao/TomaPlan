@@ -1,7 +1,7 @@
 // 重复任务：模板按天/按周自动生成当天任务，且同一周期只生成一次。
 // 只做数据副作用，不依赖任务页是否打开；boot 启动时调用一次，之后每分钟检查跨天。
 import { makeTask } from './model.js';
-import { dateKey, pad2, WEEK_CN } from './time.js';
+import { dateKey, pad2 } from './time.js';
 
 /** ISO 周键：2026-W46。同一周内重复任务只生成一次。 */
 export function isoWeekKey(input = Date.now()) {
@@ -17,15 +17,45 @@ export function isoWeekKey(input = Date.now()) {
   return target.getUTCFullYear() + '-W' + pad2(week);
 }
 
+/** 本周目标天数：1–7，7 就是每天；旧数据按 repeat 兜底 */
+export function weekGoalOf(t) {
+  const g = Number(t && t.weekGoal);
+  if (Number.isFinite(g) && g >= 1) return Math.min(7, Math.max(1, Math.round(g)));
+  return t && t.repeat === 'weekly' ? 1 : 7;
+}
+
+/** 本周一的日期键（周一为一周开始，和 ISO 周口径一致） */
+export function weekStartKey(now = Date.now()) {
+  const d = new Date(now);
+  d.setHours(0, 0, 0, 0);
+  const dow = d.getDay() || 7;
+  d.setDate(d.getDate() - (dow - 1));
+  return dateKey(d.getTime());
+}
+
+/** 本周已完成的天数：同一模板本周内有几条已完成的任务就算几天（一天最多一条） */
+export function weekDoneDays(data, templateId, now = Date.now()) {
+  const start = weekStartKey(now);
+  const days = new Set();
+  for (const t of (data && Array.isArray(data.tasks) ? data.tasks : [])) {
+    if (t.templateId !== templateId || !t.done || !t.templateDate) continue;
+    if (String(t.templateDate) >= start) days.add(String(t.templateDate));
+  }
+  return days.size;
+}
+
 export function templateRuleText(t) {
   if (!t) return '';
-  if (t.repeat === 'weekly') return '每周' + WEEK_CN[Math.min(6, Math.max(0, t.weekday))];
-  return '每天';
+  const goal = weekGoalOf(t);
+  if (goal >= 7) return '每天';
+  if (goal === 1) return '每周 1 天';
+  return '每周 ' + goal + ' 天';
 }
 
 /**
  * 生成当前周期应出现的重复任务，返回生成数量。
- * 是否已生成用模板上的 lastSpawnKey 判断；另外兜底检查当天是否已有同模板任务。
+ * 规则：本周已完成天数 < 每周目标时才生成，一天最多一条；周内哪天做都算一天。
+ * 是否已生成用模板上的 lastSpawnKey（当天日期键）判断；另外兜底检查当天是否已有同模板任务。
  */
 export function spawnDueTemplates(store, now = Date.now()) {
   const data = store.get();
@@ -34,16 +64,15 @@ export function spawnDueTemplates(store, now = Date.now()) {
   if (!templates.length) return 0;
 
   const today = dateKey(now);
-  const week = isoWeekKey(now);
-  const weekday = new Date(now).getDay();
   const due = [];
 
   for (const t of templates) {
     if (!t || !t.enabled || !t.id || !t.title) continue;
-    if (t.repeat === 'weekly' && Number(t.weekday) !== weekday) continue;
+    // 本周已经做满目标天数：不再生成，多做的那条算超额
+    if (weekDoneDays(data, t.id, now) >= weekGoalOf(t)) continue;
 
-    const key = t.repeat === 'weekly' ? week : today;
-    // 用户明确跳过当前周期：这一轮不再生成，下一轮自动失效
+    const key = today;
+    // 用户明确跳过当前这一天：不再生成，明天自动失效
     if (t.skipKey === key) continue;
     if (t.lastSpawnKey === key) continue;
 

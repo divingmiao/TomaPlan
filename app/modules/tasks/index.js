@@ -1,10 +1,10 @@
 // 任务清单模块：工作 / 学习 / 生活任务，勾选完成，可一键开专注。
 import { el, clear, toast, onClick, trapTab } from '../../core/dom.js';
 import { icon } from '../../core/icons.js';
-import { humanDuration, dateKey, fmtTime, WEEK_CN, lastNDays, addDays, dayDiff } from '../../core/time.js';
+import { humanDuration, dateKey, fmtTime, WEEK_CN, addDays, dayDiff } from '../../core/time.js';
 import { taskMinutes, taskPomoCount, todayStats } from '../../core/selectors.js';
 import { makeTask, makeTemplate } from '../../core/model.js';
-import { spawnDueTemplates, pruneDoneTemplateTasks, templateRuleText, isoWeekKey } from '../../core/task-templates.js';
+import { spawnDueTemplates, pruneDoneTemplateTasks, templateRuleText, weekGoalOf, weekDoneDays } from '../../core/task-templates.js';
 
 const DEFAULT_TAGS = ['工作', '学习', '生活', '创作', '其他'];
 let activeTag = '全部';
@@ -102,15 +102,15 @@ function todayOccurrence(data, templateId) {
     .find(t => t.templateId === templateId && t.templateDate === today) || null;
 }
 
-/** 模板今天是否到期（每天型恒为真，每周型看星期几） */
-function isTemplateDueToday(t) {
+/** 模板今天是否还能再来一次：本周还没做满目标天数（周内哪天做都算一天） */
+function isTemplateDueToday(t, data) {
   if (!t || !t.enabled) return false;
-  return t.repeat !== 'weekly' || Number(t.weekday) === new Date().getDay();
+  return weekDoneDays(data, t.id) < weekGoalOf(t);
 }
 
-/** 当前周期键：每天型用日期，每周型用 ISO 周键 */
-function templatePeriodKey(t) {
-  return t && t.repeat === 'weekly' ? isoWeekKey() : dateKey();
+/** 跳过只针对「今天这一天」，第二天自动恢复 */
+function templatePeriodKey() {
+  return dateKey();
 }
 
 function isTemplateSkipped(t) {
@@ -118,31 +118,20 @@ function isTemplateSkipped(t) {
 }
 
 /** 下次生成提示：只用于模板行文案，不参与生成判断 */
-function nextTemplateText(t, occ) {
+function nextTemplateText(t, occ, data) {
   if (!t) return '';
   if (!t.enabled) return '已暂停';
-  if (isTemplateSkipped(t)) {
-    return t.repeat === 'weekly' ? '下周' + WEEK_CN[Number(t.weekday) || 0] : '明天';
-  }
-  if (occ && !occ.done) return '今天';
-  if (occ && occ.done) {
-    return t.repeat === 'weekly' ? '下周' + WEEK_CN[Number(t.weekday) || 0] : '明天';
-  }
-  if (t.repeat !== 'weekly') return '今天';
-  if (isTemplateDueToday(t)) return '今天';
-  const today = new Date().getDay();
-  const target = Number(t.weekday) || 0;
-  const days = (target - today + 7) % 7;
-  return days === 1 ? '明天' : '周' + WEEK_CN[target];
+  if (isTemplateSkipped(t)) return '明天';
+  if (weekDoneDays(data, t.id) >= weekGoalOf(t)) return '下周';
+  if (occ && occ.done) return '明天';
+  return '今天';
 }
 
-/** 模板最近 7 天的打卡：有任务且已完成 → 绿点；有任务未完成 → 空心；没有任务 → 灰点 */
-function recentTemplateDays(data, templateId, days = 7) {
-  return lastNDays(days).map((key) => {
-    const hits = tasksOf(data).filter(t => t.templateId === templateId && t.templateDate === key);
-    const label = WEEK_CN[new Date(key + 'T00:00:00').getDay()];
-    return { key, label, has: hits.length > 0, done: hits.some(t => t.done) };
-  });
+/** 本周进度：goal 个圈，做满 goal 天之后多出来的算超额（金色勾） */
+function weekProgress(data, t) {
+  const goal = weekGoalOf(t);
+  const done = weekDoneDays(data, t.id);
+  return { goal, done, filled: Math.min(done, goal), extra: Math.max(0, done - goal) };
 }
 
 export default {
@@ -243,12 +232,8 @@ export default {
               el('input', { class: 'input template-title', placeholder: '例如：读 30 页资料', maxlength: '80', 'data-ref': 'tplTitle' }),
               el('select', { class: 'select template-tag', 'data-ref': 'tplTag' }),
               el('input', { class: 'input template-est', type: 'number', min: '0', max: '99', step: '1', placeholder: '番茄数', 'data-ref': 'tplEst' }),
-              el('select', { class: 'select template-repeat', 'data-ref': 'tplRepeat' }, [
-                el('option', { value: 'daily', text: '每天' }),
-                el('option', { value: 'weekly', text: '每周' }),
-              ]),
-              el('select', { class: 'select template-weekday', 'data-ref': 'tplWeekday' },
-                WEEK_CN.map((w, i) => el('option', { value: String(i), text: '周' + w }))
+              el('select', { class: 'select template-goal', 'data-ref': 'tplGoal' },
+                [7, 6, 5, 4, 3, 2, 1].map(n => el('option', { value: String(n), text: n >= 7 ? '每天' : '每周 ' + n + ' 天' }))
               ),
               el('button', { class: 'btn btn-primary btn-sm template-save', 'data-ref': 'tplSave', text: '保存' }),
               el('button', { class: 'btn btn-ghost btn-sm template-cancel', 'data-ref': 'tplCancel', text: '取消' }),
@@ -349,8 +334,7 @@ export default {
       tplTitle: root.querySelector('[data-ref="tplTitle"]'),
       tplTag: root.querySelector('[data-ref="tplTag"]'),
       tplEst: root.querySelector('[data-ref="tplEst"]'),
-      tplRepeat: root.querySelector('[data-ref="tplRepeat"]'),
-      tplWeekday: root.querySelector('[data-ref="tplWeekday"]'),
+      tplGoal: root.querySelector('[data-ref="tplGoal"]'),
       tplSave: root.querySelector('[data-ref="tplSave"]'),
       tplCancel: root.querySelector('[data-ref="tplCancel"]'),
       tplAdd: root.querySelector('[data-ref="tplAdd"]'),
@@ -642,35 +626,43 @@ export default {
       for (const t of list) {
         const occ = todayOccurrence(data, t.id);
         const skipped = isTemplateSkipped(t);
-        const dueToday = isTemplateDueToday(t);
-        const canCreate = !occ && dueToday && !skipped;
-        const periodWord = t.repeat === 'weekly' ? '本周' : '今天';
+        const prog = weekProgress(data, t);
+        const met = prog.done >= prog.goal;
+        const dueToday = isTemplateDueToday(t, data);
+        // 达标之后今天仍可以补一条，做出来就记成超额（金色勾）
+        const canCreate = !occ && !skipped;
         let todayText;
         if (!t.enabled) todayText = '已暂停';
-        else if (skipped) todayText = periodWord + '已跳过';
-        else if (occ) todayText = periodWord + (occ.done ? '已完成' : '待完成');
-        else if (canCreate) todayText = periodWord + '待生成';
-        else todayText = periodWord + '无任务';
-        const meta = el('p', { class: 'template-meta', text: templateRuleText(t) + (t.estPomodoros ? ' · 预计 ' + t.estPomodoros + ' 个番茄' : '') + ' · ' + todayText + ' · 下次 ' + nextTemplateText(t, occ) });
+        else if (skipped) todayText = '今天已跳过';
+        else if (occ) todayText = '今天' + (occ.done ? '已完成' : '待完成');
+        else if (met) todayText = '本周已达标';
+        else todayText = canCreate ? '今天待生成' : '今天无任务';
+        const meta = el('p', { class: 'template-meta', text: templateRuleText(t) + (t.estPomodoros ? ' · 预计 ' + t.estPomodoros + ' 个番茄' : '') + ' · ' + todayText + ' · 下次 ' + nextTemplateText(t, occ, data) });
+        // 圈数 = 每周目标天数：做满的那几天打绿勾，超出目标的部分追加金色勾
+        const dots = [];
+        for (let i = 0; i < prog.goal; i += 1) {
+          dots.push(el('span', {
+            class: 'template-dot' + (i < prog.filled ? ' is-done' : ''),
+            title: i < prog.filled ? '本周第 ' + (i + 1) + ' 天已完成' : '本周还差 ' + (prog.goal - prog.filled) + ' 天',
+          }));
+        }
+        for (let i = 0; i < prog.extra; i += 1) {
+          dots.push(el('span', { class: 'template-dot is-extra', title: '超额完成，第 ' + (prog.goal + i + 1) + ' 次' }));
+        }
         const mainChildren = [
           el('p', { class: 'template-name', text: t.title }),
           meta,
+          el('div', { class: 'template-recent' }, [
+            el('span', { class: 'template-recent-label', text: '本周' }),
+            ...dots,
+            el('span', { class: 'template-week-count' + (met ? ' is-met' : ''), text: prog.done + '/' + prog.goal }),
+          ]),
         ];
-        if (t.repeat !== 'weekly') {
-          const recent = recentTemplateDays(data, t.id);
-          mainChildren.push(el('div', { class: 'template-recent' }, [
-            el('span', { class: 'template-recent-label', text: '近 7 天' }),
-            ...recent.map(d => el('span', {
-              class: 'template-dot' + (d.done ? ' is-done' : (d.has ? ' is-open' : '')),
-              title: d.key + ' 周' + d.label + ' · ' + (d.done ? '已完成' : (d.has ? '有任务未完成' : '无任务')),
-            })),
-          ]));
-        }
         const row = el('div', { class: 'template-row' + (t.enabled ? '' : ' is-off'), dataset: { id: t.id } }, [
           el('button', {
             class: 'check template-check' + (occ && occ.done ? ' is-on' : ''),
-            title: occ ? (occ.done ? '撤销' + periodWord + '的完成' : '勾选' + periodWord + '这一次')
-              : (canCreate ? '补上' + periodWord + '这一次' : periodWord + '没有可勾选的任务'),
+            title: occ ? (occ.done ? '撤销今天这一次的完成' : '勾选今天这一次')
+              : (canCreate ? (met ? '补上今天这一次（本周已达标，做了算超额）' : '补上今天这一次') : '今天没有可勾选的任务'),
             html: occ && occ.done ? icon('check') : '',
             disabled: !occ && !canCreate,
             onclick: () => toggleTemplateToday(t, occ),
@@ -685,8 +677,8 @@ export default {
           }),
           el('button', {
             class: 'btn btn-ghost btn-xs template-skip' + (skipped ? ' is-on' : ''),
-            title: skipped ? '恢复' + periodWord + '的生成' : '这次不生成，下个周期自动恢复',
-            text: skipped ? '恢复' + periodWord : '跳过' + periodWord,
+            title: skipped ? '恢复今天的生成' : '今天不生成，明天自动恢复',
+            text: skipped ? '恢复今天' : '跳过今天',
             hidden: !t.enabled || (occ && occ.done) || (!dueToday && !skipped),
             onclick: () => toggleTemplateSkip(t, occ),
           }),
@@ -753,7 +745,6 @@ export default {
         if (!task) {
           // 今天这一条没生成（被删过 / 上次生成中断）：点一下空框就补回来
           if (isTemplateSkipped(tplRow)) { skipped = true; return; }
-          if (!isTemplateDueToday(tplRow)) { skipped = true; return; }
           task = makeTask({
             title: tplRow.title,
             tag: tplRow.tag,
@@ -763,7 +754,7 @@ export default {
             planDate: today,
           });
           tasks.unshift(task);
-          tplRow.lastSpawnKey = tplRow.repeat === 'weekly' ? isoWeekKey() : today;
+          tplRow.lastSpawnKey = today;
           created = true;
           return;
         }
@@ -779,14 +770,18 @@ export default {
         toast('已补上「' + nowTitle + '」今天这一次，勾一下就算完成');
         return;
       }
-      toast(nowDone
-        ? '「' + nowTitle + '」' + (tpl.repeat === 'weekly' ? '本周' : '今天') + '已完成' + (tpl.repeat === 'weekly' ? '' : '，明天会自动再来')
-        : '已撤销完成，可以继续专注');
+      if (nowDone) {
+        const prog = weekProgress(ctx.data, tpl);
+        if (prog.done > prog.goal) toast('「' + nowTitle + '」今天已完成，本周超额，金色勾！');
+        else if (prog.done === prog.goal) toast('「' + nowTitle + '」今天已完成，本周目标达成');
+        else toast('「' + nowTitle + '」今天已完成，本周还有 ' + (prog.goal - prog.done) + ' 天');
+        return;
+      }
+      toast('已撤销完成，可以继续专注');
     }
 
-    /** 跳过 / 恢复当前周期：跳过后不生成任务，下一周期自动恢复 */
+    /** 跳过 / 恢复今天：跳过后今天不生成任务，明天自动恢复 */
     function toggleTemplateSkip(tpl, occ) {
-      const periodWord = tpl.repeat === 'weekly' ? '本周' : '今天';
       const wasSkipped = isTemplateSkipped(tpl);
       let removed = false;
       let key = '';
@@ -816,10 +811,10 @@ export default {
 
       if (wasSkipped) {
         const spawned = spawnDueTemplates(ctx.store);
-        toast('已恢复' + periodWord + '的生成' + (spawned ? '，任务已补回' : ''));
+        toast('已恢复今天的生成' + (spawned ? '，任务已补回' : ''));
         return;
       }
-      toast('已跳过' + periodWord + (removed ? '，这一条任务已移除' : '') + '；下个周期自动恢复');
+      toast('已跳过今天' + (removed ? '，这一条任务已移除' : '') + '；明天自动恢复');
     }
 
     function openTemplateForm(tpl = null) {
@@ -829,11 +824,9 @@ export default {
       renderTagSelect(ctx.data);
       refs.tplTitle.value = tpl ? tpl.title : '';
       refs.tplEst.value = tpl && tpl.estPomodoros ? String(tpl.estPomodoros) : '';
-      refs.tplRepeat.value = tpl && tpl.repeat === 'weekly' ? 'weekly' : 'daily';
-      refs.tplWeekday.value = String(tpl ? tpl.weekday : (new Date().getDay() === 0 ? 1 : new Date().getDay()));
+      refs.tplGoal.value = String(tpl ? weekGoalOf(tpl) : 7);
       if (tpl && tagsOf(ctx.data).includes(tpl.tag)) refs.tplTag.value = tpl.tag;
       refs.tplSave.textContent = tpl ? '保存修改' : '保存';
-      syncWeekday();
       refs.tplTitle.focus();
     }
 
@@ -844,20 +837,18 @@ export default {
       refs.tplSave.textContent = '保存';
     }
 
-    function syncWeekday() {
-      refs.tplWeekday.hidden = refs.tplRepeat.value !== 'weekly';
-    }
-
     function submitTemplate() {
       const title = refs.tplTitle.value.trim();
       if (!title) { refs.tplTitle.focus(); toast('先写一句要重复做的事'); return; }
-      const repeat = refs.tplRepeat.value === 'weekly' ? 'weekly' : 'daily';
+      const weekGoal = Math.min(7, Math.max(1, Number(refs.tplGoal.value) || 7));
       const fields = {
         title,
         tag: refs.tplTag.value,
         estPomodoros: Number(refs.tplEst.value) || 0,
-        repeat,
-        weekday: repeat === 'weekly' ? (Number(refs.tplWeekday.value) || 0) : 0,
+        weekGoal,
+        // repeat / weekday 只作为旧版本兼容字段写回，生成判断一律看 weekGoal
+        repeat: weekGoal >= 7 ? 'daily' : 'weekly',
+        weekday: 0,
       };
 
       if (editingTemplateId) {
@@ -889,12 +880,11 @@ export default {
       });
       const spawned = spawnDueTemplates(ctx.store);
       closeTemplateForm();
-      toast(spawned ? '已添加，任务已放进今天的清单' : '已添加，到了设定那天会自动出现');
+      toast(spawned ? '已添加，任务已放进今天的清单' : '已添加，本周还有 ' + weekGoal + ' 天要做');
     }
 
     refs.tplAdd.addEventListener('click', () => openTemplateForm(null));
     refs.tplCancel.addEventListener('click', closeTemplateForm);
-    refs.tplRepeat.addEventListener('change', syncWeekday);
     refs.tplSave.addEventListener('click', submitTemplate);
     refs.tplClean.addEventListener('click', async () => {
       const n = pruneCandidateCount(ctx.data);
