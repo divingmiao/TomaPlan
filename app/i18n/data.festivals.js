@@ -60,6 +60,9 @@ export const FESTIVAL_EN = {
   '节日快乐': 'Happy holiday',
   '节气到了': 'A solar term',
   '新的一年': 'A new year',
+  '清明 · 节气': 'Pure Brightness · solar term',
+  '清明到了，风和雨都轻了下来。今天可以出门看看春天，也给心里留一点安静的时间；早晚还凉，记得带件外套。':
+    'Pure Brightness is here — the wind and rain have softened. Step outside to see the spring, and keep a quiet moment for yourself; mornings are still chilly, so take a jacket.',
   '今天记得好好吃一顿，也给自己留一点休息的时间。': 'Eat well today, and save a little time to rest.',
   '今天适合轻松一点，玩得开心，也别忘了早点休息。': 'Keep it light today — enjoy yourself, and still get to bed on time.',
   '认真生活的你值得被感谢，今天也给自己留一点空闲。': 'You have been working hard; keep a little time for yourself today.',

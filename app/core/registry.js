@@ -1,7 +1,7 @@
 // 模块宿主：插件的注册、开关、挂载、卸载全在这里。
 // 加一个功能 = 新建 modules/<id>/index.js + 在 boot.js 的清单里加一行。
 // 每个模块拿到的 ctx 会在卸载时自动回收定时器与事件监听，杜绝"越用越卡"。
-import { $, el, clear, toast, confirmDialog, promptDialog } from './dom.js';
+import { $, el, clear, toast, confirmDialog, promptDialog, noticeDialog } from './dom.js';
 import { icon } from './icons.js';
 import { navBadgeState } from './selectors.js';
 
@@ -85,6 +85,7 @@ export function createRegistry(deps) {
       toast,
       confirm: confirmDialog,
       prompt: promptDialog,
+      notice: noticeDialog,
       icon,
 
       save: (reason, mutator) => store.commit(reason, mutator),

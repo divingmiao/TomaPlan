@@ -240,6 +240,10 @@ const RULES = [
   [/^已跳过今天；明天自动恢复$/, () => 'Skipped today; it returns tomorrow.'],
   [/^已恢复今天的生成，任务已补回$/, () => 'Today’s task is back.'],
   [/^已恢复今天的生成$/, () => 'Today’s task is back.'],
+  // 老模板迁移提示里带模板名的那句（名字是用户数据，原样保留）
+  [/^这些模板原来固定在某一天，现在会在一周里任意一天出现：(.+?)(?:\s*等\s*(\d+)\s*个)?。$/,
+    (m) => 'These used to run on one fixed weekday and can now appear on any day of the week: ' + m[1]
+      + (m[2] ? ' (' + m[2] + ' in total)' : '') + '.'],
   [/^目标\s*(\d+)\s*个番茄，已完成\s*(\d+)\s*个$/, (m) => 'Goal ' + m[1] + ' pomodoros, ' + m[2] + ' done'],
   // 设置页：分组编辑器与标签的带名字提示（名字本身是用户数据，译不出就整句留中文）
   [/^重命名分组「(.+?)」$/, (m) => { const n = lookup(m[1]); return n ? 'Rename group “' + n + '”' : null; }],

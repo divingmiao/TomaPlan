@@ -134,6 +134,40 @@ function weekProgress(data, t) {
   return { goal, done, filled: Math.min(done, goal), extra: Math.max(0, done - goal) };
 }
 
+/**
+ * 一次性迁移提示：早版本的重复任务可以固定「星期几」，现在改成按周算天数，
+ * 星期几不再生效。只在第一次进任务页时提醒一次，关掉后清掉 legacyWeekday 标记。
+ */
+function maybeNoticeLegacyWeekday(ctx) {
+  let data = {};
+  try { data = ctx.data || {}; } catch (e) { return; }
+  const ui = (data.settings && data.settings.ui) || {};
+  if (ui.tplWeekdayNotice) return;
+  const templates = Array.isArray(data.taskTemplates) ? data.taskTemplates : [];
+  const list = templates.filter((t) => Number(t.legacyWeekday) >= 0);
+  const done = () => {
+    try {
+      ctx.save('template:legacy-notice', (d) => {
+        if (!d.settings.ui) d.settings.ui = {};
+        d.settings.ui.tplWeekdayNotice = true;
+        (d.taskTemplates || []).forEach((t) => { delete t.legacyWeekday; });
+      });
+    } catch (e) { /* 标记失败下次还会提示，不影响其它功能 */ }
+  };
+  // 没有旧数据也记一次，省得每次进页面都查
+  if (!list.length) { done(); return; }
+  const names = list.slice(0, 3).map((t) => t.title).join('、');
+  const body = ['现在不再按星期几生成，改成按周算天数：一周里哪天做都算，做满目标就停。'];
+  body.push('这些模板原来固定在某一天，现在会在一周里任意一天出现：' + names + (list.length > 3 ? ' 等 ' + list.length + ' 个' : '') + '。');
+  body.push('想固定在某一天，可以把它改成普通任务，到那天再添加。');
+  ctx.notice({
+    title: '重复任务的规则更新了',
+    body,
+    okText: '知道啦',
+    onClose: done,
+  });
+}
+
 export default {
   id: 'tasks',
   title: '任务',
@@ -1453,6 +1487,8 @@ export default {
 
     ctx.on('data', render);
     render();
+    // 老版本「每周 + 指定星期几」的模板改成按周算天数后，给一次迁移提示（只提一次）
+    setTimeout(() => { if (root.isConnected) maybeNoticeLegacyWeekday(ctx); }, 1200);
     // 切回任务页：隐藏期间数据没变就直接复用原样（秒回），变过才重绘一次
     reshowTasks = () => {
       if (!root.isConnected) return;

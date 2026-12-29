@@ -53,6 +53,15 @@ export function festivalGreeting(key = dateKey()) {
     const tone = FESTIVAL_TONE[name] || 'warm';
     return { key: 'festival', title: name, kicker: '节日快乐', body: TONE_TEXT[tone] };
   }
+  // 清明是节气也是节日：不按「节气到了」的通用提醒走，单独一条把两种味道都带上
+  if (info.solarTerm === '清明') {
+    return {
+      key: 'memorial',
+      title: '清明',
+      kicker: '清明 · 节气',
+      body: '清明到了，风和雨都轻了下来。今天可以出门看看春天，也给心里留一点安静的时间；早晚还凉，记得带件外套。',
+    };
+  }
   if (info.solarTerm) {
     return {
       key: 'term',

@@ -195,6 +195,52 @@ export function confirmDialog({ title = '确认操作', body = '', okText = '确
   });
 }
 
+/** 单按钮提示框：只有一个「知道啦」，用于一次性的规则变更通知。返回 Promise<boolean> */
+export function noticeDialog({ title = '提示', body = '', okText = '知道啦', onClose = null } = {}) {
+  const host = document.getElementById('dialog-host');
+  if (!host) {
+    window.alert((Array.isArray(body) ? body.join('\n\n') : body) || title);
+    if (typeof onClose === 'function') { try { onClose(); } catch (e) { /* 忽略 */ } }
+    return Promise.resolve(true);
+  }
+  return enqueueDialog(async () => {
+    if (!(await waitDialogHostIdle(host))) return false;
+    return new Promise((resolve) => {
+      const close = (value) => {
+        host.hidden = true;
+        host.innerHTML = '';
+        document.removeEventListener('keydown', onKey);
+        host.removeEventListener('mousedown', onHostMouse);
+        resolve(value);
+        if (value && typeof onClose === 'function') {
+          setTimeout(() => { try { onClose(); } catch (e) { /* 忽略 */ } }, 0);
+        }
+      };
+      const onKey = (e) => {
+        if (trapTab(e, host)) return;
+        if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); close(true); }
+      };
+      const onHostMouse = (e) => { if (e.target === host) close(true); };
+
+      host.innerHTML = '';
+      const okBtn = el('button', { class: 'btn btn-primary', text: okText });
+      okBtn.addEventListener('click', () => close(true));
+      // 不能用 { once:true }：第一次在弹窗内部按下鼠标就会把遮罩关闭能力消耗掉
+      host.addEventListener('mousedown', onHostMouse);
+
+      const dlg = el('div', { class: 'dialog' }, [
+        el('h3', { text: title }),
+        ...(Array.isArray(body) ? body.filter(Boolean).map((t) => el('p', { text: t })) : [el('p', { text: body })]),
+        el('div', { class: 'dialog-actions' }, [okBtn]),
+      ]);
+      host.append(dlg);
+      host.hidden = false;
+      document.addEventListener('keydown', onKey);
+      setTimeout(() => okBtn.focus(), 30);
+    });
+  });
+}
+
 /** 输入弹窗：默认单行；multiline=true 时换成多行文本（Ctrl + Enter 保存，Enter 换行） */
 export function promptDialog({ title = '请输入', value = '', placeholder = '', okText = '确定', multiline = false, markdown = false, maxlength = 2000, deleteText = '', onDelete = null } = {}) {
   const host = document.getElementById('dialog-host');

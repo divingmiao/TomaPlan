@@ -436,16 +436,23 @@ function normalizeTemplate(raw) {
   if (!title) return null;
   const repeat = raw.repeat === 'weekly' ? 'weekly' : 'daily';
   const goalRaw = Number(raw.weekGoal);
-  const weekGoal = Number.isFinite(goalRaw) && goalRaw >= 1
+  const hasGoal = Number.isFinite(goalRaw) && goalRaw >= 1;
+  const weekGoal = hasGoal
     ? Math.min(7, Math.max(1, Math.round(goalRaw)))
     : (repeat === 'weekly' ? 1 : 7);
-  return {
+  const weekday = Math.round(num(raw.weekday, 1, 0, 6));
+  // 旧版本「每周 + 指定星期几」的模板（那时还没有 weekGoal 这一栏）已经改成按周算天数，
+  // 星期几不再生效；把原值留成 legacyWeekday，供任务页做一次性迁移提示，提示过后清掉。
+  const legacyWeekday = hasGoal
+    ? Math.round(num(raw.legacyWeekday, -1, -1, 6))
+    : (repeat === 'weekly' ? weekday : -1);
+  const out = {
     id: str(raw.id, 40) || uid('r'),
     title,
     tag: str(raw.tag, 12) || '其他',
     estPomodoros: num(raw.estPomodoros, 0, 0, 99),
     repeat,
-    weekday: Math.round(num(raw.weekday, 1, 0, 6)),
+    weekday,
     weekGoal,
     enabled: bool(raw.enabled, true),
     createdAt: num(raw.createdAt, Date.now(), 0, 4e12),
@@ -453,6 +460,8 @@ function normalizeTemplate(raw) {
     // 跳过当前周期：daily 存日期，weekly 存 ISO 周键；到下一周期自动失效
     skipKey: str(raw.skipKey, 24),
   };
+  if (legacyWeekday >= 0) out.legacyWeekday = legacyWeekday;
+  return out;
 }
 
 /** 暂停区间：绝对毫秒时间戳。计时器状态里允许 end=0 表示正在暂停。 */

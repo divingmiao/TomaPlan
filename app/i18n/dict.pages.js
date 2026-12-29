@@ -104,6 +104,12 @@ export const PAGE_DICT = {
     '(main project) stays pinned so you can always pick it up.',
   '完成就打勾，阶段回顾会自动把这一段时间的完成项写进去。':
     'Tick things off and the review will pick up what you finished in this stretch.',
+  // ---------- 老模板的一次性迁移提示 ----------
+  '重复任务的规则更新了': 'Repeating tasks work differently now',
+  '现在不再按星期几生成，改成按周算天数：一周里哪天做都算，做满目标就停。':
+    'Tasks are no longer created on one fixed weekday. They count by week instead: any day counts, and creating stops once the weekly goal is met.',
+  '想固定在某一天，可以把它改成普通任务，到那天再添加。':
+    'If you need one on a fixed weekday, make it a normal task and add it that day.',
 
   // ---------- 统计页补充 ----------
   '全部标签': 'All tags',
