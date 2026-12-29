@@ -798,6 +798,62 @@ html.is-focus-mode body {
   .fm-art-sway { animation: none; }
 }
 
+/* 深色主题：专用夜间素材，配色整体换成冷白字 + 深蓝遮罩，
+   不然白天的深绿字压在夜景上看不清。亮色主题不受影响。 */
+html[data-theme="dark"] .focus-mode {
+  --fm-ink: #eaf2ff;
+  --fm-ink-soft: rgba(224, 236, 255, 0.80);
+  --fm-accent: #a9c8ee;
+  --fm-dot: #9fc6e6;
+  --fm-veil-top: rgba(4, 10, 26, 0.40);
+  --fm-veil-bottom: rgba(2, 6, 18, 0.52);
+  --fm-veil-mid: rgba(3, 8, 20, 0.10);
+  --fm-clock-glow: rgba(178, 208, 255, 0.34);
+  --fm-glow-tone: 190, 214, 255;
+  --fm-mote: 202, 222, 255;
+  --fm-patch: 168, 200, 255;
+  --fm-ground: 8, 18, 30;
+  --fm-scene-base: #0d1730;
+}
+/* 夜间光池：收成一圈淡淡的月光，别把夜景照成雾天；也不做明暗呼吸 */
+html[data-theme="dark"] .focus-mode .fm-glow {
+  opacity: 0.82;
+  animation: none;
+  background: radial-gradient(ellipse at 50% 52%,
+    rgba(var(--fm-glow-tone), 0.30) 0%,
+    rgba(var(--fm-glow-tone), 0.12) 40%,
+    rgba(var(--fm-glow-tone), 0) 76%);
+}
+/* 夜间立绘：压一点亮度和饱和，免得像一盏贴上去的灯 */
+html[data-theme="dark"] .focus-mode .fm-art {
+  filter: brightness(0.9) saturate(0.95);
+}
+/* 夜间：右上三个圆钮和背景面板也走深色玻璃，别让白圆片浮在夜景上 */
+html[data-theme="dark"] .focus-mode .fm-exit,
+html[data-theme="dark"] .focus-mode .fm-full,
+html[data-theme="dark"] .focus-mode .fm-bg {
+  border-color: rgba(150, 180, 220, 0.18);
+  background: rgba(16, 26, 46, 0.72);
+  color: #dfeaff;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+}
+html[data-theme="dark"] .focus-mode .fm-exit:hover,
+html[data-theme="dark"] .focus-mode .fm-full:hover,
+html[data-theme="dark"] .focus-mode .fm-bg:hover { background: rgba(28, 42, 68, 0.90); }
+html[data-theme="dark"] .focus-mode .fm-full.is-on,
+html[data-theme="dark"] .focus-mode .fm-bg.is-on { background: rgba(34, 50, 80, 0.94); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.38); }
+html[data-theme="dark"] .focus-mode .fm-scene-picker {
+  border-color: rgba(150, 180, 220, 0.16);
+  background: rgba(12, 20, 36, 0.84);
+  box-shadow: 0 20px 46px rgba(0, 0, 0, 0.44);
+}
+html[data-theme="dark"] .focus-mode .fm-scene-name { color: rgba(226, 237, 255, 0.76); }
+html[data-theme="dark"] .focus-mode .fm-scene-opt.is-on .fm-scene-name { color: #eaf2ff; }
+html[data-theme="dark"] .focus-mode .fm-scene-opt.is-on .fm-scene-thumb {
+  box-shadow: 0 0 0 2px #a9c8ee, 0 8px 18px rgba(0, 0, 0, 0.36);
+}
+
+
 
 
 

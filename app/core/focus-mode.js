@@ -11,12 +11,43 @@ import { growLive, inFlightBonus } from './grow-progress.js';
 // 季节只决定“没手动选过时默认用哪张”，用户选过就以选择为准。
 // land 是立绘脚下那块「土地」贴图，和背景成对出现：背景不再画中间的空地，
 // 由这一层给植物垫出落脚点。
+// 每套背景备一份夜间版（背景 + 土地托盘成对）：只在深色主题下启用，
+// 亮色主题一律回到原来那套，这是唯一的切换条件。
 const SCENES = {
-  meadow: { name: '草地晨光', src: 'assets/focus/scene_meadow.webp', land: 'assets/focus/land_meadow.webp' },
-  pond: { name: '草塘暖阳', src: 'assets/focus/scene_pond.webp', land: 'assets/focus/land_pond.webp' },
-  underwater: { name: '海底静水', src: 'assets/focus/scene_underwater.webp', land: 'assets/focus/land_underwater.webp' },
-  snow: { name: '雪原初雪', src: 'assets/focus/scene_snow.webp', land: 'assets/focus/land_snow.webp' },
+  meadow: {
+    name: '草地晨光',
+    src: 'assets/focus/scene_meadow.webp', land: 'assets/focus/land_meadow.webp',
+    nightSrc: 'assets/focus/scene_meadow_night.webp', nightLand: 'assets/focus/land_meadow_night.webp',
+  },
+  pond: {
+    name: '草塘暖阳',
+    src: 'assets/focus/scene_pond.webp', land: 'assets/focus/land_pond.webp',
+    nightSrc: 'assets/focus/scene_pond_night.webp', nightLand: 'assets/focus/land_pond_night.webp',
+  },
+  underwater: {
+    name: '海底静水',
+    src: 'assets/focus/scene_underwater.webp', land: 'assets/focus/land_underwater.webp',
+    nightSrc: 'assets/focus/scene_underwater_night.webp', nightLand: 'assets/focus/land_underwater_night.webp',
+  },
+  snow: {
+    name: '雪原初雪',
+    src: 'assets/focus/scene_snow.webp', land: 'assets/focus/land_snow.webp',
+    nightSrc: 'assets/focus/scene_snow_night.webp', nightLand: 'assets/focus/land_snow_night.webp',
+  },
 };
+
+/** 深色主题才用夜间素材 */
+function themeIsDark() {
+  return document.documentElement.dataset.theme === 'dark';
+}
+
+function srcOf(item) {
+  return themeIsDark() ? (item.nightSrc || item.src) : item.src;
+}
+
+function landOf(item) {
+  return themeIsDark() ? (item.nightLand || item.land) : item.land;
+}
 const SCENE_ORDER = ['meadow', 'pond', 'underwater', 'snow'];
 const SEASON_SCENE = {
   spring: 'meadow',
@@ -73,6 +104,7 @@ export function createFocusMode({ store, timer, bus, toast, confirm, registry, o
   // 背景：两层 img 交叉淡入，sceneFront 指向当前可见的那一层
   let sceneFront = null;
   let sceneKey = '';
+  let themeObserver = null;
 
   const refs = {};
 
@@ -113,8 +145,20 @@ export function createFocusMode({ store, timer, bus, toast, confirm, registry, o
     });
   }
 
+  /** 缩略图跟着主题走：深色主题下预览夜间版，免得选了才看到差别 */
+  function syncPickerThumbs() {
+    if (!refs.picker) return;
+    refs.picker.querySelectorAll('.fm-scene-opt').forEach((btn) => {
+      const item = SCENES[btn.dataset.scene];
+      const thumb = btn.querySelector('.fm-scene-thumb');
+      if (!item || !thumb) return;
+      thumb.style.backgroundImage = "url('" + srcOf(item) + "')";
+    });
+  }
+
   function setPicker(show) {
     if (!refs.picker || !refs.bg) return;
+    if (show) syncPickerThumbs();
     refs.picker.hidden = !show;
     refs.bg.classList.toggle('is-on', show);
     refs.bg.setAttribute('aria-expanded', show ? 'true' : 'false');
@@ -126,22 +170,25 @@ export function createFocusMode({ store, timer, bus, toast, confirm, registry, o
     if (!root || !refs.sceneA || !item) return;
     sceneKey = key;
     markPicker(key);
+    // 素材按当前主题解析：深色用夜间版，亮色用白天版
+    const src = srcOf(item);
+    const land = landOf(item);
 
     if (!sceneFront) {
       sceneFront = refs.sceneA;
-      sceneFront.dataset.src = item.src;
-      sceneFront.src = item.src;
+      sceneFront.dataset.src = src;
+      sceneFront.src = src;
       sceneFront.style.zIndex = '2';
       sceneFront.classList.add('is-on');
       refs.sceneB.classList.remove('is-on');
       root.dataset.scene = key;
-      if (refs.land && item.land) refs.land.src = item.land;
+      if (refs.land && land) refs.land.src = land;
       return;
     }
 
     const back = sceneFront === refs.sceneA ? refs.sceneB : refs.sceneA;
     if (back === sceneFront) return;
-    if (back.dataset.src === item.src && back.classList.contains('is-on')) return;
+    if (back.dataset.src === src && back.classList.contains('is-on')) return;
 
     back.style.zIndex = '1';
     sceneFront.style.zIndex = '2';
@@ -155,7 +202,7 @@ export function createFocusMode({ store, timer, bus, toast, confirm, registry, o
       const old = sceneFront;
       sceneFront = back;
       // 土地层和背景同步换，别让植物脚下短暂空一块
-      if (refs.land && item.land) refs.land.src = item.land;
+      if (refs.land && land) refs.land.src = land;
       // 配色（文字、遮罩、光斑）等淡入走到一半再换：前半段旧文字压在旧画上、
       // 后半段新文字压在新画上，任何时刻都不会出现「白字压亮地」的瞬间。
       setTimeout(() => {
@@ -174,13 +221,13 @@ export function createFocusMode({ store, timer, bus, toast, confirm, registry, o
       }, SCENE_FADE_MS);
     };
 
-    if (back.dataset.src === item.src && back.complete && back.naturalWidth) {
+    if (back.dataset.src === src && back.complete && back.naturalWidth) {
       commit();
       return;
     }
 
-    back.dataset.src = item.src;
-    back.src = item.src;
+    back.dataset.src = src;
+    back.src = src;
     if (back.complete && back.naturalWidth) commit();
     else {
       back.addEventListener('load', commit, { once: true });
@@ -248,7 +295,7 @@ export function createFocusMode({ store, timer, bus, toast, confirm, registry, o
         title: item.name,
         'aria-pressed': 'false',
       }, [
-        el('i', { class: 'fm-scene-thumb', style: "background-image:url('" + item.src + "')" }),
+        el('i', { class: 'fm-scene-thumb', style: "background-image:url('" + srcOf(item) + "')" }),
         el('span', { class: 'fm-scene-name', text: item.name }),
       ]);
       opt.addEventListener('click', (e) => pickScene(key, e.detail === 0));
@@ -329,6 +376,20 @@ export function createFocusMode({ store, timer, bus, toast, confirm, registry, o
     exit.addEventListener('click', () => close());
     full.addEventListener('click', () => toggleFullscreen());
     document.addEventListener('fullscreenchange', syncFullButton);
+
+    // 主题在专注模式开着时变化（比如跟随系统的深色自动切换）：背景与托盘立即跟着换
+    if (!themeObserver && typeof MutationObserver === 'function') {
+      themeObserver = new MutationObserver(() => {
+        // 面板正开着时缩略图也要换，否则预览还是旧主题那套
+        if (refs.picker && !refs.picker.hidden) syncPickerThumbs();
+        if (!open || !sceneKey) return;
+        paintScene(sceneKey);
+      });
+      themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-theme'],
+      });
+    }
 
     bg.addEventListener('click', () => setPicker(picker.hidden));
     // 点空白处收面板；用冒泡阶段，避免和按钮自己的 toggle 打架

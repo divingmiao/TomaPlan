@@ -84,7 +84,8 @@
     check('scene-default-meadow', el.dataset.scene === 'meadow', el.dataset.scene);
     const onImg = sceneImgs.filter((i) => i.classList.contains('is-on'));
     check('scene-one-visible', onImg.length === 1, onImg.map((i) => i.getAttribute('src')).join(','));
-    check('scene-src-webp', /assets\/focus\/scene_meadow\.webp$/.test(onImg[0] && onImg[0].getAttribute('src') || ''),
+    // 深色主题下用的是夜间素材（scene_meadow_night.webp），两者都算对
+    check('scene-src-webp', /assets\/focus\/scene_meadow(_night)?\.webp$/.test(onImg[0] && onImg[0].getAttribute('src') || ''),
       onImg[0] && onImg[0].getAttribute('src'));
     check('scene-image-loaded', (onImg[0] && onImg[0].naturalWidth || 0) >= 1920, onImg[0] && onImg[0].naturalWidth);
     check('scene-no-legacy-gradient', !el.querySelector('.fm-sky') && !el.querySelector('.fm-aurora') && !el.querySelector('.fm-blob'),
@@ -115,7 +116,8 @@
     // 交叉淡入期间前后两层会同时带 is-on（旧图还在淡出），要等过渡收尾再断言
     const oneOn = await waitFor(() => el.querySelectorAll('.fm-scene.is-on').length === 1, 2500);
     check('scene-switch-one-on', !!oneOn, String(el.querySelectorAll('.fm-scene.is-on').length));
-    const inkOk = await waitFor(() => /238, 248, 255/.test(getComputedStyle(el.querySelector('.fm-clock')).color));
+    // 深色主题下时钟是冷白（234,242,255），亮色主题是原来的亮白（238,248,255）
+    const inkOk = await waitFor(() => /238, 248, 255|234, 242, 255/.test(getComputedStyle(el.querySelector('.fm-clock')).color));
     check('scene-switch-ink', inkOk, getComputedStyle(el.querySelector('.fm-clock')).color);
     check('scene-switch-persist', localStorage.getItem('yantu.focus.scene') === 'underwater', localStorage.getItem('yantu.focus.scene'));
     check('scene-picker-autoclose', picker.hidden === true, picker.hidden);
