@@ -2,7 +2,49 @@
 
 > 按版本倒序收录每个版本用户可感知的变化。正文按「新增 / 优化 / 修复」分组、中英对照；2.5.34 及更早的版本保留原来的详细写法。项目简介、构建与协议见 [README.md](README.md)。
 
-## 2026-12-27：2.5.57 时间轴每次对到此刻 · 闹钟只响一次 · 切页更快（最新）
+## 2026-12-29：2.5.58 重复任务按周算天数 · 新表单布局 · 清明单独问候（最新）
+
+| 项 | 内容 |
+|---|---|
+| 内容版本 | **2.5.58** |
+| 阶段 | 重复任务改成「每周 N 天」+ 老模板一次性迁移提示 + 重复任务表单重新排版 + 清明节日 / 节气双语气 |
+| 正式稳定包 | `dist\TomaPlan-2.5.58-win32-x64-20261229-164.3.zip`（本地试用版，暂不发布；回滚基准 `...-164.2.zip`（2.5.57）） |
+| QA | 专项 `qa/legacy-notice-check.js` **11/11**、`qa/qingming-i18n-check.js` **6/6**、`qa/week-goal-check.js` **7/7**、`qa/task-dots-check.js` **1/1**、`qa/r74-dialog-concurrency-check.js` **11/11**、`qa/r74-page-lifecycle-check.js` **32/32**、`qa/pages-check.js` **1/1**、`qa/i18n-coverage-check.js` **16/16** |
+| Git | `main`，本轮改动见紧邻的提交 |
+
+**新增**
+
+- 重复任务改成按周算天数：设「每周 N 天」，一圈就是一天，一周里哪天做都算，做满目标就停，多做的换成金色勾
+- 重复任务行右侧显示本周进度（如「2/3」），一眼看出还差几天
+- 升级后第一次进任务页会提示哪些旧模板不再按星期几生成，以及想固定某天该怎么做
+- 清明当天单独一张问候卡，节日和节气一起讲，不再只说「节气到了」
+
+**优化**
+
+- 新建重复任务的表单重新排版：标题独占一行，标签 / 番茄数 / 每周 N 天排第二行，「论…」「番…」不再被截断，保存和取消靠右
+
+**修复**
+
+- 英文界面补齐统计页空态长句与「空气质量中等」这类漏词，切到英文不再残留中文
+
+**Added**
+
+- Repeating tasks now count by week: pick "N days a week", one dot per day, any day counts, and creating stops once the goal is met — extra days turn into a gold tick
+- Each repeating task shows this week's progress (e.g. "2/3") on the right
+- The first visit to the tasks page after upgrading explains which older templates no longer run on a fixed weekday, and what to do if you need one
+- Pure Brightness day gets its own greeting card that speaks as both a festival and a solar term, instead of a plain "a solar term" note
+
+**Improved**
+
+- The new-repeating-task form is re-laid out: title on its own row, tag / pomodoros / days-a-week on the second row, no more clipped dropdowns, with save and cancel aligned right
+
+**Fixed**
+
+- English localisation fills the stats empty-state sentence and levels such as "Air quality Moderate", so the English UI no longer shows Chinese leftovers
+
+---
+
+## 2026-12-27：2.5.57 时间轴每次对到此刻 · 闹钟只响一次 · 切页更快
 
 | 项 | 内容 |
 |---|---|

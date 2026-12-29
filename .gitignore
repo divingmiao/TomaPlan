@@ -1,6 +1,8 @@
 # 依赖与构建产物
 node_modules/
 dist/
+# 打包出来的成品目录（体积 400MB 级，只留在本机）
+TomaPlan-win32-x64-*/
 
 # 本地备份与旧版本
 backup/
