@@ -2,7 +2,47 @@
 
 > 按版本倒序收录每个版本用户可感知的变化。正文按「新增 / 优化 / 修复」分组、中英对照；2.5.34 及更早的版本保留原来的详细写法。项目简介、构建与协议见 [README.md](README.md)。
 
-## 2026-12-29：2.5.58 重复任务按周算天数 · 新表单布局 · 清明单独问候（最新）
+## 2026-12-29：2.5.59 专注模式夜间背景（深色主题）（最新）
+
+| 项 | 内容 |
+|---|---|
+| 内容版本 | **2.5.59** |
+| 阶段 | 四套专注背景各配一张夜间版 + 夜间土地托盘 + 只在深色主题启用 + 深色专注页配色 |
+| 正式稳定包 | `dist\TomaPlan-2.5.59-win32-x64-20261229-164.5.zip`（本地试用版，暂不发布；回滚基准 `...-164.3.zip`（2.5.58）） |
+| QA | 专项 `qa/night-scene-check.js` **27/27**、`qa/night-scene-edge-check.js` **10/10**、`qa/r90-focus-check.js` **74/74**；回归 `r90-focus-empty`、`r141-focus-stage-live`、`r18-land-size`、`theme-check`、`theme-light-check`、`pages-check`、`i18n-coverage`、`week-goal`、`todo-alarm-ui`、`scroll-align` **5/5**、`calendar-timeline` 全通过 |
+| Git | `main`，本轮改动见紧邻的提交 |
+
+**新增**
+
+- 专注模式四套背景（草地晨光、草塘暖阳、海底静水、雪原初雪）各配一张夜间版，深色主题下自动启用，植物脚下的土地托盘一起变暗
+- 背景选择面板的缩略图跟随主题：深色下直接预览夜间版，不用点开才知道差别
+
+**优化**
+
+- 深色专注页的文字、按钮、背景面板改成冷白配深色玻璃，白字压在夜景上看得清
+- 夜间那圈光池收成淡淡的月光并停止明暗呼吸，夜景不再像雾天
+
+**修复**
+
+- 开着专注模式切换主题（含跟随系统自动切）时，背景与托盘不再停在旧主题那一套，面板开着时缩略图也同步刷新
+
+**Added**
+
+- All four focus scenes (Morning Meadow, Sunlit Pond, Still Depths, First Snow) now have a moonlit variant that switches in automatically under the dark theme, together with the ground patch under the plant
+- The background picker's thumbnails follow the theme, so you can preview the night art before choosing
+
+**Improved**
+
+- Dark-theme focus text, buttons and the background panel use cool white on dark glass so they stay readable over the night scene
+- The night light pool is now a faint moonlight and no longer pulses, so the scene no longer looks foggy
+
+**Fixed**
+
+- Switching the theme (including the system auto-switch) while focus mode is open no longer leaves the background and ground patch on the previous theme, and open thumbnails refresh too
+
+---
+
+## 2026-12-29：2.5.58 重复任务按周算天数 · 新表单布局 · 清明单独问候
 
 | 项 | 内容 |
 |---|---|
