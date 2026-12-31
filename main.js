@@ -43,6 +43,17 @@ function readBuildChannel() {
 const BUILD_CHANNEL = readBuildChannel();
 const QA_ENABLED = !(app.isPackaged && BUILD_CHANNEL !== 'qa');
 
+// 发布包自带的包号（2.5.60-164.6 的 164.6）：版本检测拿它跟 Release tag 比，
+// 没有它就会把「自己这一版」判成有新版本。源码开发态没有该字段，按空处理。
+function readBuildNumber() {
+  try {
+    const meta = require('./package.json');
+    return meta && typeof meta.build === 'string' ? meta.build : '';
+  } catch (e) { return ''; }
+}
+const BUILD_NUMBER = readBuildNumber();
+const FULL_VERSION = BUILD_NUMBER ? app.getVersion() + '-' + BUILD_NUMBER : app.getVersion();
+
 // 白噪音的三个站点统一使用这个持久化会话：cookie / localStorage / 登录状态都会留在本地，
 // 与主界面的默认会话分开，避免站点数据和应用自己的数据混在一起。
 const NOISE_PARTITION = 'persist:noise';
@@ -1975,7 +1986,7 @@ function setupIpc() {
   // 版本检测：启动时自动一次、设置页手动一次，都走这里
   ipcMain.handle('app:check-update', (e, force) => checkUpdate({
     force: !!force,
-    currentVersion: app.getVersion(),
+    currentVersion: FULL_VERSION,
   }));
 
   ipcMain.handle('app:info', async () => ({

@@ -128,6 +128,9 @@ $pkg = [ordered]@{
   author = 'TomaPlan'
   license = 'MIT'
   buildChannel = $(if ($Qa) { 'qa' } else { 'release' })
+  # 包号（tag 里 -164.6 那段）：应用版本是 2.5.60 这种三段式，成品自己得知道自己的包号，
+  # 否则版本检测会把「自己这一版」判成有更新。
+  build = ($Stamp -split '-')[-1]
 }
 $pkgJson = $pkg | ConvertTo-Json -Depth 4
 $pkgPath = Join-Path $AppOut 'package.json'

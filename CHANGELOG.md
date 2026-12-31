@@ -25,6 +25,7 @@
 **修复**
 
 - 替换成新包后仍提示「有新版本」的情况不再出现：记录里的版本与当前一致就视为已更新
+- 刚装好这一版却提示「有新版本」的误报修掉了：成品现在自带包号，跟自己的发布记录对得上
 
 **Added**
 
@@ -39,6 +40,7 @@
 **Fixed**
 
 - No more stale “new version available” right after you replace the folder: if the recorded version matches the one you run, it counts as up to date
+- A fresh install of this very build no longer reports “new version available”: the packaged app now knows its own bundle number and matches its own release entry
 
 ## 2026-12-29：2.5.59 专注模式夜间背景（深色主题）
 

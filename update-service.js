@@ -28,13 +28,24 @@ function parseVersion(text) {
     major: Number(m[1]),
     minor: Number(m[2]),
     patch: Number(m[3]),
-    build: m[4] == null ? null : Number(m[4]),
+    build: m[4] == null ? null : String(m[4]),
     raw,
   };
 }
 
 // 返回 1 / 0 / -1。先比 2.5.x，只有前三段完全一样时才比包号；
-// 包号只在一侧有时，带包号的一侧更新（同一个应用版本重新发包）。
+// 包号只在一侧有时：当前版本没带包号说明是本机开发态，直接当同级，避免把「自己这一版」报成新版本。
+function compareBuild(a, b) {
+  const pa = String(a).split('.').map(Number);
+  const pb = String(b).split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const x = pa[i] == null ? 0 : pa[i];
+    const y = pb[i] == null ? 0 : pb[i];
+    if (x !== y) return x > y ? 1 : -1;
+  }
+  return 0;
+}
+
 function compareVersions(a, b) {
   for (const key of ['major', 'minor', 'patch']) {
     if (a[key] !== b[key]) return a[key] > b[key] ? 1 : -1;
@@ -42,10 +53,10 @@ function compareVersions(a, b) {
   const ab = a.build;
   const bb = b.build;
   if (ab == null && bb == null) return 0;
-  if (ab == null) return -1;
-  if (bb == null) return 1;
-  if (ab === bb) return 0;
-  return ab > bb ? 1 : -1;
+  // 两侧包号信息不全（开发态、或某个 Release 没写包号）时一律视为同级：
+  // 宁可少提示一次，也不要把「自己这一版」报成有新版本。
+  if (ab == null || bb == null) return 0;
+  return compareBuild(ab, bb);
 }
 
 function tagOf(release) {
