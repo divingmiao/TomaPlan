@@ -9,7 +9,7 @@
 | 内容版本 | **2.5.60** |
 | 阶段 | GitHub Releases 版本检测 + 设置页手动检查 + 每次启动静默自检 + 发现新版延后提示 + 包号参与比较 |
 | 正式稳定包 | `dist\TomaPlan-2.5.60-win32-x64-20261231-164.6.zip`（约 200 MB，已发布到 Releases；回滚基准 `...-164.5.zip`（2.5.59）） |
-| QA | 专项 `qa/update-check-check.js` **26/26**（真联网取版本、比较口径、四种状态、弹窗只提示一次）；全量冒烟 **19/19**；回归 `button-modal-audit`（修掉过期的周报选择器）、`i18n-coverage` **16/16**、`lang-roundtrip` **13/13**、`alarm-once-align` **6/6**、`calendar-timeline` **21/21**、`r74-dialog-concurrency` **11/11**、`daily-gift`、`r19-guide`、`todo-alarm-ui`、`pages-check` 全通过 |
+| QA | 专项 `qa/update-check-check.js` **26/26**（真联网取版本、比较口径、四种状态、弹窗只提示一次）；版本比较单测 `qa/version-compare-check.js` **13/13**（含发布包自己这一版不误报）；全量冒烟 **19/19**；回归 `button-modal-audit`（修掉过期的周报选择器）、`i18n-coverage` **16/16**、`lang-roundtrip` **13/13**、`alarm-once-align` **6/6**、`calendar-timeline` **21/21**、`r74-dialog-concurrency` **11/11**、`daily-gift`、`r19-guide`、`todo-alarm-ui`、`pages-check` 全通过 |
 | Git | `main`，提交「feat 版本自动检测」+「chore 2.5.60 版本号与日志」 |
 
 **新增**
