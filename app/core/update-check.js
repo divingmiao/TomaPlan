@@ -64,8 +64,10 @@ export function initUpdater({ store = null, currentVersion = '' } = {}) {
   if (!last || !last.at) return;
   state.checkedAt = last.at;
   state.status = 'ok';
-  // 上次记下的「有新版本」如果就是这个版本本身（用户已经替换过包），就不再当作待更新
-  const same = last.version && currentVersion && String(last.version) === String(currentVersion);
+  // 上次记下的「有新版本」如果就是这个应用版本（用户已经替换过包），就不再当作待更新；
+  // 版本串可能带包号（2.5.59-164.5），比较时只看点号三段。
+  const base = (s) => String(s || '').replace(/^v/i, '').split('-')[0];
+  const same = !!last.version && !!currentVersion && base(last.version) === base(currentVersion);
   state.result = {
     ok: true,
     current: currentVersion || '',
@@ -91,6 +93,7 @@ export async function checkUpdate({ force = false } = {}) {
   }
   state.status = 'checking';
   state.error = '';
+  state.reason = '';
   emit();
   let res = null;
   try {

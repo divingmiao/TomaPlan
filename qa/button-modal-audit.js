@@ -59,7 +59,11 @@
     document.querySelector('[data-ref="logCancel"]')?.click();
     await sleep(200);
 
-    root = await go('weekly', 900);
+    // 阶段回顾已经并进统计页（weekly 不再是独立页面），分享按钮在 stats 的回顾区里
+    root = await go('stats', 1200);
+    const reviewHost = root && root.querySelector('[data-ref="reviewHost"]');
+    if (reviewHost) reviewHost.scrollIntoView({ block: 'start' });
+    await sleep(300);
     await hit(root, '[data-act="share"]', '周报-分享卡弹窗');
     document.querySelector('.share-mask, .share-close')?.click();
     await sleep(200);

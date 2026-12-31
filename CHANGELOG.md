@@ -2,7 +2,45 @@
 
 > 按版本倒序收录每个版本用户可感知的变化。正文按「新增 / 优化 / 修复」分组、中英对照；2.5.34 及更早的版本保留原来的详细写法。项目简介、构建与协议见 [README.md](README.md)。
 
-## 2026-12-29：2.5.59 专注模式夜间背景（深色主题）（最新）
+## 2026-12-31：2.5.60 版本检测（设置页手动 + 启动自检）（最新）
+
+| 项 | 内容 |
+|---|---|
+| 内容版本 | **2.5.60** |
+| 阶段 | GitHub Releases 版本检测 + 设置页手动检查 + 每次启动静默自检 + 发现新版延后提示 + 包号参与比较 |
+| 正式稳定包 | `dist\TomaPlan-2.5.60-win32-x64-20261231-164.6.zip`（约 200 MB，已发布到 Releases；回滚基准 `...-164.5.zip`（2.5.59）） |
+| QA | 专项 `qa/update-check-check.js` **26/26**（真联网取版本、比较口径、四种状态、弹窗只提示一次）；全量冒烟 **19/19**；回归 `button-modal-audit`（修掉过期的周报选择器）、`i18n-coverage` **16/16**、`lang-roundtrip` **13/13**、`alarm-once-align` **6/6**、`calendar-timeline` **21/21**、`r74-dialog-concurrency` **11/11**、`daily-gift`、`r19-guide`、`todo-alarm-ui`、`pages-check` 全通过 |
+| Git | `main`，提交「feat 版本自动检测」+「chore 2.5.60 版本号与日志」 |
+
+**新增**
+
+- 设置 → 关于新增「版本检测」：显示是否已是最新、上次检查时间，可手动「检查更新」，有新版本时直接「去下载」
+- 打开软件会自动检查一次，有新版本在每日礼物和节日问候之后提示，点「以后再说」后同一版本不再提醒
+
+**优化**
+
+- 版本比较同时看版本号和包号，同一个应用版本重新打包也能识别为新版本
+- 检查失败时只说人话（网络不通 / 请求太频繁 / 服务器不可用），原始报错留在悬停提示里
+
+**修复**
+
+- 替换成新包后仍提示「有新版本」的情况不再出现：记录里的版本与当前一致就视为已更新
+
+**Added**
+
+- Settings → About now has a version check: it shows whether you are up to date and when it last checked, offers a manual “Check for updates”, and a “Download” shortcut when something newer exists
+- The app checks once on every launch; a newer version is announced after the daily gift and the festival greeting, and “Maybe later” keeps that version quiet
+
+**Improved**
+
+- Version comparison looks at both the version and the bundle number, so a repack of the same version is still recognised as an update
+- Failed checks speak plainly (“No network right now” / “Too many requests” / “The service is temporarily unavailable”), with the raw error kept in the tooltip
+
+**Fixed**
+
+- No more stale “new version available” right after you replace the folder: if the recorded version matches the one you run, it counts as up to date
+
+## 2026-12-29：2.5.59 专注模式夜间背景（深色主题）
 
 | 项 | 内容 |
 |---|---|

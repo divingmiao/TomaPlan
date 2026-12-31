@@ -70,6 +70,7 @@ $AppOut = Join-Path $OutDir 'resources\app'
 New-Item -ItemType Directory -Force -Path $AppOut | Out-Null
 Copy-Item -LiteralPath (Join-Path $Root 'main.js') -Destination $AppOut -Force
 Copy-Item -LiteralPath (Join-Path $Root 'weather-service.js') -Destination $AppOut -Force
+Copy-Item -LiteralPath (Join-Path $Root 'update-service.js') -Destination $AppOut -Force
 Copy-Item -LiteralPath (Join-Path $Root 'preload.js') -Destination $AppOut -Force
 Copy-Item -LiteralPath (Join-Path $Root 'app') -Destination $AppOut -Recurse -Force
 Copy-Item -LiteralPath (Join-Path $Root 'assets') -Destination $AppOut -Recurse -Force
@@ -79,6 +80,27 @@ $qaOut = Join-Path $AppOut 'qa'
 if (Test-Path -LiteralPath $qaOut) { Remove-Item -LiteralPath $qaOut -Recurse -Force }
 $debugOut = Join-Path $OutDir 'debug.log'
 if (Test-Path -LiteralPath $debugOut) { Remove-Item -LiteralPath $debugOut -Force }
+
+# 主进程的本地 require 必须都在包里：新增根目录模块时最容易被复制清单漏掉，
+# 漏了成品会一启动就崩，这里在打包阶段直接拦下来。
+$mainSrc = Get-Content -LiteralPath (Join-Path $AppOut 'main.js') -Raw -Encoding UTF8
+$localRequires = [regex]::Matches($mainSrc, "require\('(\./[^']+)'\)") | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
+$missing = @()
+foreach ($rel in $localRequires) {
+  if ($rel -eq './package.json') { continue }   # package.json 这一步之后才写，跳过
+  $candidates = @(
+    (Join-Path $AppOut $rel),
+    (Join-Path $AppOut ($rel + '.js')),
+    (Join-Path $AppOut ($rel + '.json')),
+    (Join-Path $AppOut (Join-Path $rel 'index.js'))
+  )
+  $found = $false
+  foreach ($candidate in $candidates) {
+    if (Test-Path -LiteralPath $candidate) { $found = $true; break }
+  }
+  if (-not $found) { $missing += $rel }
+}
+if ($missing) { throw "成品缺少主进程依赖：$($missing -join '、')（检查 build-app.ps1 的复制清单）" }
 
 # 死重剔除：源码里的历史备份图、只在打包时用的 rcedit，都不进成品
 # 历史图命名约定（都带日期或版本尾标，且代码零引用）：

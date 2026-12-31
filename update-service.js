@@ -130,7 +130,9 @@ async function fetchLatest() {
 function fail(error, currentVersion, cached) {
   const status = (error && error.status) || 0;
   // 给渲染层一个能翻译的短代号，原始的英文报错只放在 error 里做诊断
-  const reason = (status === 403 || status === 429) ? 'rate' : (status ? 'http' : 'net');
+  const reason = (error && error.code === 'parse') ? 'parse'
+    : (status === 403 || status === 429) ? 'rate'
+      : (status ? 'http' : 'net');
   return {
     ok: false,
     current: String(currentVersion || ''),
@@ -153,6 +155,12 @@ async function checkUpdate({ force = false, currentVersion = '' } = {}) {
   }
   try {
     const release = await fetchLatest();
+    // tag 不按 x.y.z 起头就没法比较，宁可报「看不懂」也不假装是最新
+    if (!parseVersion(tagOf(release))) {
+      const err = new Error('无法识别最新版本号：' + (tagOf(release) || '(空)'));
+      err.code = 'parse';
+      throw err;
+    }
     const data = normalize(release, currentVersion);
     cache = { at: Date.now(), data };
     return Object.assign({}, data, { cached: false, checkedAt: cache.at });

@@ -416,6 +416,7 @@ export const PAGE_DICT = {
   '上次检测：': 'Last checked:',
   '原因：': 'Reason:',
   '桌面版才支持': 'Desktop app only',
+  '版本号看不懂，可能刚改过发布格式': 'Could not read the version — the release format may have changed',
   '网络不通，稍后再试': 'No network right now — try again later',
   '请求太频繁，稍后再试': 'Too many requests — try again later',
   '服务器暂时不可用': 'The service is temporarily unavailable',

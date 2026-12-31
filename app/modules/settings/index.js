@@ -875,7 +875,8 @@ export default {
       const st = getUpdateState();
       const res = st.result || null;
       const latest = (res && res.latest) || null;
-      const hasUpdate = !!(res && res.hasUpdate);
+      // 失败态优先：上一次的结果只用来显示「上次检测」，不代表现在还能更新
+      const hasUpdate = st.status !== 'error' && !!(res && res.hasUpdate);
 
       let label = '还没检查过';
       let verText = '';
@@ -889,8 +890,11 @@ export default {
         else label = '已是最新版本';
       }
 
+      const dotKind = st.status === 'error' ? 'err'
+        : st.status === 'ok' && hasUpdate ? 'new'
+          : st.status === 'ok' ? 'ok' : 'idle';
       const line = el('div', { class: 'update-line' }, [
-        el('span', { class: 'update-dot is-' + (st.status === 'error' ? 'err' : hasUpdate ? 'new' : 'ok') }),
+        el('span', { class: 'update-dot is-' + dotKind }),
         el('span', { class: 'update-label', text: label }),
         verText ? el('span', { class: 'update-ver', text: verText }) : null,
       ]);
@@ -922,6 +926,7 @@ export default {
       if (st.status === 'error') {
         // 失败原因只给一句人话，原始报错挂在 title 里便于排查
         const why = st.reason === 'unsupported' ? '桌面版才支持'
+          : st.reason === 'parse' ? '版本号看不懂，可能刚改过发布格式'
           : st.reason === 'net' ? '网络不通，稍后再试'
             : st.reason === 'rate' ? '请求太频繁，稍后再试'
               : st.reason === 'http' ? '服务器暂时不可用'
