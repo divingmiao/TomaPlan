@@ -9,6 +9,7 @@ import { showGuide } from '../../core/guide.js';
 import { CHANGELOG } from '../../data/changelog.js';
 import { applyTheme } from '../../core/theme.js';
 import { t as tr } from '../../core/i18n.js';
+import { checkUpdate, getUpdateState, onUpdateChange } from '../../core/update-check.js';
 
 /** 英文界面下把「没被用户改过的默认分组名」按词条显示；改过的名字属于用户数据，原样保留 */
 function groupTitleForShow(title, fallback) {
@@ -33,6 +34,8 @@ export default {
 
   mount(root, ctx) {
     let info = { version: '2.0.0', dataDir: '', electron: '' };
+    let updateBoxNode = null;    // 关于卡片里的「版本检测」小块
+    let updateSubscribed = false; // 只订阅一次状态变化，重绘不重复挂监听
 
     const body = el('div', { class: 'page settings-page' }, [
       el('header', { class: 'page-head' }, [
@@ -852,8 +855,95 @@ export default {
         aboutItem('快捷键', '空格 = 开始 / 暂停；Ctrl+Alt+Space 全局生效；Ctrl+Alt+N = 便签小窗'),
         aboutItem('数据目录', info.dataDir || '—'),
       ]));
+      updateBoxNode = el('div', { class: 'update-box' });
+      host.append(updateBoxNode);
+      paintUpdateBox();
+      if (!updateSubscribed) {
+        // 状态变了只重绘这一小块，不整页重绘（避免输入框焦点丢失）
+        updateSubscribed = true;
+        onUpdateChange(() => { if (updateBoxNode && updateBoxNode.isConnected) paintUpdateBox(); });
+      }
       host.append(el('p', { class: 'set-note', text: 'TomaPlan · 面向日常专注与学习工作的模块化工具。没有账号、没有云同步，所有记录都在你自己的电脑里。' }));
     }
+
+    // ---------- 版本检测（设置页手动入口） ----------
+    /* state：idle 还没查 / checking 正在查 / ok 查到了 / error 查失败 */
+    function paintUpdateBox() {
+      const box = updateBoxNode;
+      if (!box) return;
+      clear(box);
+      const st = getUpdateState();
+      const res = st.result || null;
+      const latest = (res && res.latest) || null;
+      const hasUpdate = !!(res && res.hasUpdate);
+
+      let label = '还没检查过';
+      let verText = '';
+      if (st.status === 'checking') label = '正在检查…';
+      else if (st.status === 'error') label = '检查失败';
+      else if (st.status === 'ok') {
+        if (hasUpdate) { label = '有新版本'; verText = (latest && latest.version) || ''; }
+        else label = '已是最新版本';
+      } else if (st.status === 'idle' && res) {
+        if (hasUpdate) { label = '有新版本'; verText = (latest && latest.version) || ''; }
+        else label = '已是最新版本';
+      }
+
+      const line = el('div', { class: 'update-line' }, [
+        el('span', { class: 'update-dot is-' + (st.status === 'error' ? 'err' : hasUpdate ? 'new' : 'ok') }),
+        el('span', { class: 'update-label', text: label }),
+        verText ? el('span', { class: 'update-ver', text: verText }) : null,
+      ]);
+
+      const acts = el('div', { class: 'update-acts' });
+      if (hasUpdate) {
+        acts.append(el('button', {
+          class: 'btn btn-primary btn-sm',
+          onclick: () => openUpdatePage((latest && (latest.downloadUrl || latest.pageUrl)) || ''),
+        }, [el('span', { class: 'ico', html: icon('download') }), el('span', { text: '去下载' })]));
+      }
+      acts.append(el('button', {
+        class: 'btn btn-sm' + (hasUpdate ? '' : ' btn-ghost'),
+        disabled: st.status === 'checking' ? true : null,
+        onclick: () => { checkUpdate({ force: true }); },
+      }, [el('span', { class: 'ico', html: icon('reset') }), el('span', { text: st.status === 'checking' ? '检查中…' : '检查更新' })]));
+
+      box.append(el('div', { class: 'update-head' }, [line, acts]));
+
+      const meta = el('p', { class: 'set-note update-meta' });
+      // 时间与原因都拆成独立文本节点，英文界面按词条逐段替换，不会留下半中半英
+      if (st.checkedAt) {
+        // 时间前面留一个空格：中文「上次检测：12-31」英文要成「Last checked: 12-31」，
+        // 而词条本身会被 i18n 去掉尾部空格，所以空格放在不需要翻译的时间节点里
+        meta.append(el('span', { text: '上次检测：' }), el('span', { text: ' ' + fmtCheckAt(st.checkedAt) }));
+      } else {
+        meta.append(el('span', { text: '打开软件时会自动检测一次' }));
+      }
+      if (st.status === 'error') {
+        // 失败原因只给一句人话，原始报错挂在 title 里便于排查
+        const why = st.reason === 'unsupported' ? '桌面版才支持'
+          : st.reason === 'net' ? '网络不通，稍后再试'
+            : st.reason === 'rate' ? '请求太频繁，稍后再试'
+              : st.reason === 'http' ? '服务器暂时不可用'
+                : '稍后再试';
+        meta.append(el('span', { text: ' · ' }), el('span', { text: '原因：' }), el('span', { text: why }));
+        meta.title = st.error || '';
+      }
+      box.append(meta);
+    }
+
+    function fmtCheckAt(ts) {
+      const d = new Date(ts);
+      const pad = (n) => String(n).padStart(2, '0');
+      return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    }
+
+    function openUpdatePage(url) {
+      const target = url || 'https://github.com/divingmiao/TomaPlan/releases/latest';
+      if (window.ff && typeof window.ff.openExternal === 'function') window.ff.openExternal(target);
+      else { try { window.open(target, '_blank', 'noopener'); } catch (e) { /* 忽略 */ } }
+    }
+
 
     // ---------- 更新日志 ----------
     function renderLogs() {

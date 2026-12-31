@@ -404,6 +404,31 @@ export const PAGE_DICT = {
   'TomaPlan · 面向日常专注与学习工作的模块化工具。没有账号、没有云同步，所有记录都在你自己的电脑里。':
     'TomaPlan · a modular tool for everyday focus and study. No accounts, no cloud sync — every record stays on your own computer.',
 
+  // ---------- 设置页：版本检测 ----------
+  '还没检查过': 'Not checked yet',
+  '正在检查…': 'Checking…',
+  '检查中…': 'Checking…',
+  '检查失败': 'Check failed',
+  '有新版本': 'New version available',
+  '已是最新版本': 'You are up to date',
+  '检查更新': 'Check for updates',
+  '去下载': 'Download',
+  '上次检测：': 'Last checked:',
+  '原因：': 'Reason:',
+  '桌面版才支持': 'Desktop app only',
+  '网络不通，稍后再试': 'No network right now — try again later',
+  '请求太频繁，稍后再试': 'Too many requests — try again later',
+  '服务器暂时不可用': 'The service is temporarily unavailable',
+  '稍后再试': 'Try again later',
+  '打开软件时会自动检测一次': 'The app checks once every time it starts',
+  '版本更新': 'Version update',
+  '有新版本可用': 'A new version is available',
+  '当前版本': 'Current version',
+  '最新版本': 'Latest version',
+  '以后再说': 'Maybe later',
+  '更新包在 GitHub Releases 上；下载后解压替换，记录不受影响。想留在这一版也完全没问题，点「以后再说」即可。':
+    'The package lives on GitHub Releases — download it and replace the folder; your records stay untouched. Staying on this version is perfectly fine too: just pick “Maybe later”.',
+
   // ---------- 专注模式浮层 ----------
   '草地晨光': 'Meadow Morning',
   '草塘暖阳': 'Sunlit Pond',

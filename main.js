@@ -9,6 +9,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const { pathToFileURL } = require('node:url');
 const { fetchWeather } = require('./weather-service');
+const { checkUpdate } = require('./update-service');
 
 const APP_AUMID = 'com.tomaplan.app';
 // Windows 通知身份 = AppUserModelID + ToastActivatorCLSID + 开始菜单快捷方式。
@@ -1970,6 +1971,12 @@ function setupIpc() {
   });
 
   ipcMain.handle('weather:fetch', (e, force) => fetchWeather(!!force));
+
+  // 版本检测：启动时自动一次、设置页手动一次，都走这里
+  ipcMain.handle('app:check-update', (e, force) => checkUpdate({
+    force: !!force,
+    currentVersion: app.getVersion(),
+  }));
 
   ipcMain.handle('app:info', async () => ({
     version: app.getVersion(),

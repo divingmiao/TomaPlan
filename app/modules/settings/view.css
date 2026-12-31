@@ -373,7 +373,45 @@
   text-overflow: ellipsis;
 }
 
-/* 设置页区块多：屏外那一屏先不布局不绘制，打开设置快一大截 */
+/* 版本检测：关于卡片里的状态行 + 两个按钮 */
+.update-box {
+  margin-top: 14px;
+  padding: 11px 13px 12px;
+  border-radius: var(--r-md, 12px);
+  border: 1px solid var(--line);
+  background: var(--surface-2, rgba(63, 143, 91, 0.04));
+}
+.update-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.update-line { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.update-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  background: var(--text-3);
+}
+.update-dot.is-ok { background: #58a06f; }
+.update-dot.is-new { background: #e0a53c; box-shadow: 0 0 0 3px rgba(224, 165, 60, 0.16); }
+.update-dot.is-err { background: var(--text-3); }
+.update-label { font-size: 12.5px; color: var(--text); }
+.update-ver {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 11.5px;
+  color: var(--brand-deep, var(--brand-mid));
+}
+.update-acts { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.update-acts .btn .ico { width: 13px; height: 13px; }
+.update-acts .btn { gap: 5px; }
+.update-meta { margin: 7px 0 0; }
+.update-meta .update-meta-err { color: var(--text-3); }
+
+/* ---------- 设置页区块多：屏外那一屏先不布局不绘制，打开设置快一大截 ---------- */
 .settings-page section[data-sec] {
   content-visibility: auto;
   contain-intrinsic-size: auto 320px;

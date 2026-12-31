@@ -98,6 +98,8 @@ contextBridge.exposeInMainWorld('ff', {
 
   // 启动信息
   info: () => invoke('app:info'),
+  // 版本检测：主进程问 GitHub Releases，渲染层只拿「有没有新版、去哪下」
+  checkUpdate: (force) => invoke('app:check-update', !!force),
   // 显卡与渲染路径：设置页的「硬件加速」面板用；需要重启生效时由 gpuRestart 原地重启
   gpuInfo: () => invoke('app:gpu-info'),
   gpuRestart: () => invoke('app:gpu-restart'),

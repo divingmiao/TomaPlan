@@ -12,6 +12,7 @@ import { icon } from './icons.js';
 import { showGuide } from './guide.js';
 import { maybeShowDailyGift, drawDailyGift, giftPools, giftClaimState, giftDebug } from './daily-gift.js';
 import { maybeShowFestivalGreeting, scheduleFestivalGreeting, festivalGreeting, showFestivalGreeting } from './festival-greet.js';
+import { initUpdater, checkUpdate, scheduleUpdateNotice, getUpdateState, applyUpdateResult } from './update-check.js';
 import { startDdlReminder } from './reminders.js';
 import { startTodoAlarms } from './todo-alarms.js';
 import { startTaskTemplates, spawnDueTemplates, pruneDoneTemplateTasks } from './task-templates.js';
@@ -257,6 +258,13 @@ async function boot() {
   installSelectUI();
   installDateUI();
 
+  // 版本检测：先把上次的结果垫上（界面上马上有「上次检测」），再静默查一次。
+  // 联网只在主进程做，这里不 await，启动流程不被网络拖慢；失败了只是不提示。
+  initUpdater({ store, currentVersion: (runtimeInfo && runtimeInfo.version) || '' });
+  if (!qaMode) {
+    checkUpdate().catch(() => {});
+  }
+
   registry.initModules();
   registry.refreshNav(store.get().settings.ui.lastPage);
   setupSidebarActions(registry, focusMode, store, bus);
@@ -432,12 +440,13 @@ async function boot() {
 
   // 首次启动引导：自动化跑测（FF_EVAL / FF_CAPTURE）不弹，避免挡住截图
   (async () => {
-      // 打开软件后的每日弹窗顺序：先礼物，再节日问候（两者共用 #dialog-host）。
-      // 节日问候自带轮询，礼物没弹或被引导挡住时会自己等下去。
+      // 打开软件后的每日弹窗顺序：先礼物 → 再节日问候 → 最后版本提示（三者共用 #dialog-host）。
+      // 节日问候和版本提示都自带轮询，前面的弹窗没关掉时会自己等下去。
       const dailyPopups = () => {
         setTimeout(() => {
           maybeShowDailyGift({ store, registry, qa: false });
           scheduleFestivalGreeting({ store });
+          scheduleUpdateNotice();
         }, 120);
       };
       if (qaMode) return;
@@ -484,6 +493,7 @@ async function boot() {
       focusMode,
       dailyGift: { show: maybeShowDailyGift, draw: drawDailyGift, pools: giftPools, claimState: giftClaimState, debug: giftDebug },
       festival: { of: festivalGreeting, show: maybeShowFestivalGreeting, popup: showFestivalGreeting },
+      updater: { check: checkUpdate, state: getUpdateState, apply: applyUpdateResult, schedule: scheduleUpdateNotice },
       bootMs: Math.round((performance.now() - bootStartedAt) * 10) / 10,
     };
 
